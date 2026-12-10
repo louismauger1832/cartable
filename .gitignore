@@ -1,0 +1,13 @@
+node_modules/
+out/
+dist/
+*.log
+.DS_Store
+.vscode/
+.idea/
+*.tsbuildinfo
+
+# Notes internes : citent le serveur (IP, ports, tailnet, routes). Restent sur le PC de Louis, jamais sur GitHub.
+workflow_*.md
+jalons/
+CAHIER_DES_CHARGES.md

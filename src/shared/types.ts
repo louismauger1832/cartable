@@ -1,0 +1,91 @@
+/** Types partagés entre le principal, le preload et le rendu. */
+
+export type PageId = 'cours' | 'gmail' | 'parametres'
+
+export type OutilId = 'calculatrice' | 'ecole-directe' | 'claude-code'
+
+export type EtatServeur = 'ok' | 'alerte' | 'hors_tension' | 'hors_reseau' | 'inconnu'
+
+export interface InfosApp {
+  nom: string
+  version: string
+  electron: string
+  chrome: string
+  empaquetee: boolean
+  /** Compteur de fréquence de dev affiché (variable d'environnement CARTABLE_FPS=1). */
+  compteurFps: boolean
+}
+
+/**
+ * Curseur maison (point + anneau à ressort + halo).
+ * « auto » : actif, sauf si Windows demande de réduire les animations (désactivé d'office).
+ * « oui » / « non » : choix explicite fait dans les Paramètres.
+ */
+export type ChoixCurseur = 'auto' | 'oui' | 'non'
+
+export interface Reglages {
+  curseurAnime: ChoixCurseur
+}
+
+export const REGLAGES_DEFAUT: Reglages = {
+  curseurAnime: 'auto'
+}
+
+/** Le curseur maison est-il affiché ? */
+export function curseurActif(reglages: Reglages, mouvementReduit: boolean): boolean {
+  if (reglages.curseurAnime === 'auto') return !mouvementReduit
+  return reglages.curseurAnime === 'oui'
+}
+
+export type PhaseMaj =
+  | 'desactivee' // en développement
+  | 'inactive' // rien de lancé pour l'instant
+  | 'verification'
+  | 'a_jour'
+  | 'disponible' // trouvée, téléchargement imminent
+  | 'telechargement'
+  | 'prete' // téléchargée, prête à installer
+  | 'erreur'
+
+export interface EtatMaj {
+  phase: PhaseMaj
+  /** Version proposée (si une mise à jour existe). */
+  version?: string
+  /** Progression du téléchargement, de 0 à 100. */
+  progression?: number
+  /** Message lisible (erreur ou précision). */
+  message?: string
+  /** Horodatage ISO de la dernière vérification terminée. */
+  derniereVerification?: string
+}
+
+/** API exposée au rendu par le preload, sous `window.cartable`. */
+export interface CartableApi {
+  fenetre: {
+    reduire(): void
+    basculerAgrandir(): void
+    fermer(): void
+    estAgrandie(): Promise<boolean>
+    surChangementAgrandie(rappel: (agrandie: boolean) => void): () => void
+  }
+  outils: {
+    ouvrir(id: OutilId): Promise<void>
+  }
+  app: {
+    infos(): Promise<InfosApp>
+  }
+  maj: {
+    etat(): Promise<EtatMaj>
+    verifier(): Promise<EtatMaj>
+    installer(): Promise<void>
+    surChangement(rappel: (etat: EtatMaj) => void): () => void
+  }
+  reglages: {
+    lire(): Promise<Reglages>
+    ecrire(partiel: Partial<Reglages>): Promise<Reglages>
+    surChangement(rappel: (reglages: Reglages) => void): () => void
+  }
+  navigation: {
+    surAller(rappel: (page: PageId) => void): () => void
+  }
+}

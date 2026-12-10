@@ -1,0 +1,43 @@
+/* Thème Cartable : toutes les couleurs et mesures sont ici (source unique côté rendu). */
+:root {
+  /* Fonds */
+  --fond: #0f1115;
+  --fond-barre: #121418;
+  --carte: #16181c;
+  --carte-haute: #1b1e24;
+  --bordure: #262a31;
+  --bordure-forte: #323844;
+
+  /* Texte */
+  --texte: #e6e8eb;
+  --texte-2: #8b93a1;
+  --texte-3: #5c6370;
+
+  /* Accent */
+  --accent: #5874a8;
+  --accent-clair: #8199c6;
+  --accent-rgb: 88, 116, 168;
+  --accent-doux: rgba(88, 116, 168, 0.14);
+
+  /* États : réservés à l'encart serveur */
+  --etat-ok: #3fb950;
+  --etat-alerte: #d29922;
+  --etat-hors-tension: #f85149;
+  --etat-inconnu: #6b7280;
+
+  /* Bouton fermer de la barre de titre (convention Windows, distinct du rouge d'état) */
+  --fermer-survol: #c42b1c;
+
+  /* Mesures */
+  --police: 'Outfit', 'Segoe UI', system-ui, sans-serif;
+  --barre-titre: 40px;
+  --barre-repliee: 64px;
+  --barre-depliee: 220px;
+  --rayon: 16px;
+  --rayon-moyen: 12px;
+  --rayon-petit: 10px;
+
+  /* Mouvement */
+  --courbe: cubic-bezier(0.22, 1, 0.36, 1);
+  --duree: 180ms;
+}

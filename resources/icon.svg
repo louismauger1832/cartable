@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256">
+  <defs>
+    <linearGradient id="tuile" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#1e222b"/>
+      <stop offset="1" stop-color="#111317"/>
+    </linearGradient>
+    <linearGradient id="corps" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#6582b8"/>
+      <stop offset="1" stop-color="#4a6494"/>
+    </linearGradient>
+    <linearGradient id="rabat" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#93a9d2"/>
+      <stop offset="1" stop-color="#7690c2"/>
+    </linearGradient>
+  </defs>
+  <rect x="8" y="8" width="240" height="240" rx="56" fill="url(#tuile)" stroke="#2e333d" stroke-width="3"/>
+  <path d="M100 86V72a18 18 0 0 1 18-18h20a18 18 0 0 1 18 18v14" fill="none" stroke="#8199c6" stroke-width="12" stroke-linecap="round"/>
+  <rect x="46" y="80" width="164" height="130" rx="26" fill="url(#corps)"/>
+  <path d="M46 106a26 26 0 0 1 26-26h112a26 26 0 0 1 26 26v22c0 8-5 13-13 15l-64 14a24 24 0 0 1-10 0l-64-14c-8-2-13-7-13-15z" fill="url(#rabat)"/>
+  <rect x="113" y="138" width="30" height="32" rx="9" fill="#e6e8eb"/>
+  <rect x="121" y="149" width="14" height="10" rx="3" fill="#5874a8"/>
+</svg>

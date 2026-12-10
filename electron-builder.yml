@@ -1,0 +1,46 @@
+# Configuration d'empaquetage de Cartable (installateur Windows NSIS).
+appId: app.cartable
+productName: Cartable
+copyright: Copyright © 2026 Louis
+
+directories:
+  output: dist
+  buildResources: resources
+
+files:
+  - out/**/*
+  - package.json
+  - "!**/*.map"
+
+# Icône lue à l'exécution (fenêtres, notifications).
+extraResources:
+  - from: resources/icon.png
+    to: icon.png
+
+asar: true
+npmRebuild: false
+
+win:
+  target:
+    - target: nsis
+      arch: [x64]
+  icon: resources/icon.ico
+
+nsis:
+  oneClick: false
+  perMachine: false
+  allowToChangeInstallationDirectory: true
+  createDesktopShortcut: always
+  createStartMenuShortcut: true
+  shortcutName: Cartable
+  uninstallDisplayName: Cartable
+  artifactName: Cartable-Setup-${version}.${ext}
+  installerIcon: resources/icon.ico
+  uninstallerIcon: resources/icon.ico
+  deleteAppDataOnUninstall: false
+
+publish:
+  provider: github
+  owner: "louismauger1832"
+  repo: "cartable"
+  releaseType: release
