@@ -1,3 +1,5 @@
+import type { ApiServeur } from './serveur'
+import type { ApiGoogle } from './google'
 /** Types partagés entre le principal, le preload et le rendu. */
 
 export type PageId = 'cours' | 'gmail' | 'parametres'
@@ -88,4 +90,8 @@ export interface CartableApi {
   navigation: {
     surAller(rappel: (page: PageId) => void): () => void
   }
+  /** Encart serveur (jalon J2). */
+  serveur: ApiServeur
+  /** Classroom, Gmail, lecteur PDF (jalon J3). */
+  google: ApiGoogle
 }

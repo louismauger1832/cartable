@@ -15,7 +15,8 @@
     "typecheck:node": "tsc --noEmit -p tsconfig.node.json",
     "typecheck:web": "tsc --noEmit -p tsconfig.web.json",
     "icone": "electron scripts/generer-icone.cjs",
-    "dist": "npm run build && electron-builder --win --x64 --publish never"
+    "dist": "npm run build && electron-builder --win --x64 --publish never",
+    "test": "vitest run"
   },
   "dependencies": {
     "electron-log": "^5.4.4",
@@ -32,9 +33,11 @@
     "electron-vite": "^6.0.0",
     "lucide-react": "^1.89.0",
     "motion": "^15.0.2",
+    "pdfjs-dist": "^6.5.438",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "typescript": "^7.0.2",
-    "vite": "^8.4.2"
+    "vite": "^8.4.2",
+    "vitest": "^5.1.2"
   }
 }

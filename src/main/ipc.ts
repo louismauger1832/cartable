@@ -8,7 +8,7 @@ import { ecrireReglages, lireReglages } from './reglages'
 import log from './journal'
 
 /** N'accepte que les messages venant de nos propres pages (fichier local ou serveur de dev). */
-function expediteurValide(e: IpcMainEvent | IpcMainInvokeEvent): boolean {
+export function expediteurValide(e: IpcMainEvent | IpcMainInvokeEvent): boolean {
   const url = e.senderFrame?.url ?? ''
   const urlDev = app.isPackaged ? undefined : process.env['ELECTRON_RENDERER_URL']
   const ok = url.startsWith('file://') || (urlDev !== undefined && url.startsWith(urlDev))

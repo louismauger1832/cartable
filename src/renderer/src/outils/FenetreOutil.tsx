@@ -9,6 +9,7 @@ import { useReglages } from '../hooks/useReglages'
 import { useMouvementReduit } from '../hooks/useMouvementReduit'
 import { useCompteurFps } from '../hooks/useCompteurFps'
 import { CompteurFps } from '../components/CompteurFps'
+import { Calculatrice } from './calculatrice/Calculatrice'
 
 const CONTENU: Record<OutilId, { icone: ComponentType<LucideProps>; aVenir: string[] }> = {
   calculatrice: {
@@ -49,7 +50,9 @@ export function FenetreOutil({ id }: { id: OutilId }): React.JSX.Element {
     <div className="fenetre">
       <BarreTitre sousTitre={def.titre} />
       <main className="contenu-outil">
-        <PageAttente icone={contenu.icone} titre={def.titre} jalon={def.jalon} description={def.description} aVenir={contenu.aVenir} />
+        {(id === 'calculatrice' && <Calculatrice />) || (
+          <PageAttente icone={contenu.icone} titre={def.titre} jalon={def.jalon} description={def.description} aVenir={contenu.aVenir} />
+        )}
       </main>
       <Curseur actif={curseurActif(reglages, mouvementReduit)} />
       {compteurFps && <CompteurFps />}

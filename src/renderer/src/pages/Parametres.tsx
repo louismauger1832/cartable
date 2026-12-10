@@ -4,6 +4,8 @@ import { CheckCircle2, Download, History, Info, LoaderCircle, MousePointer2, Ref
 import { curseurActif, type EtatMaj, type InfosApp, type Reglages } from '../../../shared/types'
 import { Interrupteur } from '../components/Interrupteur'
 import { EclatCarte } from '../components/EclatCarte'
+import { ParametresServeur } from '../components/ParametresServeur'
+import { ParametresGoogle } from '../components/ParametresGoogle'
 import { JournalChangements } from '../components/JournalChangements'
 import journal from '../../../../CHANGELOG.md?raw'
 
@@ -171,6 +173,9 @@ export function Parametres({ reglages, ecrireReglages, mouvementReduit }: Props)
             />
           </div>
         </section>
+
+        <ParametresServeur />
+        <ParametresGoogle />
 
         <section className="carte bloc parametres-pleine">
           <EclatCarte />
