@@ -1,0 +1,563 @@
+/* Encart serveur (jalon J2) : encart, panneau de détail, bloc Paramètres.
+   Animations en transform / opacity uniquement (240 Hz) ; couleurs d'état réservées à l'état (theme/variables.css). */
+
+/* ---------- Encart (bouton) ---------- */
+.serveur-bouton {
+  text-align: left;
+  cursor: pointer;
+}
+.serveur-bouton .serveur-pastille-zone {
+  position: relative;
+}
+/* Halo de survol / d'ouverture derrière la pastille : opacité seulement. */
+.serveur-bouton .serveur-pastille-zone::before {
+  content: '';
+  position: absolute;
+  inset: 6px 4px;
+  border-radius: var(--rayon-petit);
+  background: rgba(255, 255, 255, 0.06);
+  opacity: 0;
+  transition: opacity 150ms ease;
+}
+.serveur-bouton:hover .serveur-pastille-zone::before,
+.serveur-bouton.ouvert .serveur-pastille-zone::before {
+  opacity: 1;
+}
+.serveur-bouton .serveur-pastille,
+.serveur-bouton .serveur-icone {
+  position: relative;
+}
+.serveur-detail.accent {
+  color: var(--accent-clair);
+}
+
+/* Pulsation douce (alerte, hors tension) : un anneau qui s'élargit et s'efface. */
+.serveur-pastille.pulse-douce::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background: var(--couleur-etat);
+  will-change: transform, opacity;
+  animation: sv-pulsation 2.4s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+}
+@keyframes sv-pulsation {
+  0% {
+    transform: scale(1);
+    opacity: 0.45;
+  }
+  70%,
+  100% {
+    transform: scale(2.4);
+    opacity: 0;
+  }
+}
+/* En attente de la première réponse : la pastille grise respire. */
+.serveur-pastille.attente {
+  animation: sv-respiration 1.6s ease-in-out infinite;
+}
+@keyframes sv-respiration {
+  50% {
+    opacity: 0.4;
+  }
+}
+
+.sv-tourne {
+  animation: sv-tourner 0.9s linear infinite;
+}
+@keyframes sv-tourner {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .serveur-pastille.pulse-douce::after,
+  .serveur-pastille.attente,
+  .sv-tourne {
+    animation: none;
+  }
+}
+
+/* ---------- Panneau de détail ---------- */
+.sv-panneau {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: var(--barre-repliee);
+  z-index: 15; /* au-dessus du contenu (1), sous la barre latérale dépliée (20) */
+  width: 380px;
+  max-width: calc(100% - var(--barre-repliee));
+  display: flex;
+  flex-direction: column;
+  background: var(--fond-barre);
+  border-right: 1px solid var(--bordure);
+  box-shadow: 18px 0 40px rgba(0, 0, 0, 0.45);
+  will-change: transform, opacity;
+}
+.sv-panneau:focus {
+  outline: none;
+}
+.sv-entete {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 18px 18px 14px;
+  border-bottom: 1px solid var(--bordure);
+}
+.sv-entete-etat {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+.sv-entete-pastille {
+  flex: none;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: var(--couleur-etat);
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--couleur-etat) 22%, transparent);
+}
+.sv-entete-image {
+  flex: none;
+  width: 20px;
+  height: 20px;
+}
+.sv-entete-titre {
+  font-size: 15px;
+  font-weight: 600;
+}
+.sv-entete-detail {
+  font-size: 12.5px;
+  color: var(--texte-2);
+  font-variant-numeric: tabular-nums;
+}
+.sv-entete-actions {
+  display: flex;
+  gap: 4px;
+}
+.sv-icone-bouton {
+  width: 30px;
+  height: 30px;
+  display: grid;
+  place-items: center;
+  border-radius: 8px;
+  color: var(--texte-2);
+  cursor: pointer;
+}
+.sv-icone-bouton:hover:not(:disabled) {
+  background: rgba(255, 255, 255, 0.06);
+  color: var(--texte);
+}
+.sv-icone-bouton:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.sv-corps {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 14px 18px 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+/* Messages d'état */
+.sv-message {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 12px 14px;
+  border-radius: var(--rayon-moyen);
+  background: var(--carte-haute);
+  border: 1px solid var(--bordure);
+}
+.sv-message.orange {
+  border-color: color-mix(in srgb, var(--etat-alerte) 45%, var(--bordure));
+  background: color-mix(in srgb, var(--etat-alerte) 8%, var(--carte-haute));
+}
+.sv-message.rouge {
+  border-color: color-mix(in srgb, var(--etat-hors-tension) 45%, var(--bordure));
+  background: color-mix(in srgb, var(--etat-hors-tension) 8%, var(--carte-haute));
+}
+.sv-message-icone {
+  flex: none;
+  margin-top: 1px;
+  color: var(--texte-2);
+}
+.sv-message.orange .sv-message-icone {
+  color: var(--etat-alerte);
+}
+.sv-message.rouge .sv-message-icone {
+  color: var(--etat-hors-tension);
+}
+.sv-message-image {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  margin-top: 1px;
+}
+.sv-message-titre {
+  font-weight: 500;
+}
+.sv-message-detail {
+  font-size: 12.5px;
+  color: var(--texte-2);
+  margin-top: 2px;
+}
+.sv-message-bouton {
+  margin-top: 10px;
+}
+.sv-problemes {
+  margin: 0;
+  padding-left: 16px;
+  display: grid;
+  gap: 3px;
+}
+.sv-problemes li::marker {
+  color: var(--etat-alerte);
+}
+.sv-note {
+  font-size: 12.5px;
+  color: var(--texte-2);
+}
+.sv-donnees {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+/* Données d'avant l'échec / la coupure : gardées, mais estompées. */
+.sv-donnees.perimees {
+  opacity: 0.6;
+}
+
+/* Sections */
+.sv-section {
+  padding: 12px 14px;
+  border-radius: var(--rayon-moyen);
+  background: var(--carte);
+  border: 1px solid var(--bordure);
+}
+.sv-section-entete {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+.sv-section-icone {
+  display: grid;
+  place-items: center;
+  color: var(--accent-clair);
+}
+.sv-section-titre {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 600;
+}
+.sv-section-resume {
+  margin-left: auto;
+  font-size: 12px;
+  color: var(--texte-2);
+}
+.sv-vide {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12.5px;
+  color: var(--texte-3);
+}
+
+.sv-liste {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 2px;
+}
+.sv-site {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 28px;
+  font-size: 13px;
+}
+.sv-site.annonce .sv-site-nom {
+  color: var(--texte-2);
+}
+.sv-site-nom {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.sv-site-mesure {
+  margin-left: auto;
+  flex: none;
+  font-size: 12px;
+  color: var(--texte-2);
+  font-variant-numeric: tabular-nums;
+}
+.sv-point {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--etat-inconnu);
+}
+.sv-point.ok {
+  background: var(--etat-ok);
+}
+.sv-point.panne {
+  background: var(--etat-alerte);
+}
+/* Cas annoncé : anneau neutre (ni vert ni orange), pas une alerte. */
+.sv-point.annonce {
+  background: transparent;
+  box-shadow: inset 0 0 0 1.5px var(--accent-clair);
+}
+.sv-etiquette {
+  flex: none;
+  padding: 1px 7px;
+  border-radius: 999px;
+  font-size: 11px;
+  color: var(--accent-clair);
+  background: var(--accent-doux);
+  border: 1px solid rgba(var(--accent-rgb), 0.3);
+}
+.sv-puces {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 6px;
+}
+.sv-puce {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 9px;
+  border-radius: 999px;
+  font-size: 12px;
+  color: var(--texte-2);
+  background: var(--carte-haute);
+  border: 1px solid var(--bordure);
+}
+.sv-puce .sv-point {
+  width: 6px;
+  height: 6px;
+}
+
+/* Lignes clé / valeur */
+.sv-lignes {
+  display: grid;
+  margin-top: 6px;
+}
+.sv-ligne {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 4px 0;
+  font-size: 13px;
+}
+.sv-ligne-cle {
+  color: var(--texte-2);
+  font-size: 12.5px;
+}
+.sv-ligne-valeur {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.sv-ligne-note {
+  color: var(--texte-2);
+  font-size: 12px;
+}
+
+/* Batterie */
+.sv-batterie {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  margin-bottom: 6px;
+}
+.sv-batterie-pourcent {
+  font-size: 22px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.sv-batterie-pourcent.alerte {
+  color: var(--etat-alerte);
+}
+.sv-batterie-source {
+  font-size: 12.5px;
+  color: var(--texte-2);
+}
+
+/* Jauges : largeur fixe, remplissage en scaleX (transform). */
+.sv-jauge {
+  display: block;
+  flex: 1;
+  height: 6px;
+  border-radius: 6px;
+  background: var(--bordure);
+  overflow: hidden;
+}
+.sv-jauge-barre {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, var(--accent), var(--accent-clair));
+  transform-origin: left center;
+  transition: transform 400ms var(--courbe);
+}
+.sv-jauge-barre.alerte {
+  background: var(--etat-alerte);
+}
+.sv-jauges {
+  display: grid;
+  gap: 8px;
+}
+.sv-jauge-ligne {
+  display: grid;
+  grid-template-columns: 52px 1fr 56px;
+  align-items: center;
+  gap: 10px;
+}
+.sv-pied {
+  font-size: 11.5px;
+  color: var(--texte-3);
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---------- Bloc Paramètres ---------- */
+.sv-reglages {
+  display: grid;
+  gap: 16px;
+}
+.sv-champ-groupe {
+  display: grid;
+  gap: 6px;
+}
+.sv-champ-libelle {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-weight: 500;
+}
+.sv-statut-jeton {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 12px;
+  font-weight: 400;
+  color: var(--texte-3);
+}
+.sv-statut-jeton.ok {
+  color: var(--accent-clair);
+}
+.sv-champ-ligne {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.sv-champ {
+  flex: 1;
+  min-width: 0;
+  height: 36px;
+  padding: 0 12px;
+  border-radius: var(--rayon-petit);
+  font: inherit;
+  font-size: 13.5px;
+  color: var(--texte);
+  background: var(--carte-haute);
+  border: 1px solid var(--bordure-forte);
+  outline: none;
+  user-select: text;
+}
+.sv-champ::placeholder {
+  color: var(--texte-3);
+}
+.sv-champ:focus {
+  border-color: var(--accent);
+}
+.sv-champ:disabled {
+  opacity: 0.5;
+}
+.sv-champ-court {
+  flex: 0 0 84px;
+  font-variant-numeric: tabular-nums;
+}
+.sv-unite {
+  font-size: 12.5px;
+  color: var(--texte-2);
+}
+.sv-retour {
+  font-size: 12.5px;
+  color: var(--accent-clair);
+}
+.sv-retour.erreur {
+  color: var(--etat-alerte);
+}
+.sv-test {
+  display: grid;
+  gap: 12px;
+  justify-items: start;
+}
+.sv-test-resultat {
+  justify-self: stretch;
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 12px 14px;
+  border-radius: var(--rayon-moyen);
+  background: var(--carte-haute);
+  border: 1px solid var(--bordure);
+}
+.sv-test-icone {
+  flex: none;
+  margin-top: 2px;
+}
+.sv-test-resultat.ok .sv-test-icone {
+  color: var(--accent-clair);
+}
+.sv-test-resultat.erreur .sv-test-icone {
+  color: var(--etat-alerte);
+}
+.sv-test-titre {
+  font-weight: 500;
+}
+.sv-test-ms {
+  font-weight: 400;
+  color: var(--texte-2);
+}
+.sv-test-detail {
+  font-size: 12.5px;
+  color: var(--texte-2);
+  margin-top: 2px;
+}
+
+/* Pastille des non-lus Gmail sur l'icône de l'onglet (intégration J3, engineer). */
+.nav-icone {
+  position: relative;
+}
+.nav-pastille {
+  position: absolute;
+  top: -6px;
+  right: -9px;
+  min-width: 16px;
+  height: 16px;
+  padding: 0 4px;
+  border-radius: 8px;
+  background: var(--accent);
+  color: #fff;
+  font-size: 10.5px;
+  font-weight: 600;
+  line-height: 16px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+  pointer-events: none;
+}

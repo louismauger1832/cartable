@@ -13,6 +13,7 @@ import { ecrireReglages } from './reglages'
 import { fenetresCachees } from './mode'
 import { demarrerServeur } from './serveur'
 import { demarrerGoogle } from './google'
+import { demarrerConnecteurs } from './connecteurs'
 
 // Rendu sur la carte graphique (demande de Louis du 11/12/2026 : latence et fluidité à 240 Hz).
 // Carte graphique « haute performance » même sur un PC à deux GPU, liste noire GPU de Chromium ignorée, tramage et
@@ -97,6 +98,7 @@ function demarrer(): void {
 
     demarrerServeur(principale)
     demarrerGoogle(principale)
+    demarrerConnecteurs(principale)
 
     initialiserMaj({
       verifierAuLancement: true,

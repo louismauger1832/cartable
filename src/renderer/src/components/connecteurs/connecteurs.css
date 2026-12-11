@@ -1,0 +1,221 @@
+/* Onglet Connecteurs (jalon J3b-1) : section en tête des Paramètres, cartes Google / École Directe / Claude Code.
+   Animations en transform / opacity uniquement (240 Hz). Variables : theme/variables.css (lecture seule). */
+
+.cx-section {
+  margin-top: 6px;
+}
+.cx-section:first-child {
+  margin-top: 0;
+}
+.cx-section-titre {
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--texte-2);
+}
+.cx-section-sous-titre {
+  margin-top: 2px;
+  font-size: 12.5px;
+  color: var(--texte-3);
+}
+
+.cx-carte {
+  display: flex;
+  flex-direction: column;
+}
+.cx-entete-texte {
+  flex: 1;
+  min-width: 0;
+}
+
+/* Statut (pastille + texte) */
+.cx-statut {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  height: 26px;
+  padding: 0 10px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--texte-2);
+  background: var(--carte-haute);
+  border: 1px solid var(--bordure);
+}
+.cx-statut-point {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--texte-3);
+}
+.cx-statut.connecte {
+  color: var(--accent-clair);
+  border-color: rgba(var(--accent-rgb), 0.35);
+  background: var(--accent-doux);
+}
+.cx-statut.connecte .cx-statut-point {
+  background: var(--accent-clair);
+}
+.cx-statut.connexion .cx-statut-point {
+  background: var(--accent-clair);
+  animation: cx-respiration 1.4s ease-in-out infinite;
+}
+.cx-statut.erreur {
+  color: var(--etat-alerte);
+}
+.cx-statut.erreur .cx-statut-point {
+  background: var(--etat-alerte);
+}
+.cx-statut.bientot {
+  color: var(--texte-3);
+}
+
+.cx-lignes {
+  margin-bottom: 4px;
+}
+.cx-selection {
+  user-select: text;
+  overflow-wrap: anywhere;
+}
+
+.cx-etape {
+  display: grid;
+  gap: 10px;
+}
+.cx-texte {
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--texte-2);
+}
+.cx-attente {
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+}
+.cx-attente .cx-tourne {
+  flex: none;
+  margin-top: 2px;
+  color: var(--accent-clair);
+}
+
+/* Aide « Comment obtenir ce fichier ? » */
+.cx-aide {
+  font-size: 12.5px;
+  color: var(--texte-2);
+  border-radius: var(--rayon-moyen);
+  background: var(--carte-haute);
+  border: 1px solid var(--bordure);
+  padding: 10px 14px;
+}
+.cx-aide summary {
+  cursor: pointer;
+  color: var(--accent-clair);
+  font-weight: 500;
+}
+.cx-aide ol {
+  margin: 10px 0 8px;
+  padding-left: 18px;
+  display: grid;
+  gap: 5px;
+  line-height: 1.45;
+}
+.cx-aide p {
+  color: var(--texte-3);
+}
+
+/* Messages (erreur, résultat du test) */
+.cx-message {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  margin-top: 12px;
+  padding: 12px 14px;
+  border-radius: var(--rayon-moyen);
+  background: var(--carte-haute);
+  border: 1px solid var(--bordure);
+  animation: cx-apparition 220ms var(--courbe) both;
+}
+.cx-message-icone {
+  flex: none;
+  margin-top: 2px;
+}
+.cx-message.ok .cx-message-icone {
+  color: var(--accent-clair);
+}
+.cx-message.erreur .cx-message-icone {
+  color: var(--etat-alerte);
+}
+.cx-message-titre {
+  font-weight: 500;
+}
+.cx-message-detail {
+  margin-top: 2px;
+  font-size: 12.5px;
+  line-height: 1.45;
+  color: var(--texte-2);
+}
+
+.cx-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin-top: auto;
+  padding-top: 16px;
+}
+.cx-question {
+  font-size: 13px;
+  color: var(--texte-2);
+}
+.cx-pied {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-top: 12px;
+}
+.cx-lien {
+  font-size: 12.5px;
+  color: var(--texte-3);
+  transition: opacity 150ms ease;
+}
+.cx-lien:hover {
+  color: var(--texte-2);
+}
+
+/* Cartes « bientôt » (École Directe, Claude Code) */
+.cx-bientot .bloc-icone {
+  opacity: 0.55;
+}
+.cx-bientot .bloc-titre,
+.cx-bientot .bloc-sous-titre {
+  opacity: 0.7;
+}
+
+.cx-tourne {
+  animation: cx-tourner 0.9s linear infinite;
+}
+@keyframes cx-tourner {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@keyframes cx-respiration {
+  50% {
+    opacity: 0.35;
+  }
+}
+@keyframes cx-apparition {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .cx-tourne,
+  .cx-statut.connexion .cx-statut-point,
+  .cx-message {
+    animation: none;
+  }
+}

@@ -1,5 +1,6 @@
 import type { ApiServeur } from './serveur'
 import type { ApiGoogle } from './google'
+import type { ApiConnecteurs } from './connecteurs'
 /** Types partagés entre le principal, le preload et le rendu. */
 
 export type PageId = 'cours' | 'gmail' | 'parametres'
@@ -94,4 +95,6 @@ export interface CartableApi {
   serveur: ApiServeur
   /** Classroom, Gmail, lecteur PDF (jalon J3). */
   google: ApiGoogle
+  /** Onglet Connecteurs : connexion Google par API (jalon J3b-1). */
+  connecteurs: ApiConnecteurs
 }

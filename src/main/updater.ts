@@ -29,12 +29,12 @@ export function messageErreur(erreur: unknown): string {
     return 'Pas de connexion à Internet : nouvelle tentative au prochain lancement.'
   }
   if (/\b404\b|Cannot find latest|No published versions|Unable to find latest/i.test(brut)) {
-    return 'Dépôt des mises à jour introuvable (le dépôt GitHub n’est pas encore renseigné).'
+    return 'Aucune version publiée lisible sur GitHub pour l’instant : nouvelle vérification au prochain lancement.'
   }
   if (/\b40[13]\b|rate limit/i.test(brut)) {
-    return 'GitHub refuse la demande pour le moment : réessayez plus tard.'
+    return 'GitHub refuse la demande pour le moment : réessaie plus tard.'
   }
-  return 'La vérification a échoué : réessayez plus tard.'
+  return 'La vérification a échoué : réessaie plus tard.'
 }
 
 function heure(): string {

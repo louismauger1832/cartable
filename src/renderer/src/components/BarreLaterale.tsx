@@ -1,9 +1,12 @@
-import { useEffect, useRef, useState, type ComponentType } from 'react'
+import { useCallback, useEffect, useRef, useState, type ComponentType } from 'react'
 import { motion } from 'motion/react'
 import { BookOpen, Calculator, Mail, School, Settings, Sparkles, ArrowUpRight, type LucideProps } from 'lucide-react'
 import type { OutilId, PageId } from '../../../shared/types'
 import { useMagnetique } from '../hooks/useMagnetique'
 import { ServerBadge } from './ServerBadge'
+import { PanneauServeur } from './serveur/PanneauServeur'
+import { useServeur } from './serveur/useServeur'
+import { useNonLusGmail } from './pdf/useGoogle'
 
 type Icone = ComponentType<LucideProps>
 
@@ -30,10 +33,12 @@ interface ItemProps {
   deplie: boolean
   actif?: boolean
   externe?: boolean
+  /** Nombre affiché en pastille sur l'icône (non-lus Gmail). */
+  pastille?: number | null
   onClick: () => void
 }
 
-function Item({ libelle, icone: IconeItem, deplie, actif = false, externe = false, onClick }: ItemProps): React.JSX.Element {
+function Item({ libelle, icone: IconeItem, deplie, actif = false, externe = false, pastille = null, onClick }: ItemProps): React.JSX.Element {
   const aimant = useMagnetique<HTMLSpanElement>()
   return (
     <button
@@ -50,6 +55,7 @@ function Item({ libelle, icone: IconeItem, deplie, actif = false, externe = fals
       )}
       <motion.span ref={aimant.ref} className="nav-icone" style={aimant.style}>
         <IconeItem size={20} strokeWidth={1.7} />
+        {pastille ? <span className="nav-pastille">{pastille > 99 ? '99+' : pastille}</span> : null}
       </motion.span>
       <motion.span
         className="nav-libelle"
@@ -90,6 +96,7 @@ interface Props {
 /** Barre latérale repliée (64 px) qui s'étend au survol (220 px) par-dessus le contenu. */
 export function BarreLaterale({ page, surPage }: Props): React.JSX.Element {
   const [deplie, setDeplie] = useState(false)
+  const nonLus = useNonLusGmail()
   const minuterie = useRef<number | undefined>(undefined)
 
   // Petits délais d'intention (pas d'animation) : évitent que la barre s'ouvre quand la souris ne fait que passer.
@@ -103,64 +110,82 @@ export function BarreLaterale({ page, surPage }: Props): React.JSX.Element {
   }
   useEffect(() => () => window.clearTimeout(minuterie.current), [])
 
+  // Encart serveur (J2) : état poussé par le principal ; panneau de détail ouvert au clic ou depuis une notification.
+  const serveur = useServeur()
+  const [panneauServeur, setPanneauServeur] = useState(false)
+  const fermerPanneau = useCallback(() => setPanneauServeur(false), [])
+  useEffect(() => window.cartable.serveur.surOuvrirPanneau(() => setPanneauServeur(true)), [])
+  const configurerServeur = (): void => {
+    setPanneauServeur(false)
+    surPage('parametres')
+  }
+  const cliquerEncart = (): void => {
+    if (serveur.etat === 'inconnu') configurerServeur()
+    else setPanneauServeur((o) => !o)
+  }
+
   const ouvrirOutil = (id: OutilId): void => {
     void window.cartable.outils.ouvrir(id)
   }
 
   return (
-    <nav
-      className={`barre-laterale${deplie ? ' deplie' : ''}`}
-      onPointerEnter={entrer}
-      onPointerLeave={sortir}
-      aria-label="Navigation"
-    >
-      <motion.div className="barre-fond" initial={false} animate={{ x: deplie ? 0 : DECALAGE_REPLIE }} transition={RESSORT_BARRE}>
-        <motion.div
-          className="barre-fond-ombre"
-          initial={false}
-          animate={{ opacity: deplie ? 1 : 0 }}
-          transition={{ duration: 0.2 }}
-        />
-      </motion.div>
-      <ServerBadge etat="inconnu" deplie={deplie} />
-      <Separateur deplie={deplie} style={{ marginTop: 0 }} />
+    <>
+      <nav
+        className={`barre-laterale${deplie ? ' deplie' : ''}`}
+        onPointerEnter={entrer}
+        onPointerLeave={sortir}
+        aria-label="Navigation"
+      >
+        <motion.div className="barre-fond" initial={false} animate={{ x: deplie ? 0 : DECALAGE_REPLIE }} transition={RESSORT_BARRE}>
+          <motion.div
+            className="barre-fond-ombre"
+            initial={false}
+            animate={{ opacity: deplie ? 1 : 0 }}
+            transition={{ duration: 0.2 }}
+          />
+        </motion.div>
+        <ServerBadge instantane={serveur} deplie={deplie} ouvert={panneauServeur} surClic={cliquerEncart} />
+        <Separateur deplie={deplie} style={{ marginTop: 0 }} />
 
-      <div className="nav-groupe">
-        {ONGLETS.map((o) => (
-          <Item key={o.id} libelle={o.libelle} icone={o.icone} deplie={deplie} actif={page === o.id} onClick={() => surPage(o.id)} />
-        ))}
-      </div>
+        <div className="nav-groupe">
+          {ONGLETS.map((o) => (
+            <Item key={o.id} libelle={o.libelle} icone={o.icone} deplie={deplie} actif={page === o.id} pastille={o.id === 'gmail' ? nonLus : null} onClick={() => surPage(o.id)} />
+          ))}
+        </div>
 
-      <div className="nav-espace" />
+        <div className="nav-espace" />
 
-      <div className="nav-titre">
-        <span className="nav-titre-trait" />
-        <motion.span
-          className="nav-titre-trait-long"
-          initial={false}
-          animate={{ opacity: deplie ? 1 : 0 }}
-          transition={{ duration: 0.18 }}
-        />
-        <motion.span
-          className="nav-titre-texte"
-          initial={false}
-          animate={{ opacity: deplie ? 1 : 0 }}
-          transition={{ duration: 0.18, delay: deplie ? 0.05 : 0 }}
-        >
-          Outils
-        </motion.span>
-      </div>
-      <div className="nav-groupe">
-        {OUTILS_NAV.map((o) => (
-          <Item key={o.id} libelle={o.libelle} icone={o.icone} deplie={deplie} externe onClick={() => ouvrirOutil(o.id)} />
-        ))}
-      </div>
+        <div className="nav-titre">
+          <span className="nav-titre-trait" />
+          <motion.span
+            className="nav-titre-trait-long"
+            initial={false}
+            animate={{ opacity: deplie ? 1 : 0 }}
+            transition={{ duration: 0.18 }}
+          />
+          <motion.span
+            className="nav-titre-texte"
+            initial={false}
+            animate={{ opacity: deplie ? 1 : 0 }}
+            transition={{ duration: 0.18, delay: deplie ? 0.05 : 0 }}
+          >
+            Outils
+          </motion.span>
+        </div>
+        <div className="nav-groupe">
+          {OUTILS_NAV.map((o) => (
+            <Item key={o.id} libelle={o.libelle} icone={o.icone} deplie={deplie} externe onClick={() => ouvrirOutil(o.id)} />
+          ))}
+        </div>
 
-      <Separateur deplie={deplie} />
+        <Separateur deplie={deplie} />
 
-      <div className="nav-groupe">
-        <Item libelle="Paramètres" icone={Settings} deplie={deplie} actif={page === 'parametres'} onClick={() => surPage('parametres')} />
-      </div>
-    </nav>
+        <div className="nav-groupe">
+          <Item libelle="Paramètres" icone={Settings} deplie={deplie} actif={page === 'parametres'} onClick={() => surPage('parametres')} />
+        </div>
+      </nav>
+      {/* Hors de <nav> dans l'arbre React : survoler le panneau ne déplie pas la barre. */}
+      <PanneauServeur ouvert={panneauServeur} instantane={serveur} fermer={fermerPanneau} configurer={configurerServeur} />
+    </>
   )
 }

@@ -1,4 +1,36 @@
-/** Contenu de la fenêtre Calculatrice (jalons J4–J5). Remplace la page d'attente dès qu'il existe. */
-export function Calculatrice(): React.JSX.Element | null {
-  return null
+import { useState } from 'react'
+import { Binary, ChartSpline, ListOrdered, Network } from 'lucide-react'
+import { Segmente } from './communs'
+import { Programmeur } from './Programmeur'
+import { IP } from './IP'
+import './calculatrice.css'
+
+type Onglet = 'programmeur' | 'ip' | 'fonctions' | 'suites'
+
+const ONGLETS = [
+  { id: 'programmeur', libelle: <><Binary size={15} strokeWidth={1.8} /> Programmeur</> },
+  { id: 'ip', libelle: <><Network size={15} strokeWidth={1.8} /> IP</> },
+  { id: 'fonctions', libelle: <><ChartSpline size={15} strokeWidth={1.8} /> Fonctions <span className="calc-jalon">J5</span></>, desactive: true, titre: 'Arrive au jalon J5' },
+  { id: 'suites', libelle: <><ListOrdered size={15} strokeWidth={1.8} /> Suites <span className="calc-jalon">J5</span></>, desactive: true, titre: 'Arrive au jalon J5' }
+] as const
+
+/**
+ * Contenu de la fenêtre Calculatrice (jalon J4 : Programmeur et IP ; Fonctions et Suites au J5).
+ * Les deux vues restent montées (masquées par `hidden`) pour garder leur état quand on change d'onglet.
+ */
+export function Calculatrice(): React.JSX.Element {
+  const [onglet, setOnglet] = useState<Onglet>('programmeur')
+  return (
+    <div className="calc">
+      <div className="calc-onglets">
+        <Segmente groupe="onglet" className="calc-seg-onglets" valeur={onglet} surChoix={setOnglet} options={ONGLETS} />
+      </div>
+      <div className="calc-vue" hidden={onglet !== 'programmeur'}>
+        <Programmeur actif={onglet === 'programmeur'} />
+      </div>
+      <div className="calc-vue" hidden={onglet !== 'ip'}>
+        <IP />
+      </div>
+    </div>
+  )
 }

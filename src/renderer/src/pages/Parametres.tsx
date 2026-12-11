@@ -4,7 +4,7 @@ import { CheckCircle2, Download, History, Info, LoaderCircle, MousePointer2, Ref
 import { curseurActif, type EtatMaj, type InfosApp, type Reglages } from '../../../shared/types'
 import { Interrupteur } from '../components/Interrupteur'
 import { EclatCarte } from '../components/EclatCarte'
-import { ParametresServeur } from '../components/ParametresServeur'
+import { Connecteurs } from '../components/connecteurs/Connecteurs'
 import { ParametresGoogle } from '../components/ParametresGoogle'
 import { JournalChangements } from '../components/JournalChangements'
 import journal from '../../../../CHANGELOG.md?raw'
@@ -93,10 +93,12 @@ export function Parametres({ reglages, ecrireReglages, mouvementReduit }: Props)
     <div className="page">
       <header className="page-entete">
         <h1 className="page-titre">Paramètres</h1>
-        <p className="page-sous-titre">Version, mises à jour et apparence de Cartable.</p>
+        <p className="page-sous-titre">Comptes connectés, version, mises à jour et apparence de Cartable.</p>
       </header>
 
       <div className="parametres-grille">
+        <Connecteurs />
+
         <section className="carte bloc">
           <EclatCarte />
           <BlocEntete icone={<Info size={17} />} titre="Application" sousTitre="Ce qui tourne sur ce PC" />
@@ -174,7 +176,6 @@ export function Parametres({ reglages, ecrireReglages, mouvementReduit }: Props)
           </div>
         </section>
 
-        <ParametresServeur />
         <ParametresGoogle />
 
         <section className="carte bloc parametres-pleine">

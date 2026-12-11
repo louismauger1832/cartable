@@ -2,6 +2,7 @@ import { contextBridge, ipcRenderer } from 'electron'
 import { ecouter } from './ecouter'
 import { apiServeur } from './serveur'
 import { apiGoogle } from './google'
+import { apiConnecteurs } from './connecteurs'
 import { CANAUX } from '../shared/ipc'
 import type { CartableApi, EtatMaj, OutilId, PageId, Reglages } from '../shared/types'
 
@@ -34,7 +35,8 @@ const api: CartableApi = {
     surAller: (rappel) => ecouter<PageId>(CANAUX.navigationAller, rappel)
   },
   serveur: apiServeur,
-  google: apiGoogle
+  google: apiGoogle,
+  connecteurs: apiConnecteurs
 }
 
 contextBridge.exposeInMainWorld('cartable', api)

@@ -1,0 +1,362 @@
+import { useCallback, useEffect, useRef, useState } from 'react'
+import {
+  ChevronDown,
+  ChevronUp,
+  Columns2,
+  Eraser,
+  ExternalLink,
+  FileWarning,
+  Highlighter,
+  LoaderCircle,
+  Maximize,
+  Minimize,
+  MoveHorizontal,
+  PanelLeft,
+  RectangleVertical,
+  Search,
+  X,
+  ZoomIn,
+  ZoomOut
+} from 'lucide-react'
+import type { PdfOuvert, Surlignage, VueGoogle } from '../../../../shared/google'
+import type { ModeLecteur } from './disposition'
+import { changerMode, changerPleinEcran, fermerPdf } from './magasin'
+import { MoteurPdf, type MemoireLecteur } from './moteur'
+import { chargerDocument } from './pdfjs'
+import { Miniatures } from './Miniatures'
+
+/** Position et zoom de chaque PDF ouvert, retrouvés quand le lecteur revient (changement de page, plein écran). */
+const memoires = new Map<string, MemoireLecteur>()
+const CLE_MINIATURES = 'cartable.pdf.miniatures'
+const NOMS: Record<VueGoogle, string> = { classroom: 'Classroom', gmail: 'Gmail' }
+
+interface Props {
+  vue: VueGoogle
+  pdf: PdfOuvert
+  mode: ModeLecteur
+  /** Le côte à côte demandé ne tient pas dans la largeur actuelle. */
+  replie: boolean
+  pleinEcran: boolean
+}
+
+function BoutonOutil(props: {
+  titre: string
+  onClick: () => void
+  actif?: boolean
+  disabled?: boolean
+  className?: string
+  children: React.ReactNode
+}): React.JSX.Element {
+  return (
+    <button
+      className={`pdf-bouton${props.actif ? ' actif' : ''}${props.className ? ` ${props.className}` : ''}`}
+      title={props.titre}
+      aria-label={props.titre}
+      aria-pressed={props.actif}
+      disabled={props.disabled}
+      onClick={props.onClick}
+    >
+      {props.children}
+    </button>
+  )
+}
+
+/** Lecteur PDF maison (chargé à la demande : pdf.js n'est pas lu au démarrage de Cartable). */
+export default function LecteurPdf({ vue, pdf, mode, replie, pleinEcran }: Props): React.JSX.Element {
+  const conteneur = useRef<HTMLDivElement>(null)
+  const feuille = useRef<HTMLDivElement>(null)
+  const champPage = useRef<HTMLInputElement>(null)
+  const etiquetteZoom = useRef<HTMLSpanElement>(null)
+  const champRecherche = useRef<HTMLInputElement>(null)
+  const ecouteursPage = useRef(new Set<(i: number) => void>())
+  const pageActuelle = useRef(0)
+  const minuterieRecherche = useRef<number | undefined>(undefined)
+
+  const [moteur, setMoteur] = useState<MoteurPdf | null>(null)
+  const [nbPages, setNbPages] = useState(0)
+  const [erreur, setErreur] = useState<string | null>(null)
+  const [miniatures, setMiniatures] = useState(() => {
+    try {
+      return localStorage.getItem(CLE_MINIATURES) === '1'
+    } catch {
+      return false
+    }
+  })
+  const [recherche, setRecherche] = useState(false)
+  const [resultats, setResultats] = useState({ total: 0, actif: -1, enCours: false, requete: '' })
+  const [selection, setSelection] = useState({ surligner: false, retirer: false })
+
+  // Chargement du document et du moteur ; à la fermeture, la position est retenue et les surlignages écrits.
+  useEffect(() => {
+    let annule = false
+    let m: MoteurPdf | null = null
+    let aEcrire: Surlignage[] | null = null
+    let minuterie: number | undefined
+    const ecrire = (): void => {
+      window.clearTimeout(minuterie)
+      if (aEcrire) void window.cartable.google.ecrireSurlignages(pdf.cle, aEcrire)
+      aEcrire = null
+    }
+    setErreur(null)
+    Promise.all([chargerDocument(pdf.id), window.cartable.google.lireSurlignages(pdf.cle)])
+      .then(async ([doc, surlignages]) => {
+        if (annule || !conteneur.current || !feuille.current) return
+        m = new MoteurPdf(doc, conteneur.current, feuille.current, {
+          surPage: (i) => {
+            pageActuelle.current = i
+            const champ = champPage.current
+            if (champ && document.activeElement !== champ) champ.value = String(i + 1)
+            for (const e of ecouteursPage.current) e(i)
+          },
+          surZoom: (z) => {
+            if (etiquetteZoom.current) etiquetteZoom.current.textContent = `${Math.round(z * 100)} %`
+          },
+          surResultats: (total, actif, enCours) => setResultats((r) => ({ ...r, total, actif, enCours })),
+          surSelection: (surligner, retirer) => setSelection({ surligner, retirer }),
+          surSurlignages: (liste) => {
+            aEcrire = liste
+            window.clearTimeout(minuterie)
+            minuterie = window.setTimeout(ecrire, 400)
+          }
+        })
+        setNbPages(doc.numPages)
+        setMoteur(m)
+        await m.demarrer(memoires.get(pdf.id) ?? null, surlignages)
+        if (!annule) conteneur.current?.focus({ preventScroll: true })
+      })
+      .catch((e: unknown) => {
+        if (!annule) setErreur(e instanceof Error && /password/i.test(e.message) ? 'Ce PDF est protégé par un mot de passe.' : 'Ce PDF est illisible.')
+      })
+    return () => {
+      annule = true
+      window.clearTimeout(minuterieRecherche.current) // aucune recherche lancée sur un moteur détruit
+      ecrire()
+      if (m) {
+        memoires.set(pdf.id, m.memoire())
+        m.detruire()
+      }
+      setMoteur(null)
+      setSelection({ surligner: false, retirer: false })
+      setResultats({ total: 0, actif: -1, enCours: false, requete: '' })
+    }
+  }, [pdf.id, pdf.cle])
+
+  const abonnerPage = useCallback((rappel: (i: number) => void) => {
+    ecouteursPage.current.add(rappel)
+    rappel(pageActuelle.current)
+    return () => {
+      ecouteursPage.current.delete(rappel)
+    }
+  }, [])
+
+  const basculerMiniatures = (): void => {
+    setMiniatures((v) => {
+      try {
+        localStorage.setItem(CLE_MINIATURES, v ? '0' : '1')
+      } catch {
+        /* ignoré */
+      }
+      return !v
+    })
+  }
+
+  const ouvrirRecherche = (): void => {
+    setRecherche(true)
+    requestAnimationFrame(() => {
+      champRecherche.current?.focus()
+      champRecherche.current?.select()
+    })
+  }
+
+  const fermerRecherche = (): void => {
+    setRecherche(false)
+    window.clearTimeout(minuterieRecherche.current)
+    setResultats((r) => ({ ...r, requete: '' }))
+    void moteur?.chercher('')
+    conteneur.current?.focus({ preventScroll: true })
+  }
+
+  const surSaisieRecherche = (texte: string): void => {
+    setResultats((r) => ({ ...r, requete: texte }))
+    window.clearTimeout(minuterieRecherche.current)
+    minuterieRecherche.current = window.setTimeout(() => void moteur?.chercher(texte), 250)
+  }
+
+  const allerPageSaisie = (): void => {
+    const n = parseInt(champPage.current?.value ?? '', 10)
+    if (moteur && Number.isFinite(n)) moteur.allerPage(Math.min(Math.max(1, n), moteur.nbPages) - 1)
+    if (champPage.current) champPage.current.value = String(pageActuelle.current + 1)
+  }
+
+  const surTouche = (e: React.KeyboardEvent): void => {
+    if (!moteur) return
+    const dansChamp = e.target instanceof HTMLInputElement
+    const ctrl = e.ctrlKey || e.metaKey
+    if (ctrl && e.key.toLowerCase() === 'f') {
+      e.preventDefault()
+      ouvrirRecherche()
+    } else if (ctrl && (e.key === '+' || e.key === '=')) {
+      e.preventDefault()
+      moteur.zoomPlus()
+    } else if (ctrl && e.key === '-') {
+      e.preventDefault()
+      moteur.zoomMoins()
+    } else if (ctrl && e.key === '0') {
+      e.preventDefault()
+      moteur.ajuster('largeur')
+    } else if (e.key === 'F3' || (ctrl && e.key.toLowerCase() === 'g')) {
+      e.preventDefault()
+      moteur.resultatSuivant(e.shiftKey ? -1 : 1)
+    } else if (e.key === 'F11') {
+      e.preventDefault()
+      changerPleinEcran(vue, !pleinEcran)
+    } else if (e.key === 'Escape') {
+      if (pleinEcran) changerPleinEcran(vue, false)
+      else if (recherche) fermerRecherche()
+    } else if (!dansChamp && !ctrl && !e.altKey && e.key.toLowerCase() === 'h' && selection.surligner) {
+      e.preventDefault()
+      moteur.surligner()
+    }
+  }
+
+  const coteACote = mode === 'cote-a-cote' && !replie
+  const pret = moteur !== null
+
+  return (
+    <div className="pdf-lecteur" onKeyDown={surTouche}>
+      <div className="pdf-outils" role="toolbar" aria-label="Lecteur PDF">
+        <BoutonOutil titre={miniatures ? 'Masquer les miniatures' : 'Miniatures'} actif={miniatures} onClick={basculerMiniatures} disabled={!pret}>
+          <PanelLeft size={16} strokeWidth={1.7} />
+        </BoutonOutil>
+        <span className="pdf-nom" title={pdf.nom}>
+          {pdf.nom}
+        </span>
+        <span className="pdf-pages">
+          <input
+            ref={champPage}
+            className="pdf-champ-page"
+            defaultValue="1"
+            inputMode="numeric"
+            aria-label="Page"
+            disabled={!pret}
+            onFocus={(e) => e.currentTarget.select()}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter') {
+                allerPageSaisie()
+                conteneur.current?.focus({ preventScroll: true })
+              }
+            }}
+            onBlur={allerPageSaisie}
+          />
+          <span className="pdf-pages-total">/ {nbPages || '…'}</span>
+        </span>
+        <span className="pdf-groupe">
+          <BoutonOutil titre="Zoom arrière (Ctrl −)" onClick={() => moteur?.zoomMoins()} disabled={!pret}>
+            <ZoomOut size={16} strokeWidth={1.7} />
+          </BoutonOutil>
+          <button className="pdf-zoom" title="Taille réelle (100 %)" onClick={() => moteur?.zoomReel()} disabled={!pret}>
+            <span ref={etiquetteZoom}>100 %</span>
+          </button>
+          <BoutonOutil titre="Zoom avant (Ctrl +)" onClick={() => moteur?.zoomPlus()} disabled={!pret}>
+            <ZoomIn size={16} strokeWidth={1.7} />
+          </BoutonOutil>
+          <BoutonOutil titre="Ajuster à la largeur (Ctrl 0)" onClick={() => moteur?.ajuster('largeur')} disabled={!pret} className="facultatif">
+            <MoveHorizontal size={16} strokeWidth={1.7} />
+          </BoutonOutil>
+          <BoutonOutil titre="Page entière" onClick={() => moteur?.ajuster('page')} disabled={!pret} className="facultatif">
+            <RectangleVertical size={16} strokeWidth={1.7} />
+          </BoutonOutil>
+        </span>
+        <span className="pdf-espace" />
+        <BoutonOutil titre="Rechercher (Ctrl F)" actif={recherche} onClick={() => (recherche ? fermerRecherche() : ouvrirRecherche())} disabled={!pret}>
+          <Search size={16} strokeWidth={1.7} />
+        </BoutonOutil>
+        <BoutonOutil
+          titre={coteACote ? 'Lecteur seul' : replie ? 'Côte à côte (fenêtre trop étroite)' : `Côte à côte avec ${NOMS[vue]}`}
+          actif={coteACote}
+          disabled={pleinEcran || (mode === 'plein' ? false : replie)}
+          onClick={() => changerMode(vue, mode === 'cote-a-cote' ? 'plein' : 'cote-a-cote')}
+        >
+          <Columns2 size={16} strokeWidth={1.7} />
+        </BoutonOutil>
+        <BoutonOutil titre={pleinEcran ? 'Quitter le plein écran (Échap)' : 'Plein écran (F11)'} actif={pleinEcran} onClick={() => changerPleinEcran(vue, !pleinEcran)}>
+          {pleinEcran ? <Minimize size={16} strokeWidth={1.7} /> : <Maximize size={16} strokeWidth={1.7} />}
+        </BoutonOutil>
+        {pdf.source && (
+          <BoutonOutil titre="Ouvrir dans le navigateur" onClick={() => window.cartable.google.ouvrirSourcePdf(pdf.id)} className="facultatif">
+            <ExternalLink size={16} strokeWidth={1.7} />
+          </BoutonOutil>
+        )}
+        <BoutonOutil titre="Fermer le PDF" onClick={() => fermerPdf(vue)}>
+          <X size={17} strokeWidth={1.7} />
+        </BoutonOutil>
+      </div>
+
+      {recherche && (
+        <div className="pdf-recherche">
+          <Search size={15} strokeWidth={1.7} className="pdf-recherche-icone" />
+          <input
+            ref={champRecherche}
+            className="pdf-recherche-champ"
+            placeholder="Rechercher dans le PDF"
+            value={resultats.requete}
+            onChange={(e) => surSaisieRecherche(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter') {
+                e.preventDefault()
+                moteur?.resultatSuivant(e.shiftKey ? -1 : 1)
+              }
+            }}
+          />
+          <span className="pdf-recherche-compte" aria-live="polite">
+            {resultats.enCours ? 'Recherche…' : resultats.requete.trim() ? (resultats.total ? `${resultats.actif + 1} / ${resultats.total}` : 'Aucun résultat') : ''}
+          </span>
+          <BoutonOutil titre="Précédent (Maj Entrée)" onClick={() => moteur?.resultatSuivant(-1)} disabled={!resultats.total}>
+            <ChevronUp size={16} strokeWidth={1.7} />
+          </BoutonOutil>
+          <BoutonOutil titre="Suivant (Entrée)" onClick={() => moteur?.resultatSuivant(1)} disabled={!resultats.total}>
+            <ChevronDown size={16} strokeWidth={1.7} />
+          </BoutonOutil>
+          <BoutonOutil titre="Fermer la recherche (Échap)" onClick={fermerRecherche}>
+            <X size={15} strokeWidth={1.7} />
+          </BoutonOutil>
+        </div>
+      )}
+
+      <div className="pdf-corps">
+        {miniatures && moteur && <Miniatures moteur={moteur} abonnerPage={abonnerPage} />}
+        <div className="pdf-defilement" ref={conteneur} tabIndex={0} aria-label={`Document ${pdf.nom}`}>
+          <div className="pdf-feuille" ref={feuille} />
+        </div>
+        {!pret && !erreur && (
+          <div className="pdf-attente">
+            <LoaderCircle size={18} className="tourne" /> Ouverture du PDF…
+          </div>
+        )}
+        {erreur && (
+          <div className="pdf-attente pdf-erreur">
+            <FileWarning size={20} strokeWidth={1.7} />
+            <span>{erreur}</span>
+            {pdf.source && (
+              <button className="bouton" onClick={() => window.cartable.google.ouvrirSourcePdf(pdf.id)}>
+                <ExternalLink size={15} strokeWidth={1.8} /> Ouvrir dans le navigateur
+              </button>
+            )}
+          </div>
+        )}
+        {selection.surligner && (
+          <div className="pdf-bulle" role="toolbar" aria-label="Sélection">
+            <button className="pdf-bulle-bouton" onMouseDown={(e) => e.preventDefault()} onClick={() => moteur?.surligner()}>
+              <Highlighter size={15} strokeWidth={1.8} /> Surligner <kbd>H</kbd>
+            </button>
+            {selection.retirer && (
+              <button className="pdf-bulle-bouton" onMouseDown={(e) => e.preventDefault()} onClick={() => moteur?.retirerSurlignage()}>
+                <Eraser size={15} strokeWidth={1.8} /> Retirer
+              </button>
+            )}
+          </div>
+        )}
+      </div>
+    </div>
+  )
+}

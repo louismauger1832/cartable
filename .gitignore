@@ -11,3 +11,8 @@ dist/
 workflow_*.md
 jalons/
 CAHIER_DES_CHARGES.md
+
+# Fichier client OAuth Google (jalon J3b) : reste dans userData, jamais dans le dépôt, même posé ici par erreur.
+client_secret*.json
+google-client*.json
+google-connexion*.json
