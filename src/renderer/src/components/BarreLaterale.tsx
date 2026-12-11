@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type ComponentType } from 'react'
 import { motion } from 'motion/react'
-import { BookOpen, Calculator, Mail, School, Settings, Sparkles, ArrowUpRight, type LucideProps } from 'lucide-react'
+import { BookOpen, CalendarDays, HardDrive, House, Calculator, Mail, School, Settings, Sparkles, ArrowUpRight, type LucideProps } from 'lucide-react'
 import type { OutilId, PageId } from '../../../shared/types'
 import { useMagnetique } from '../hooks/useMagnetique'
 import { ServerBadge } from './ServerBadge'
@@ -11,8 +11,11 @@ import { useNonLusGmail } from './pdf/useGoogle'
 type Icone = ComponentType<LucideProps>
 
 const ONGLETS: Array<{ id: PageId; libelle: string; icone: Icone }> = [
+  { id: 'accueil', libelle: 'Accueil', icone: House },
   { id: 'cours', libelle: 'Cours', icone: BookOpen },
-  { id: 'gmail', libelle: 'Gmail', icone: Mail }
+  { id: 'gmail', libelle: 'Gmail', icone: Mail },
+  { id: 'agenda', libelle: 'Agenda', icone: CalendarDays },
+  { id: 'drive', libelle: 'Drive', icone: HardDrive }
 ]
 
 const OUTILS_NAV: Array<{ id: OutilId; libelle: string; icone: Icone }> = [

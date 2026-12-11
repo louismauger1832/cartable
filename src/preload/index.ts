@@ -2,6 +2,10 @@ import { contextBridge, ipcRenderer } from 'electron'
 import { ecouter } from './ecouter'
 import { apiServeur } from './serveur'
 import { apiGoogle } from './google'
+import { apiCours } from './cours'
+import { apiGmail } from './gmail'
+import { apiAgenda } from './agenda'
+import { apiDrive } from './drive'
 import { apiConnecteurs } from './connecteurs'
 import { CANAUX } from '../shared/ipc'
 import type { CartableApi, EtatMaj, OutilId, PageId, Reglages } from '../shared/types'
@@ -36,6 +40,10 @@ const api: CartableApi = {
   },
   serveur: apiServeur,
   google: apiGoogle,
+  cours: apiCours,
+  gmail: apiGmail,
+  agenda: apiAgenda,
+  drive: apiDrive,
   connecteurs: apiConnecteurs
 }
 

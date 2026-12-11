@@ -1,9 +1,13 @@
 import type { ApiServeur } from './serveur'
 import type { ApiGoogle } from './google'
+import type { ApiCours } from './cours'
+import type { ApiGmail } from './gmail'
+import type { ApiAgenda } from './agenda'
+import type { ApiDrive } from './drive'
 import type { ApiConnecteurs } from './connecteurs'
 /** Types partagés entre le principal, le preload et le rendu. */
 
-export type PageId = 'cours' | 'gmail' | 'parametres'
+export type PageId = 'accueil' | 'cours' | 'gmail' | 'agenda' | 'drive' | 'parametres'
 
 export type OutilId = 'calculatrice' | 'ecole-directe' | 'claude-code'
 
@@ -95,6 +99,14 @@ export interface CartableApi {
   serveur: ApiServeur
   /** Classroom, Gmail, lecteur PDF (jalon J3). */
   google: ApiGoogle
+  /** Classroom natif (J3b-2). */
+  cours: ApiCours
+  /** Gmail natif (J3b-2). */
+  gmail: ApiGmail
+  /** Agenda, évaluations, accueil (J3b-2). */
+  agenda: ApiAgenda
+  /** Drive (J3b-2). */
+  drive: ApiDrive
   /** Onglet Connecteurs : connexion Google par API (jalon J3b-1). */
   connecteurs: ApiConnecteurs
 }

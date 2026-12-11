@@ -12,4 +12,4 @@ export const COULEURS = {
   accent: '#5874a8'
 } as const
 
-export const PAGES_VALIDES = ['cours', 'gmail', 'parametres'] as const
+export const PAGES_VALIDES = ['accueil', 'cours', 'gmail', 'agenda', 'drive', 'parametres'] as const
