@@ -32,6 +32,14 @@ jobs:
       - name: Construire
         run: npm run build
 
+      # La Release est créée AVANT l'envoi des fichiers : sinon electron-builder, qui envoie plusieurs fichiers en
+      # parallèle, peut créer deux Releases pour le même tag (vu sur la v0.1.0 : .exe dans l'une, .blockmap dans l'autre).
+      - name: Créer la Release du tag
+        shell: bash
+        run: gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1 || gh release create "$GITHUB_REF_NAME" --draft --title "${GITHUB_REF_NAME#v}" --notes "Voir le journal des changements dans l'appli."
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
       - name: Empaqueter et publier la Release
         run: npx electron-builder --win --x64 --publish always
         env:
