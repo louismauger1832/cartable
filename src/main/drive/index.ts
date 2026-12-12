@@ -18,7 +18,7 @@ import { analyserPageListe, cleDemande, demandeValide, planListe, urlListe } fro
  * servis (listes, cache, recherche, récents) pour le compte courant.
  */
 export function demarrerDrive(principale: BrowserWindow): void {
-  const cache = new CacheDrive(join(app.getPath('userData'), 'drive-cache.json'))
+  const cache = new CacheDrive(join(app.getPath('userData'), 'drive-cache.chiffre'))
   const ids = new IdsConnus()
   const dePrincipale = (e: IpcMainEvent | IpcMainInvokeEvent): boolean =>
     expediteurValide(e) && !principale.isDestroyed() && e.sender === principale.webContents

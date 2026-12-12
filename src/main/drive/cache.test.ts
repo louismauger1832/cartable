@@ -1,3 +1,4 @@
+import { ouvrir } from '../chiffrement'
 import { mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -68,10 +69,10 @@ describe('CacheDrive (fichier)', () => {
   })
 
   it('écrit, relit (nouvelle instance) et efface', async () => {
-    const chemin = join(dossier, 'drive-cache.json')
+    const chemin = join(dossier, 'drive-cache.chiffre')
     const c1 = new CacheDrive(chemin)
     await c1.ecrire('a@lycee.fr', 'mon-drive', liste('2026-12-11T10:00:00Z'))
-    const brut = JSON.parse(await readFile(chemin, 'utf-8')) as { compte: string }
+    const brut = JSON.parse(ouvrir(await readFile(chemin))) as { compte: string }
     expect(brut.compte).toBe('a@lycee.fr')
     const c2 = new CacheDrive(chemin)
     expect((await c2.lire('a@lycee.fr', 'mon-drive'))?.fichiers[0].id).toBe('f1')
@@ -80,7 +81,7 @@ describe('CacheDrive (fichier)', () => {
     await expect(readFile(chemin, 'utf-8')).rejects.toThrow()
   })
   it('jamais réécrit après un effacement : génération dépassée, ou écriture en cours', async () => {
-    const chemin = join(dossier, 'drive-cache.json')
+    const chemin = join(dossier, 'drive-cache.chiffre')
     const c = new CacheDrive(chemin)
     const generation = c.generation
     const enCours = c.ecrire('a@lycee.fr', 'mon-drive', liste('2026-12-11T10:00:00Z'), generation)
@@ -90,10 +91,10 @@ describe('CacheDrive (fichier)', () => {
     expect(await readdir(dossier)).toEqual([])
     expect(await c.lire('a@lycee.fr', 'mon-drive')).toBeNull()
     await c.ecrire('a@lycee.fr', 'mon-drive', liste('2026-12-11T11:00:00Z'), c.generation)
-    expect(await readdir(dossier)).toEqual(['drive-cache.json'])
+    expect(await readdir(dossier)).toEqual(['drive-cache.chiffre'])
   })
   it('fichier corrompu : cache vide, sans erreur', async () => {
-    const chemin = join(dossier, 'drive-cache.json')
+    const chemin = join(dossier, 'drive-cache.chiffre')
     await writeFile(chemin, '{ pas du json', 'utf-8')
     expect(await new CacheDrive(chemin).lire(null, 'mon-drive')).toBeNull()
   })

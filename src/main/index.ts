@@ -11,6 +11,7 @@ import { initialiserMaj } from './updater'
 import { dossierCapture, lancerCapture } from './capture'
 import { ecrireReglages } from './reglages'
 import { fenetresCachees } from './mode'
+import { effacerRestesEnClair } from './chiffrement'
 import { demarrerServeur } from './serveur'
 import { demarrerGoogle } from './google'
 import { demarrerConnecteurs } from './connecteurs'
@@ -88,6 +89,13 @@ function demarrer(): void {
   Menu.setApplicationMenu(null)
 
   app.whenReady().then(() => {
+    // Avant toute session : plus rien de Google en clair sur le disque (restes des versions précédentes).
+    try {
+      const effaces = effacerRestesEnClair(app.getPath('userData'))
+      if (effaces.length > 0) log.info(`Données Google non chiffrées effacées : ${effaces.join(', ')}`)
+    } catch (e) {
+      log.warn('Données Google non chiffrées : effacement incomplet', e)
+    }
     journaliserGpu()
     enregistrerIpc({
       // Fermer la fenêtre principale quitte l'appli ; fermer un outil ne ferme que lui.

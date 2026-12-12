@@ -5,7 +5,6 @@ import { curseurActif, type EtatMaj, type InfosApp, type Reglages } from '../../
 import { Interrupteur } from '../components/Interrupteur'
 import { EclatCarte } from '../components/EclatCarte'
 import { Connecteurs } from '../components/connecteurs/Connecteurs'
-import { ParametresGoogle } from '../components/ParametresGoogle'
 import { JournalChangements } from '../components/JournalChangements'
 import journal from '../../../../CHANGELOG.md?raw'
 
@@ -175,8 +174,6 @@ export function Parametres({ reglages, ecrireReglages, mouvementReduit }: Props)
             />
           </div>
         </section>
-
-        <ParametresGoogle />
 
         <section className="carte bloc parametres-pleine">
           <EclatCarte />

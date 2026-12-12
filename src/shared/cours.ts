@@ -20,7 +20,7 @@ export const CANAUX_COURS = {
 } as const
 
 /** Fichier de cache dans userData (une seule copie, celle du dernier compte connecté). */
-export const FICHIER_CACHE_COURS = 'cours-cache.json'
+export const FICHIER_CACHE_COURS = 'cours-cache.chiffre'
 export const VERSION_CACHE_COURS = 1
 
 // ---------- Données mises en forme ----------

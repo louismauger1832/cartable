@@ -48,7 +48,7 @@ export function validerFichierClient(texte: string): ResultatClient {
   return { ok: true, client: { clientId, clientSecret, projet } }
 }
 
-/** Forme écrite dans `userData/google-client.json` : seulement ce qui sert, au format de Google. */
+/** Forme écrite (chiffrée) dans `userData/google-client.chiffre` : seulement ce qui sert, au format de Google. */
 export function serialiserClient(c: ClientGoogle): string {
   return JSON.stringify(
     { installed: { client_id: c.clientId, client_secret: c.clientSecret, ...(c.projet ? { project_id: c.projet } : {}) } },

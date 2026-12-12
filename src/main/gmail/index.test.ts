@@ -1,6 +1,7 @@
 import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { ouvrir, sceller } from '../chiffrement'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { BrowserWindow } from 'electron'
 import { CANAUX_GMAIL as C, type EtatGmail, type ListeFils, type ResultatLecture } from '../../shared/gmail'
@@ -124,7 +125,7 @@ const changer = (phase: string, compte: string | null): void => {
   m.google = { phase, compte }
   for (const r of m.rappels) r(m.google)
 }
-const cheminCache = (): string => join(m.dossier, 'gmail-cache.json')
+const cheminCache = (): string => join(m.dossier, 'gmail-cache.chiffre')
 /** Laisse finir les requêtes et les écritures en cours (les faux temporisateurs n'avancent pas). */
 const laisserFinir = async (): Promise<void> => {
   for (let i = 0; i < 30; i++) await new Promise((f) => setImmediate(f))
@@ -209,7 +210,7 @@ describe('une actualisation interrompue ou partielle ne remplace jamais le cache
     expect(l.fils[3].objet).toContain('v1')
     expect(l.fils[4].objet).toContain('v2')
     await ecrireCache()
-    expect(JSON.parse(readFileSync(cheminCache(), 'utf-8')).historyId).toBeNull()
+    expect(JSON.parse(ouvrir(readFileSync(cheminCache()))).historyId).toBeNull()
   })
 
   it('un fil NOUVEAU illisible (erreur 500) : la liste précédente est gardée entière', async () => {
@@ -358,22 +359,22 @@ describe('déconnexion et changement de compte', () => {
     expect(ancienne).toHaveLength(120)
     expect(await ids()).toEqual([id(777)])
     await ecrireCache()
-    const disque = readFileSync(cheminCache(), 'utf-8')
+    const disque = ouvrir(readFileSync(cheminCache()))
     expect(JSON.parse(disque)).toMatchObject({ compte: 'b@lycee.example', fils: [] })
     expect(disque).not.toContain(id(0))
   })
 
   it('au lancement : cache d’un autre compte, d’un compte déconnecté ou d’une ancienne version jamais affiché', async () => {
-    const texte = readFileSync(cheminCache(), 'utf-8')
+    const texte = ouvrir(readFileSync(cheminCache()))
     expect(JSON.parse(texte).version).toBe(VERSION_CACHE)
     m.google = { phase: 'connecte', compte: 'b@lycee.example' }
     await demarrer()
     expect(existsSync(cheminCache())).toBe(false)
-    writeFileSync(cheminCache(), texte)
+    writeFileSync(cheminCache(), sceller(texte))
     m.google = { phase: 'deconnecte', compte: 'a@lycee.example' }
     await demarrer()
     expect(existsSync(cheminCache())).toBe(false)
-    writeFileSync(cheminCache(), JSON.stringify({ ...JSON.parse(texte), version: 1 }))
+    writeFileSync(cheminCache(), sceller(JSON.stringify({ ...JSON.parse(texte), version: 1 })))
     m.google = { phase: 'erreur', compte: 'a@lycee.example' }
     await demarrer()
     expect(await ids()).toEqual([])

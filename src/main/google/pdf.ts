@@ -14,6 +14,7 @@ import {
   type LienPdf
 } from './liens'
 import { PdfTropGros, TAILLE_MAX_PDF, lireFluxBorne, tailleAnnonceeTropGrosse } from './flux'
+import { EXT, ouvrir, ouvrirPdf, sceller, scellerPdf } from '../chiffrement'
 import { cleValide, surlignagesValides } from './validation'
 import { OuvertureRemplacee, TicketsOuverture } from './ouvertures'
 import { requeteGoogle } from '../connecteurs/google'
@@ -23,12 +24,12 @@ import log from '../journal'
 
 export { PdfTropGros, TAILLE_MAX_PDF }
 
-/** PDF téléchargés par Cartable : dossier temporaire de l'appli, vidé au lancement, à la fermeture et à la déconnexion. */
+/** PDF téléchargés par Cartable, CHIFFRÉS avec la clé de la session de l'appli : dossier temporaire de l'appli, vidé au lancement, à la fermeture et à la déconnexion. */
 export function dossierPdf(): string {
   return join(app.getPath('temp'), 'Cartable-pdf')
 }
 
-/** Surlignages de l'utilisateur : conservés localement, un fichier par PDF (jamais envoyés à Google). */
+/** Surlignages de l'utilisateur : conservés localement et CHIFFRÉS, un fichier par PDF (jamais envoyés à Google). */
 function dossierSurlignages(): string {
   return join(app.getPath('userData'), 'surlignages')
 }
@@ -59,8 +60,8 @@ async function enregistrer(
 ): Promise<PdfOuvert> {
   await mkdir(dossierPdf(), { recursive: true })
   const id = randomUUID()
-  const chemin = join(dossierPdf(), `${id}.pdf`)
-  await writeFile(chemin, octets)
+  const chemin = join(dossierPdf(), `${id}${EXT}`)
+  await writeFile(chemin, scellerPdf(octets))
   const pdf: PdfOuvert = {
     id,
     nom: infos.nom ?? 'Document.pdf',
@@ -183,7 +184,7 @@ export async function lirePdf(id: unknown): Promise<Uint8Array | null> {
   const f = fichiers.get(id)
   if (!f) return null
   try {
-    return new Uint8Array(await readFile(f.chemin))
+    return ouvrirPdf(await readFile(f.chemin))
   } catch (e) {
     log.warn('PDF : lecture impossible', e)
     return null
@@ -198,12 +199,12 @@ export function ouvrirSource(id: unknown): void {
 
 function fichierSurlignages(cle: string): string {
   // Nom dérivé de la clé par empreinte : aucun chemin fourni par le rendu n'atteint le disque.
-  return join(dossierSurlignages(), `${createHash('sha1').update(cle).digest('hex')}.json`)
+  return join(dossierSurlignages(), `${createHash('sha1').update(cle).digest('hex')}${EXT}`)
 }
 
 export async function lireSurlignages(cle: string): Promise<Surlignage[]> {
   try {
-    const brut = JSON.parse(await readFile(fichierSurlignages(cle), 'utf-8')) as { surlignages?: unknown }
+    const brut = JSON.parse(ouvrir(await readFile(fichierSurlignages(cle)))) as { surlignages?: unknown }
     return surlignagesValides(brut.surlignages)
   } catch {
     return []
@@ -214,7 +215,7 @@ export async function ecrireSurlignages(cle: string, liste: unknown): Promise<bo
   try {
     await mkdir(dossierSurlignages(), { recursive: true })
     const contenu = { version: 1, cle, modifie: new Date().toISOString(), surlignages: surlignagesValides(liste) }
-    await writeFile(fichierSurlignages(cle), JSON.stringify(contenu), 'utf-8')
+    await writeFile(fichierSurlignages(cle), sceller(JSON.stringify(contenu)))
     return true
   } catch (e) {
     log.error('Surlignages : écriture impossible', e)

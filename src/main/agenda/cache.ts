@@ -1,9 +1,10 @@
 import { mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
 import { dirname } from 'node:path'
+import { ouvrir, sceller } from '../chiffrement'
 import { estDateCivile, type EvenementAgenda, type Evaluation } from '../../shared/agenda'
 
 /**
- * Cache local de l'onglet Agenda (`userData/agenda-cache.json`) : affichage instantané au lancement et hors ligne.
+ * Cache local de l'onglet Agenda (`userData/agenda-cache.chiffre`, CHIFFRÉ) : affichage instantané au lancement et hors ligne.
  * Garde aussi l'identifiant de l'agenda « Évaluations (Cartable) » (sinon on le retrouve par son nom).
  * Aucun jeton ici : seulement des données d'agenda du compte connecté.
  */
@@ -82,7 +83,7 @@ export function creerStockageCache(chemin: string, avertir: (m: string) => void 
   return {
     lire() {
       try {
-        return analyserCache(readFileSync(chemin, 'utf-8'))
+        return analyserCache(ouvrir(readFileSync(chemin)))
       } catch {
         return donneesVides()
       }
@@ -91,7 +92,7 @@ export function creerStockageCache(chemin: string, avertir: (m: string) => void 
       try {
         mkdirSync(dirname(chemin), { recursive: true })
         const temporaire = `${chemin}.tmp`
-        writeFileSync(temporaire, JSON.stringify(d), { encoding: 'utf-8', mode: 0o600 })
+        writeFileSync(temporaire, sceller(JSON.stringify(d)), { mode: 0o600 })
         renameSync(temporaire, chemin)
       } catch (e) {
         avertir(`Agenda : cache non enregistré (${String(e)})`)

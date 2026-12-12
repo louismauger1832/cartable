@@ -83,3 +83,13 @@ export function cheminsParents(chemin: string): string[] {
   const segments = chemin.split('/')
   return segments.slice(0, -1).map((_, i) => segments.slice(0, i + 1).join('/'))
 }
+
+/** Empreinte courte et stable d'un chemin de libellé (FNV-1a, deux passes) : mémorise un dossier déplié sans écrire son nom. */
+export function empreinteChemin(chemin: string): string {
+  const passe = (graine: number): string => {
+    let h = graine
+    for (let i = 0; i < chemin.length; i++) h = Math.imul(h ^ chemin.charCodeAt(i), 0x01000193) >>> 0
+    return h.toString(16).padStart(8, '0')
+  }
+  return passe(0x811c9dc5) + passe(0x1b873593)
+}

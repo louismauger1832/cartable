@@ -2,6 +2,7 @@ import { app, dialog, ipcMain, net, session, shell, type BrowserWindow, type Ipc
 import { readFileSync, rmSync } from 'node:fs'
 import { rename, rm, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
+import { ouvrir, sceller } from '../chiffrement'
 import type { ErreurAffichee, EtatGoogle } from '../../shared/connecteurs'
 import {
   BOITE_RECEPTION,
@@ -51,7 +52,7 @@ import { analyserMessage, decoderBase64Url, decoderTexte, nomFichierSur, type An
 
 /**
  * Gmail natif (J3b-2 B), processus principal : toutes les requêtes à l'API Gmail (via `requeteGoogleJson`, portée
- * gmail.modify), cache JSON local (`userData/gmail-cache.json`), rafraîchissement en arrière-plan (historyId toutes les
+ * gmail.modify), cache local CHIFFRÉ (`userData/gmail-cache.chiffre`), rafraîchissement en arrière-plan (historyId toutes les
  * 60 s), IPC validé (`expediteurValide` + fenêtre principale seulement). Lecture seule + marquer lu / non lu :
  * rien n'est jamais supprimé, déplacé ni envoyé (le script de tri de Louis range les mails côté Google).
  */
@@ -102,12 +103,12 @@ const messageVersFil = new Map<string, string>()
 // ---------- Cache disque ----------
 
 function cheminCache(): string {
-  return join(app.getPath('userData'), 'gmail-cache.json')
+  return join(app.getPath('userData'), 'gmail-cache.chiffre')
 }
 
 function chargerCache(): void {
   try {
-    cache = lireCache(readFileSync(cheminCache(), 'utf-8')) ?? cacheVide(null)
+    cache = lireCache(ouvrir(readFileSync(cheminCache()))) ?? cacheVide(null)
   } catch {
     cache = cacheVide(null)
   }
@@ -123,7 +124,7 @@ function sauver(): void {
     const chemin = cheminCache()
     ecriture = ecriture
       .then(async () => {
-        await writeFile(`${chemin}.tmp`, texte, 'utf-8')
+        await writeFile(`${chemin}.tmp`, sceller(texte))
         await rename(`${chemin}.tmp`, chemin)
       })
       .catch((e: unknown) => log.warn(`Gmail : cache non écrit (${String(e)})`))

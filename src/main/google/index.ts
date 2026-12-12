@@ -45,10 +45,16 @@ const DELAI_GMAIL_MS = 2500
 const MO_MAX = Math.round(TAILLE_MAX_PDF / (1024 * 1024))
 const MESSAGE_TROP_GROS = MESSAGE_PDF_TROP_GROS
 
-/** Démarre Classroom, Gmail et le lecteur PDF côté principal (jalon J3). Appelé une fois la fenêtre principale créée. */
+/**
+ * Vues web Classroom/Gmail de J3 : remplacées par les onglets natifs (J3b). Désactivées le 12/12/2026 : elles chargeaient
+ * encore Gmail en arrière-plan et gardaient cookies et cache NON CHIFFRÉS dans la partition « persist:google ».
+ */
+const VUES_WEB_ACTIVES: boolean = false
+
+/** Démarre le lecteur PDF commun côté principal (et l'IPC des anciennes vues web). Appelé une fois la fenêtre principale créée. */
 export function demarrerGoogle(principale: BrowserWindow): void {
-  // Modes capture / headless : aucune vue Google (ni réseau, ni connexion) ; l'IPC répond quand même.
-  const actif = !fenetresCachees()
+  // Aucune vue web Google (ni réseau, ni session sur le disque) ; l'IPC répond quand même.
+  const actif = VUES_WEB_ACTIVES && !fenetresCachees()
   const envoyer = (canal: string, valeur: unknown): void => {
     if (!principale.isDestroyed()) principale.webContents.send(canal, valeur)
   }
@@ -164,8 +170,8 @@ export function demarrerGoogle(principale: BrowserWindow): void {
         if (!principale.isDestroyed()) vues.obtenir('gmail')
       }, DELAI_GMAIL_MS)
     })
-    principale.on('leave-full-screen', () => envoyer(C.pleinEcranChangement, false))
   }
+  principale.on('leave-full-screen', () => envoyer(C.pleinEcranChangement, false))
 
   // ------------------------------------------------------------------------------------------------ IPC
   ipcMain.on(C.disposer, (e, vue: unknown, rect: unknown) => {

@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useState } from 'react'
 import { ChevronRight, Folder, FolderOpen, Inbox } from 'lucide-react'
 import { BOITE_RECEPTION, type ArbreGmail, type Dossier } from '../../../../shared/gmail'
-import { cheminsParents, trouverDossier } from './format'
+import { cheminsParents, empreinteChemin, trouverDossier } from './format'
 
+/** Seulement des empreintes : le stockage des pages n'est pas chiffré, les noms des professeurs n'y vont pas. */
 const CLE_DEPLIES = 'cartable.gmail.deplies'
 
 export function oublierDeplies(): void {
@@ -16,7 +17,7 @@ export function oublierDeplies(): void {
 function lireDeplies(): Set<string> {
   try {
     const v: unknown = JSON.parse(localStorage.getItem(CLE_DEPLIES) ?? '[]')
-    return new Set(Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : [])
+    return new Set(Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string' && /^[0-9a-f]{16}$/.test(x)) : [])
   } catch {
     return new Set()
   }
@@ -45,7 +46,7 @@ function Noeud({
   surChoix: (id: string) => void
 }): React.JSX.Element {
   const aEnfants = dossier.enfants.length > 0
-  const deplie = deplies.has(dossier.chemin)
+  const deplie = deplies.has(empreinteChemin(dossier.chemin))
   const actif = dossier.id !== null && dossier.id === choisi
   const Icone = deplie && aEnfants ? FolderOpen : Folder
   return (
@@ -94,10 +95,11 @@ export function ColonneDossiers({ arbre, choisi, surChoix }: { arbre: ArbreGmail
   }
 
   const basculer = useCallback((chemin: string) => {
+    const cle = empreinteChemin(chemin)
     setDeplies((avant) => {
       const s = new Set(avant)
-      if (s.has(chemin)) s.delete(chemin)
-      else s.add(chemin)
+      if (s.has(cle)) s.delete(cle)
+      else s.add(cle)
       return ecrire(s)
     })
   }, [])
@@ -106,7 +108,7 @@ export function ColonneDossiers({ arbre, choisi, surChoix }: { arbre: ArbreGmail
   useEffect(() => {
     const d = arbre ? trouverDossier(arbre.libelles, choisi) : null
     if (!d) return
-    const parents = cheminsParents(d.chemin)
+    const parents = cheminsParents(d.chemin).map(empreinteChemin)
     setDeplies((avant) => (parents.every((p) => avant.has(p)) ? avant : ecrire(new Set([...avant, ...parents]))))
   }, [arbre, choisi])
 

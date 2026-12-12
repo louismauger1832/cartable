@@ -1,6 +1,7 @@
-import { app, net, safeStorage, shell } from 'electron'
+import { app, net, shell } from 'electron'
 import { join } from 'node:path'
 import type { EtatGoogle, ResultatTestGoogle } from '../../../shared/connecteurs'
+import { chiffreur } from '../../chiffrement/moteur'
 import log from '../../journal'
 import { ErreurGoogle, versErreurGoogle } from './erreurs'
 import type { Recuperateur } from './oauth'
@@ -20,7 +21,8 @@ import { creerStockageGoogle } from './stockage'
 export { ErreurGoogle } from './erreurs'
 export type { OptionsRequete } from './requete'
 
-const recuperer: Recuperateur = (url, init) => net.fetch(url, init)
+// `no-store` : les réponses de Google ne passent jamais par le cache disque (non chiffré) de Chromium.
+const recuperer: Recuperateur = (url, init) => net.fetch(url, { ...init, cache: 'no-store' })
 
 let session: SessionGoogle | null = null
 let requete: RequeteGoogle | null = null
@@ -30,15 +32,19 @@ export function sessionGoogle(): SessionGoogle {
   if (session) return session
   const dossier = app.getPath('userData')
   const stockage = creerStockageGoogle({
-    cheminClient: join(dossier, 'google-client.json'),
-    cheminConnexion: join(dossier, 'google-connexion.json'),
-    chiffreur: {
-      disponible: () => safeStorage.isEncryptionAvailable(),
-      chiffrer: (texte) => safeStorage.encryptString(texte),
-      dechiffrer: (octets) => safeStorage.decryptString(octets)
-    },
+    cheminClient: join(dossier, 'google-client.chiffre'),
+    cheminClientClair: join(dossier, 'google-client.json'),
+    cheminConnexion: join(dossier, 'google-connexion.chiffre'),
+    chiffreur,
     avertir: (m) => log.warn(m)
   })
+  // Fichier client posé en clair : chiffré dès maintenant, et l'original effacé dès que la clé est enregistrée (~10 s).
+  stockage.lireClient()
+  const effacerClair = (essais: number): void => {
+    if (stockage.effacerClientClair() || essais === 0) return
+    setTimeout(() => effacerClair(essais - 1), 5_000).unref()
+  }
+  effacerClair(12)
   session = new SessionGoogle({
     stockage,
     recuperer,

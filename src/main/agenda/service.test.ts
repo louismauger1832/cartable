@@ -306,10 +306,10 @@ describe('déconnexion et changement de compte', () => {
     expect((await s.etat()).evaluations).toEqual([])
   })
 
-  it('le fichier agenda-cache.json est vraiment supprimé', () => {
+  it('le fichier agenda-cache.chiffre est vraiment supprimé', () => {
     const dossier = mkdtempSync(join(tmpdir(), 'cartable-agenda-'))
     try {
-      const chemin = join(dossier, 'agenda-cache.json')
+      const chemin = join(dossier, 'agenda-cache.chiffre')
       const stockage = creerStockageCache(chemin)
       stockage.ecrire(PLEIN)
       expect(stockage.lire().calendrierId).toBe('eval')

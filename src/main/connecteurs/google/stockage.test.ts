@@ -1,4 +1,4 @@
-import { mkdtempSync, readFileSync, rmSync, existsSync } from 'node:fs'
+import { mkdtempSync, readFileSync, readdirSync, rmSync, existsSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
@@ -17,9 +17,10 @@ function chiffreurSimule(disponible = true): Chiffreur {
 }
 
 let dossier: string
-const chemins = (): { cheminClient: string; cheminConnexion: string } => ({
-  cheminClient: join(dossier, 'google-client.json'),
-  cheminConnexion: join(dossier, 'google-connexion.json')
+const chemins = (): { cheminClient: string; cheminClientClair: string; cheminConnexion: string } => ({
+  cheminClient: join(dossier, 'google-client.chiffre'),
+  cheminClientClair: join(dossier, 'google-client.json'),
+  cheminConnexion: join(dossier, 'google-connexion.chiffre')
 })
 
 beforeEach(() => {
@@ -30,12 +31,12 @@ afterEach(() => {
 })
 
 describe('stockage de la connexion Google', () => {
-  it('chiffre le jeton de rafraîchissement : jamais en clair sur le disque', () => {
+  it('chiffre le jeton et l’adresse du compte : jamais en clair sur le disque', () => {
     const s = creerStockageGoogle({ ...chemins(), chiffreur: chiffreurSimule() })
     s.ecrireConnexion({ jetonRafraichissement: '1//jeton-tres-secret', compte: 'louis@lycee.fr', portees: ['openid'] })
     const brut = readFileSync(chemins().cheminConnexion, 'utf-8')
     expect(brut).not.toContain('jeton-tres-secret')
-    expect(JSON.parse(brut).compte).toBe('louis@lycee.fr')
+    expect(brut).not.toContain('louis@lycee.fr')
 
     // Relu par une nouvelle instance (redémarrage de l'appli).
     const relu = creerStockageGoogle({ ...chemins(), chiffreur: chiffreurSimule() })
@@ -55,8 +56,8 @@ describe('stockage de la connexion Google', () => {
     const autre: Chiffreur = { ...chiffreurSimule(), dechiffrer: () => { throw new Error('DPAPI') } }
     const s = creerStockageGoogle({ ...chemins(), chiffreur: autre, avertir: (m) => avertissements.push(m) })
     expect(s.lireConnexion()).toBeNull()
+    expect(s.dernierCompte()).toBeNull()
     expect(avertissements).toHaveLength(1)
-    expect(s.dernierCompte()).toBe('a@b.c')
   })
 
   it('effacement : avec ou sans l’adresse du compte', () => {
@@ -65,7 +66,8 @@ describe('stockage de la connexion Google', () => {
     s.effacerConnexion(true)
     expect(s.lireConnexion()).toBeNull()
     expect(s.dernierCompte()).toBe('louis@lycee.fr')
-    expect(readFileSync(chemins().cheminConnexion, 'utf-8')).not.toContain('jetonChiffre": "')
+    const garde = JSON.parse(chiffreurSimule().dechiffrer(readFileSync(chemins().cheminConnexion)))
+    expect(garde).toEqual({ jeton: null, compte: 'louis@lycee.fr', portees: [] })
     s.effacerConnexion(false)
     expect(existsSync(chemins().cheminConnexion)).toBe(false)
     expect(s.dernierCompte()).toBeNull()
@@ -83,5 +85,46 @@ describe('stockage de la connexion Google', () => {
     s.effacerClient()
     expect(existsSync(chemins().cheminClient)).toBe(false)
     expect(s.lireClient()).toBeNull()
+  })
+
+  const CLIENT = { clientId: '1-a.apps.googleusercontent.com', clientSecret: 'secret-du-client', projet: 'p' }
+  const enClair = (): void =>
+    writeFileSync(chemins().cheminClientClair, JSON.stringify({ installed: { client_id: CLIENT.clientId, client_secret: CLIENT.clientSecret, project_id: 'p' } }))
+
+  it('fichier client posé en clair : repris, chiffré, puis effacé', () => {
+    enClair()
+    expect(creerStockageGoogle({ ...chemins(), chiffreur: chiffreurSimule() }).lireClient()).toEqual(CLIENT)
+    expect(readdirSync(dossier)).toEqual(['google-client.chiffre'])
+    expect(readFileSync(chemins().cheminClient, 'latin1')).not.toContain('secret-du-client')
+    expect(creerStockageGoogle({ ...chemins(), chiffreur: chiffreurSimule() }).lireClient()).toEqual(CLIENT)
+  })
+
+  it('chiffrement indisponible : le fichier client en clair n’est pas perdu, et rien d’autre n’est écrit', () => {
+    enClair()
+    const s = creerStockageGoogle({ ...chemins(), chiffreur: chiffreurSimule(false) })
+    expect(s.lireClient()).toEqual(CLIENT)
+    expect(readdirSync(dossier)).toEqual(['google-client.json'])
+    expect(() => s.ecrireClient(CLIENT)).toThrow(expect.objectContaining({ code: 'chiffrement' }))
+  })
+
+  it('clé de chiffrement pas encore enregistrée : l’original en clair reste jusqu’à ce qu’elle le soit', () => {
+    enClair()
+    let cleSurDisque = false
+    const s = creerStockageGoogle({ ...chemins(), chiffreur: { ...chiffreurSimule(), perenne: () => cleSurDisque } })
+    expect(s.lireClient()).toEqual(CLIENT)
+    expect(s.effacerClientClair()).toBe(false)
+    expect(readdirSync(dossier).sort()).toEqual(['google-client.chiffre', 'google-client.json'])
+    cleSurDisque = true
+    expect(s.effacerClientClair()).toBe(true)
+    expect(readdirSync(dossier)).toEqual(['google-client.chiffre'])
+    expect(s.effacerClientClair()).toBe(true)
+  })
+
+  it('copie chiffrée illisible : l’original en clair n’est pas effacé', () => {
+    enClair()
+    const s = creerStockageGoogle({ ...chemins(), chiffreur: chiffreurSimule() })
+    writeFileSync(chemins().cheminClient, 'abîmé')
+    expect(s.effacerClientClair()).toBe(false)
+    expect(existsSync(chemins().cheminClientClair)).toBe(true)
   })
 })

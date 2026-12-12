@@ -29,7 +29,7 @@ export function demarrerAgenda(principale: BrowserWindow): void {
   const service = new ServiceAgenda({
     requete: requeteGoogle,
     etatGoogle,
-    cache: creerStockageCache(join(dossier, 'agenda-cache.json'), (m) => log.warn(m)),
+    cache: creerStockageCache(join(dossier, 'agenda-cache.chiffre'), (m) => log.warn(m)),
     lireDevoirs: () => lireDevoirsCours(dossier, etatGoogle().compte, new Date()),
     journal: { info: (m) => log.info(m), warn: (m) => log.warn(m) }
   })

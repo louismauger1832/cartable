@@ -1,9 +1,10 @@
 /**
- * Cache local de l'explorateur Drive (userData/drive-cache.json) : affichage instantané au lancement et hors ligne.
+ * Cache local de l'explorateur Drive (userData/drive-cache.chiffre, CHIFFRÉ) : affichage instantané au lancement et hors ligne.
  * Seulement des métadonnées (noms, dates, tailles), jamais de contenu ni de jeton. Lié au compte connecté : un
  * autre compte ne voit pas le cache du précédent ; il est effacé à la déconnexion. Logique testée (sans Electron).
  */
 import { readFile, rename, rm, writeFile } from 'node:fs/promises'
+import { ouvrir, sceller } from '../chiffrement'
 import type { FichierDrive, ListeDrive, TypeFichier } from '../../shared/drive'
 import { idDriveValide } from './telechargement'
 
@@ -97,7 +98,7 @@ export class CacheDrive {
     if (this.contenu && this.contenu.compte === compte) return this.contenu
     let brut: unknown = null
     try {
-      brut = JSON.parse(await readFile(this.chemin, 'utf-8'))
+      brut = JSON.parse(ouvrir(await readFile(this.chemin)))
     } catch {
       /* absent ou illisible : cache vide */
     }
@@ -128,7 +129,7 @@ export class CacheDrive {
     this.ecriture = this.ecriture.catch(() => undefined).then(async () => {
       if (generation !== this.gen) return
       const provisoire = `${this.chemin}.tmp`
-      await writeFile(provisoire, instantane, 'utf-8')
+      await writeFile(provisoire, sceller(instantane))
       if (generation !== this.gen) {
         await rm(provisoire, { force: true }).catch(() => undefined)
         return

@@ -153,7 +153,7 @@ export class ServiceAgenda {
 
   /**
    * Déconnexion de Google (ou fichier client oublié) : plus rien de l'ancien compte en mémoire ni sur le disque
-   * (`agenda-cache.json` et l'identifiant de l'agenda dédié qu'il contient), opérations en vol neutralisées.
+   * (`agenda-cache.chiffre` et l'identifiant de l'agenda dédié qu'il contient), opérations en vol neutralisées.
    */
   oublier(): void {
     this.nouvelleGeneration(null)

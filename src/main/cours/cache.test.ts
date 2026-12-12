@@ -1,3 +1,4 @@
+import { ouvrir } from '../chiffrement'
 import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -27,10 +28,10 @@ describe('cache de Cours', () => {
   it('écriture atomique puis relecture identique', async () => {
     const d = await mkdtemp(join(tmpdir(), 'cartable-cours-'))
     dossiers.push(d)
-    const chemin = join(d, 'sous', 'cours-cache.json')
+    const chemin = join(d, 'sous', 'cours-cache.chiffre')
     await ecrireCache(chemin, CACHE)
     expect(await lireCache(chemin)).toEqual(CACHE)
-    expect(JSON.parse(await readFile(chemin, 'utf-8')).version).toBe(VERSION_CACHE_COURS)
+    expect(JSON.parse(ouvrir(await readFile(chemin))).version).toBe(VERSION_CACHE_COURS)
   })
 
   it('fichier absent ou abîmé → null', async () => {

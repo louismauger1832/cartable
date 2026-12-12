@@ -1,11 +1,12 @@
 import { readFile } from 'node:fs/promises'
 import { join } from 'node:path'
+import { ouvrir } from '../chiffrement'
 import { partiesParis, type DevoirASuivre } from '../../shared/agenda'
 import { etatDuRendu, FICHIER_CACHE_COURS, VERSION_CACHE_COURS, type Devoir, type Matiere } from '../../shared/cours'
 
 /**
  * Devoirs Classroom pour le cadre « À suivre » de l'Accueil : lus en LECTURE SEULE dans le cache du module Cours
- * (`userData/cours-cache.json`, format `CacheCours` publié par le travailleur A dans src/shared/cours.ts). Aucun fichier
+ * (`userData/cours-cache.chiffre`, format `CacheCours` publié par le travailleur A dans src/shared/cours.ts). Aucun fichier
  * de Cours n'est modifié ; aucune requête Google n'est faite ici. Cache absent, illisible, d'une autre version ou
  * d'un autre compte → null (l'Accueil n'affiche alors que les évaluations).
  */
@@ -46,7 +47,7 @@ export function devoirsDepuisCacheCours(brut: unknown, compte: string | null, ma
 
 export async function lireDevoirsCours(dossierUtilisateur: string, compte: string | null, maintenant: Date): Promise<DevoirASuivre[] | null> {
   try {
-    const texte = await readFile(join(dossierUtilisateur, FICHIER_CACHE_COURS), 'utf-8')
+    const texte = ouvrir(await readFile(join(dossierUtilisateur, FICHIER_CACHE_COURS)))
     return devoirsDepuisCacheCours(JSON.parse(texte), compte, maintenant)
   } catch {
     return null
