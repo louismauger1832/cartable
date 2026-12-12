@@ -1,0 +1,606 @@
+/* Agenda, évaluations et Accueil (J3b-2 C). Animations en transform / opacity uniquement (240 Hz).
+   Variables : theme/variables.css (lecture seule). Préfixe : ag-. */
+
+/* ---------- Entête de page ---------- */
+.ag-entete {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 24px;
+}
+.ag-maj {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 12.5px;
+  color: var(--texte-3);
+  font-variant-numeric: tabular-nums;
+}
+.ag-maj-texte.alerte {
+  color: var(--etat-alerte);
+}
+.ag-bouton-icone {
+  width: 32px;
+  height: 32px;
+  display: grid;
+  place-items: center;
+  border-radius: var(--rayon-petit);
+  color: var(--texte-2);
+  background: var(--carte-haute);
+  border: 1px solid var(--bordure);
+  transition: transform 150ms var(--courbe);
+}
+.ag-bouton-icone:hover:not(:disabled) {
+  color: var(--texte);
+  border-color: var(--bordure-forte);
+}
+.ag-bouton-icone:active:not(:disabled) {
+  transform: scale(0.94);
+}
+.ag-bouton-icone:disabled {
+  opacity: 0.45;
+}
+.ag-tourne {
+  animation: ag-tourner 1s linear infinite;
+}
+@keyframes ag-tourner {
+  to {
+    rotate: 360deg;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ag-tourne {
+    animation-duration: 3s;
+  }
+}
+
+/* ---------- Mise en page de l'onglet Agenda ---------- */
+.ag-grille {
+  display: grid;
+  grid-template-columns: minmax(300px, 360px) minmax(0, 1fr);
+  gap: 18px;
+  align-items: start;
+}
+.ag-colonne {
+  display: grid;
+  gap: 18px;
+  min-width: 0;
+}
+@media (max-width: 1080px) {
+  .ag-grille {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+.ag-carte {
+  padding: 20px 22px;
+}
+.ag-carte-titre {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 14px;
+  font-size: 15px;
+  font-weight: 600;
+}
+.ag-carte-titre svg {
+  color: var(--accent-clair);
+  flex: none;
+}
+.ag-carte-titre .ag-compte {
+  margin-left: auto;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--texte-3);
+}
+
+/* ---------- Boîte « Nouvelle évaluation » ---------- */
+.ag-formulaire {
+  display: grid;
+  gap: 12px;
+}
+.ag-champ {
+  display: grid;
+  gap: 5px;
+}
+.ag-libelle {
+  font-size: 12.5px;
+  font-weight: 500;
+  color: var(--texte-2);
+}
+.ag-saisie {
+  width: 100%;
+  min-width: 0;
+  height: 36px;
+  padding: 0 12px;
+  border-radius: var(--rayon-petit);
+  font: inherit;
+  font-size: 13.5px;
+  color: var(--texte);
+  background: var(--carte-haute);
+  border: 1px solid var(--bordure-forte);
+  outline: none;
+  user-select: text;
+  color-scheme: dark;
+}
+.ag-saisie:focus {
+  border-color: rgba(var(--accent-rgb), 0.7);
+}
+.ag-saisie.invalide {
+  border-color: rgba(248, 81, 73, 0.6);
+}
+select.ag-saisie {
+  padding-right: 8px;
+}
+select.ag-saisie option {
+  background: var(--carte-haute);
+  color: var(--texte);
+}
+.ag-erreur-champ {
+  font-size: 12px;
+  color: #f0a39d;
+}
+.ag-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 2px;
+}
+.ag-actions .ag-espace {
+  flex: 1;
+}
+.ag-indice {
+  font-size: 12px;
+  color: var(--texte-3);
+}
+.bouton.ag-danger {
+  color: #f0a39d;
+}
+.bouton.ag-danger.confirmer {
+  background: rgba(248, 81, 73, 0.16);
+  border-color: rgba(248, 81, 73, 0.45);
+  color: #ffd1cd;
+}
+.ag-message {
+  display: flex;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: var(--rayon-petit);
+  font-size: 12.5px;
+  background: var(--carte-haute);
+  border: 1px solid var(--bordure);
+}
+.ag-message svg {
+  flex: none;
+  margin-top: 1px;
+}
+.ag-message.ok svg {
+  color: var(--accent-clair);
+}
+.ag-message.erreur svg {
+  color: #f0a39d;
+}
+.ag-message-detail {
+  color: var(--texte-2);
+  margin-top: 2px;
+}
+
+/* ---------- Liste « Mes évaluations » et « À suivre » ---------- */
+.ag-liste {
+  display: grid;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.ag-ligne {
+  width: 100%;
+  display: grid;
+  grid-template-columns: 74px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 10px;
+  border-radius: var(--rayon-petit);
+  text-align: left;
+  border: 1px solid transparent;
+}
+button.ag-ligne:hover {
+  background: var(--carte-haute);
+}
+.ag-ligne.choisie {
+  background: var(--accent-doux);
+  border-color: rgba(var(--accent-rgb), 0.35);
+}
+.ag-ligne-date {
+  font-size: 12.5px;
+  color: var(--texte-2);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.ag-ligne-texte {
+  min-width: 0;
+  display: grid;
+}
+.ag-ligne-matiere {
+  font-size: 11.5px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  color: var(--accent-clair);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ag-ligne-intitule {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ag-badge {
+  flex: none;
+  min-width: 52px;
+  height: 22px;
+  padding: 0 8px;
+  display: inline-grid;
+  place-items: center;
+  border-radius: 999px;
+  font-size: 11.5px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--texte-2);
+  background: var(--carte-haute);
+  border: 1px solid var(--bordure);
+  white-space: nowrap;
+}
+.ag-badge.proche {
+  color: var(--accent-clair);
+  background: var(--accent-doux);
+  border-color: rgba(var(--accent-rgb), 0.35);
+}
+.ag-badge.urgent {
+  color: #f6d38a;
+  background: rgba(210, 153, 34, 0.14);
+  border-color: rgba(210, 153, 34, 0.4);
+}
+.ag-badge.passee {
+  color: var(--texte-3);
+}
+.ag-vide {
+  padding: 14px 4px 6px;
+  color: var(--texte-2);
+  font-size: 13px;
+}
+.ag-passees {
+  margin-top: 8px;
+}
+.ag-passees > summary {
+  cursor: default;
+  padding: 6px 4px;
+  font-size: 12.5px;
+  color: var(--texte-3);
+  list-style: none;
+}
+.ag-passees > summary::-webkit-details-marker {
+  display: none;
+}
+.ag-passees > summary:hover {
+  color: var(--texte-2);
+}
+.ag-passees .ag-ligne {
+  opacity: 0.7;
+}
+.ag-aide {
+  display: flex;
+  gap: 8px;
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px solid rgba(38, 42, 49, 0.6);
+  font-size: 12px;
+  color: var(--texte-3);
+}
+.ag-aide svg {
+  flex: none;
+  margin-top: 2px;
+}
+.ag-lien {
+  color: var(--accent-clair);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.ag-lien:hover {
+  color: var(--texte);
+}
+
+/* ---------- Calendrier ---------- */
+.ag-calendrier {
+  padding: 18px 18px 20px;
+  min-width: 0;
+}
+.ag-barre {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 14px;
+}
+.ag-barre-titre {
+  flex: 1;
+  min-width: 180px;
+  font-size: 15px;
+  font-weight: 600;
+  margin-left: 6px;
+}
+.ag-bascule {
+  display: inline-flex;
+  padding: 3px;
+  gap: 2px;
+  border-radius: var(--rayon-petit);
+  background: var(--carte-haute);
+  border: 1px solid var(--bordure);
+}
+.ag-bascule button {
+  height: 28px;
+  padding: 0 12px;
+  border-radius: 7px;
+  font-size: 12.5px;
+  font-weight: 500;
+  color: var(--texte-2);
+}
+.ag-bascule button:hover {
+  color: var(--texte);
+}
+.ag-bascule button[aria-pressed='true'] {
+  color: #fff;
+  background: var(--accent);
+}
+.ag-bouton-petit {
+  height: 32px;
+  padding: 0 12px;
+  font-size: 12.5px;
+}
+.ag-hors-ligne {
+  font-size: 12px;
+  color: var(--etat-alerte);
+  margin: -6px 0 10px 6px;
+}
+
+/* Semaine : 7 colonnes de listes. */
+.ag-semaine {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 6px;
+}
+.ag-jour {
+  min-height: 260px;
+  padding: 8px 6px 10px;
+  border-radius: var(--rayon-moyen);
+  background: rgba(27, 30, 36, 0.55);
+  border: 1px solid rgba(38, 42, 49, 0.7);
+  min-width: 0;
+}
+.ag-jour.aujourdhui {
+  border-color: rgba(var(--accent-rgb), 0.55);
+  background: rgba(var(--accent-rgb), 0.07);
+}
+.ag-jour-entete {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  padding: 0 4px 8px;
+}
+.ag-jour-nom {
+  font-size: 12px;
+  color: var(--texte-3);
+  text-transform: capitalize;
+}
+.ag-jour-num {
+  font-size: 17px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.ag-jour.aujourdhui .ag-jour-num {
+  color: var(--accent-clair);
+}
+.ag-jour-elements {
+  display: grid;
+  gap: 4px;
+}
+
+/* Élément d'un jour (événement ou évaluation). */
+.ag-el {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  padding: 5px 7px;
+  border-radius: 7px;
+  font-size: 12px;
+  line-height: 1.35;
+  text-align: left;
+  background: var(--carte-haute);
+  border-left: 3px solid var(--bordure-forte);
+}
+.ag-el.journee {
+  background: rgba(139, 147, 161, 0.12);
+}
+.ag-el.evaluation {
+  background: var(--accent-doux);
+  border-left-color: var(--accent);
+}
+button.ag-el.evaluation:hover {
+  background: rgba(var(--accent-rgb), 0.24);
+}
+.ag-el.suite {
+  opacity: 0.7;
+}
+.ag-el-heure {
+  display: block;
+  font-size: 11px;
+  color: var(--texte-2);
+  font-variant-numeric: tabular-nums;
+}
+.ag-el-matiere {
+  display: block;
+  font-size: 10.5px;
+  font-weight: 600;
+  color: var(--accent-clair);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ag-el-titre {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow-wrap: break-word;
+  hyphens: auto;
+}
+
+/* Mois : grille 7 × 5 ou 6. */
+.ag-mois-entete,
+.ag-mois-ligne {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 4px;
+}
+.ag-mois-entete {
+  margin-bottom: 4px;
+}
+.ag-mois-entete span {
+  padding: 0 6px;
+  font-size: 11.5px;
+  color: var(--texte-3);
+  text-transform: capitalize;
+}
+.ag-mois {
+  display: grid;
+  gap: 4px;
+}
+.ag-case {
+  min-height: 104px;
+  padding: 5px 5px 6px;
+  border-radius: 9px;
+  background: rgba(27, 30, 36, 0.55);
+  border: 1px solid rgba(38, 42, 49, 0.7);
+  min-width: 0;
+  display: grid;
+  align-content: start;
+  gap: 3px;
+}
+.ag-case.hors-mois {
+  opacity: 0.45;
+}
+.ag-case.aujourdhui {
+  border-color: rgba(var(--accent-rgb), 0.55);
+}
+.ag-case-num {
+  padding: 0 3px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--texte-2);
+  font-variant-numeric: tabular-nums;
+}
+.ag-case.aujourdhui .ag-case-num {
+  color: var(--accent-clair);
+}
+.ag-case .ag-el {
+  padding: 2px 5px;
+  font-size: 11px;
+  border-left-width: 2px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ag-case-plus {
+  padding: 0 4px;
+  font-size: 11px;
+  color: var(--texte-3);
+}
+
+/* ---------- État « Connecte ton compte Google » ---------- */
+.ag-connexion {
+  display: grid;
+  justify-items: center;
+  gap: 10px;
+  padding: 34px 28px 30px;
+  text-align: center;
+}
+.ag-connexion-icone {
+  width: 52px;
+  height: 52px;
+  display: grid;
+  place-items: center;
+  border-radius: 14px;
+  color: var(--accent-clair);
+  background: rgba(var(--accent-rgb), 0.14);
+  border: 1px solid rgba(var(--accent-rgb), 0.28);
+}
+.ag-connexion-titre {
+  font-size: 17px;
+  font-weight: 600;
+}
+.ag-connexion-detail {
+  max-width: 420px;
+  color: var(--texte-2);
+  margin-bottom: 6px;
+}
+
+/* ---------- Accueil ---------- */
+.ag-accueil {
+  max-width: 820px;
+}
+.ag-bonjour {
+  font-size: 30px;
+  font-weight: 600;
+  letter-spacing: -0.015em;
+}
+.ag-date-jour {
+  margin-top: 2px;
+  font-size: 15px;
+  color: var(--texte-2);
+}
+.ag-date-jour::first-letter {
+  text-transform: uppercase;
+}
+.ag-a-suivre .ag-ligne {
+  grid-template-columns: 124px 22px minmax(0, 1fr) auto;
+}
+.ag-type {
+  display: grid;
+  place-items: center;
+  color: var(--texte-3);
+}
+.ag-type.evaluation {
+  color: var(--accent-clair);
+}
+.ag-jour-groupe {
+  padding: 10px 10px 4px;
+  font-size: 11.5px;
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--texte-3);
+}
+.ag-jour-groupe:first-child {
+  padding-top: 0;
+}
+.ag-pied {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 16px;
+  padding-top: 14px;
+  border-top: 1px solid rgba(38, 42, 49, 0.6);
+}
+.ag-pied .ag-espace {
+  flex: 1;
+}
+.ag-hors-ligne.ag-chargement {
+  color: var(--texte-3);
+}
+.ag-carte-connexion {
+  max-width: 560px;
+}

@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
-import type { EtatCompte, EtatVue, VueGoogle } from '../../../../shared/google'
+import type { EtatCompte, EtatVue, VueWeb } from '../../../../shared/google'
 
-const etatVide = (vue: VueGoogle): EtatVue => ({
+const etatVide = (vue: VueWeb): EtatVue => ({
   vue,
   phase: 'inactive',
   url: '',
@@ -12,7 +12,7 @@ const etatVide = (vue: VueGoogle): EtatVue => ({
 })
 
 /** État de la vue web (phase, titre, navigation possible), mis à jour par événements du principal. */
-export function useEtatVue(vue: VueGoogle): EtatVue {
+export function useEtatVue(vue: VueWeb): EtatVue {
   const [etat, setEtat] = useState<EtatVue>(() => etatVide(vue))
   useEffect(() => {
     let actif = true

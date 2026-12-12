@@ -1,10 +1,38 @@
-/** Classroom, Gmail et lecteur PDF (jalon J3) : types et canaux IPC. Périmètre du travailleur J3. */
+/** Lecteur PDF commun (J3, étendu en J3b) et vues web Classroom/Gmail de J3 : types et canaux IPC. Périmètre : travailleur D (types PDF). */
 
-/** Les deux vues web Google accrochées à la fenêtre principale. */
-export type VueGoogle = 'classroom' | 'gmail'
-export const VUES_GOOGLE: readonly VueGoogle[] = ['classroom', 'gmail']
+/**
+ * Page où s'affiche le lecteur PDF commun (J3b) : Cours (classroom), Gmail (gmail), Drive (drive).
+ * Chaque page a son propre lecteur (PDF ouvert, mode, plein écran).
+ */
+export type VueGoogle = 'classroom' | 'gmail' | 'drive'
+export const VUES_GOOGLE: readonly VueGoogle[] = ['classroom', 'gmail', 'drive']
 
 export function estVueGoogle(v: unknown): v is VueGoogle {
+  return v === 'classroom' || v === 'gmail' || v === 'drive'
+}
+
+/** Compte dont les documents sont affichés ; undefined : aucun. */
+export type CompteSuivi = string | null | undefined
+
+/**
+ * Suit le compte Google connecté (logique pure, testée). `change` est vrai quand les documents du compte précédent ne
+ * doivent plus rester affichés ni sur le disque : déconnexion, ou connexion d'un autre compte. Une erreur passagère ou
+ * une reconnexion en cours ne change rien.
+ */
+export function suivreCompte(avant: CompteSuivi, etat: { phase: string; compte: string | null }): { compte: CompteSuivi; change: boolean } {
+  if (etat.phase === 'deconnecte' || etat.phase === 'non_configure') return { compte: undefined, change: avant !== undefined }
+  if (etat.phase === 'connecte') return { compte: etat.compte, change: avant !== undefined && avant !== etat.compte }
+  return { compte: avant, change: false }
+}
+
+/**
+ * Vues web de J3 (WebContentsView) : Classroom et Gmail seulement (plus affichées par les pages en J3b, gardées
+ * compilables jusqu'au nettoyage de l'engineer). L'IPC des vues web n'accepte que celles-ci.
+ */
+export type VueWeb = 'classroom' | 'gmail'
+export const VUES_WEB: readonly VueWeb[] = ['classroom', 'gmail']
+
+export function estVueWeb(v: unknown): v is VueWeb {
   return v === 'classroom' || v === 'gmail'
 }
 
@@ -48,21 +76,21 @@ export interface EtatCompte {
   compte: string | null
 }
 
-/** PDF intercepté, téléchargé dans le dossier temporaire de l'appli, prêt pour le lecteur. */
+/** PDF prêt pour le lecteur (téléchargé, exporté ou reçu en octets), enregistré dans le dossier temporaire de l'appli. */
 export interface PdfOuvert {
   /** Identifiant opaque (jamais un chemin) à passer à lirePdf. */
   id: string
   nom: string
   /** Clé stable du fichier pour les surlignages (« drive:<id> » ou « sha256:<empreinte> »). */
   cle: string
-  /** Vue d'où vient le PDF : le lecteur s'ouvre sur la page correspondante. */
+  /** Page où le lecteur s'ouvre (Cours, Gmail ou Drive). */
   origine: VueGoogle
   taille: number
   /** Adresse d'origine (Drive), pour « Ouvrir dans le navigateur ». */
   source: string
 }
 
-/** Progression d'une interception (affichée discrètement dans la barre de la page). */
+/** Progression de l'ouverture d'un PDF (chargement, puis erreur éventuelle) : affichée par le lecteur de la page. */
 export interface TelechargementPdf {
   origine: VueGoogle
   etape: 'debut' | 'fin' | 'erreur'
@@ -78,6 +106,7 @@ export interface Surlignage {
 
 export const URL_CLASSROOM = 'https://classroom.google.com/'
 export const URL_GMAIL = 'https://mail.google.com/mail/u/0/#inbox'
+export const URL_DRIVE = 'https://drive.google.com/drive/my-drive'
 export const URL_CONNEXION_GOOGLE = 'https://accounts.google.com/ServiceLogin?continue=https%3A%2F%2Fclassroom.google.com%2F'
 
 export const CANAUX_GOOGLE = {
@@ -111,16 +140,16 @@ export const CANAUX_GOOGLE = {
 /** Partie « google » de window.cartable. */
 export interface ApiGoogle {
   /** Place la vue dans la zone donnée (pixels CSS de la fenêtre) ou la cache (null). Crée et charge la vue au besoin. */
-  disposer(vue: VueGoogle, rect: RectangleVue | null): void
-  etats(): Promise<Record<VueGoogle, EtatVue> | null>
+  disposer(vue: VueWeb, rect: RectangleVue | null): void
+  etats(): Promise<Record<VueWeb, EtatVue> | null>
   surEtat(rappel: (etat: EtatVue) => void): () => void
-  naviguer(vue: VueGoogle, action: ActionNavigation): void
+  naviguer(vue: VueWeb, action: ActionNavigation): void
   /** Après une erreur ou un refus : recharge la dernière adresse (ou l'accueil). */
-  reessayer(vue: VueGoogle): void
+  reessayer(vue: VueWeb): void
   /** Image JPEG (data URL) de la vue visible : sert à « geler » la vue sous la barre latérale dépliée. */
-  capturer(vue: VueGoogle): Promise<string | null>
+  capturer(vue: VueWeb): Promise<string | null>
   /** Ouvre l'adresse courante de la vue dans le navigateur par défaut. */
-  ouvrirDansNavigateur(vue: VueGoogle): void
+  ouvrirDansNavigateur(vue: VueWeb): void
   /** Repli : ouvre la page de connexion Google dans le navigateur par défaut. */
   connexionNavigateur(): void
 

@@ -1,10 +1,11 @@
 import { useSyncExternalStore } from 'react'
-import type { PdfOuvert, TelechargementPdf, VueGoogle } from '../../../../shared/google'
+import type { EtatGoogle } from '../../../../shared/connecteurs'
+import { VUES_GOOGLE, estVueGoogle, suivreCompte, type CompteSuivi, type PdfOuvert, type TelechargementPdf, type VueGoogle } from '../../../../shared/google'
 import type { ModeLecteur } from './disposition'
 
 /**
- * État du lecteur PDF, par page (Cours ↔ Classroom, Gmail ↔ Gmail). Gardé hors des composants : changer de page puis
- * revenir retrouve le PDF ouvert. Les PDF arrivent du processus principal (lien Drive ou téléchargement intercepté).
+ * État du lecteur PDF, par page (Cours = classroom, Gmail = gmail, Drive = drive). Gardé hors des composants : changer de
+ * page puis revenir retrouve le PDF ouvert. Les PDF arrivent du processus principal (ouvrirPdfOctets, ouvrirFichierDrive).
  */
 export interface EtatLecteur {
   pdf: PdfOuvert | null
@@ -28,9 +29,10 @@ function lireMode(): ModeLecteur {
 }
 
 const vide = (): EtatLecteur => ({ pdf: null, mode: lireMode(), pleinEcran: false, ouverture: false, message: null })
-let etats: Record<VueGoogle, EtatLecteur> = { classroom: vide(), gmail: vide() }
+let etats: Record<VueGoogle, EtatLecteur> = { classroom: vide(), gmail: vide(), drive: vide() }
 const abonnes = new Set<() => void>()
-let minuterieMessage: number | undefined
+/** Effacement du message d'erreur : une minuterie par page. */
+const minuteriesMessage = new Map<VueGoogle, number>()
 
 const retraits = new Set<(id: string) => void>()
 
@@ -50,23 +52,46 @@ function changer(vue: VueGoogle, partiel: Partial<EtatLecteur>): void {
 }
 
 let branche = false
-/** Branche les événements du principal (une seule fois, au premier affichage d'une page Google). */
+/** Branche les événements du principal (une seule fois, au premier affichage d'une page avec lecteur). */
 export function brancherMagasin(): void {
   if (branche) return
   branche = true
   const g = window.cartable.google
-  g.surPdf((pdf) => changer(pdf.origine, { pdf, mode: lireMode(), ouverture: false, message: null }))
+  g.surPdf((pdf) => {
+    if (estVueGoogle(pdf.origine)) changer(pdf.origine, { pdf, mode: lireMode(), ouverture: false, message: null })
+  })
   g.surTelechargementPdf((t: TelechargementPdf) => {
+    if (!estVueGoogle(t.origine)) return
     if (t.etape === 'debut') changer(t.origine, { ouverture: true, message: null })
     else changer(t.origine, { ouverture: false, message: t.etape === 'erreur' ? (t.message ?? 'Ouverture impossible.') : null })
     if (t.etape === 'erreur') {
-      window.clearTimeout(minuterieMessage)
-      minuterieMessage = window.setTimeout(() => changer(t.origine, { message: null }), 6000)
+      window.clearTimeout(minuteriesMessage.get(t.origine))
+      minuteriesMessage.set(t.origine, window.setTimeout(() => changer(t.origine, { message: null }), 6000))
     }
+  })
+  // Compte Google déconnecté ou remplacé : plus aucun de ses documents ne reste affiché (Cours, Gmail, Drive).
+  let compte: CompteSuivi
+  const suivre = (etat: EtatGoogle): void => {
+    const suivi = suivreCompte(compte, etat)
+    compte = suivi.compte
+    if (!suivi.change) return
+    for (const v of VUES_GOOGLE) {
+      if (etats[v].pdf) fermerPdf(v)
+      if (etats[v].ouverture) changer(v, { ouverture: false })
+    }
+  }
+  const connecteur = window.cartable.connecteurs.google
+  let recu = false
+  connecteur.surChangement((etat) => {
+    recu = true
+    suivre(etat)
+  })
+  void connecteur.etat().then((etat) => {
+    if (etat && !recu) suivre(etat)
   })
   g.surPleinEcran((actif) => {
     if (actif) return
-    for (const v of ['classroom', 'gmail'] as const) if (etats[v].pleinEcran) changer(v, { pleinEcran: false })
+    for (const v of VUES_GOOGLE) if (etats[v].pleinEcran) changer(v, { pleinEcran: false })
   })
 }
 

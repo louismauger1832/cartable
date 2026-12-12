@@ -28,7 +28,8 @@ import { Miniatures } from './Miniatures'
 /** Position et zoom de chaque PDF ouvert, retrouvés quand le lecteur revient (changement de page, plein écran). */
 const memoires = new Map<string, MemoireLecteur>()
 const CLE_MINIATURES = 'cartable.pdf.miniatures'
-const NOMS: Record<VueGoogle, string> = { classroom: 'Classroom', gmail: 'Gmail' }
+/** Contenu affiché à côté du lecteur en côte à côte (page de Cartable). */
+const NOMS: Record<VueGoogle, string> = { classroom: 'Cours', gmail: 'Gmail', drive: 'Drive' }
 
 interface Props {
   vue: VueGoogle

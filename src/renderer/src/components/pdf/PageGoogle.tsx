@@ -2,7 +2,7 @@ import { Suspense, lazy, useCallback, useEffect, useLayoutEffect, useMemo, useRe
 import { createPortal } from 'react-dom'
 import { useIsPresent } from 'motion/react'
 import { ArrowLeft, ArrowRight, ExternalLink, LoaderCircle, LogIn, RotateCw, ShieldAlert, WifiOff } from 'lucide-react'
-import type { EtatVue, VueGoogle } from '../../../../shared/google'
+import type { EtatVue, VueWeb } from '../../../../shared/google'
 import { DISPOSITION_DEFAUT, calculerDisposition, rectangleAEnvoyer, type Rect } from './disposition'
 import { brancherMagasin, ecrireFraction, lireFraction, useLecteur } from './magasin'
 import { useRecouvrement } from './recouvrement'
@@ -13,10 +13,10 @@ const LecteurPdf = lazy(() => import('./LecteurPdf'))
 
 /** L'entrée de page dure 160 ms (App.tsx, transform) : la vue native n'est placée qu'une fois la page immobile. */
 const DELAI_STABLE_MS = 200
-const NOMS: Record<VueGoogle, string> = { classroom: 'Classroom', gmail: 'Gmail' }
+const NOMS: Record<VueWeb, string> = { classroom: 'Classroom', gmail: 'Gmail' }
 
 /** Dernière image de chaque vue : affichée sous la barre latérale dépliée et pendant l'entrée de page. */
-const instantanes = new Map<VueGoogle, string>()
+const instantanes = new Map<VueWeb, string>()
 
 function memeRect(a: Rect | null, b: Rect): boolean {
   return !!a && a.x === b.x && a.y === b.y && a.width === b.width && a.height === b.height
@@ -52,7 +52,7 @@ function Squelette(): React.JSX.Element {
   )
 }
 
-function FondVue({ vue, etat, instantane }: { vue: VueGoogle; etat: EtatVue; instantane: string | null }): React.JSX.Element {
+function FondVue({ vue, etat, instantane }: { vue: VueWeb; etat: EtatVue; instantane: string | null }): React.JSX.Element {
   const g = window.cartable.google
   if (etat.phase === 'erreur') {
     return (
@@ -93,7 +93,7 @@ function FondVue({ vue, etat, instantane }: { vue: VueGoogle; etat: EtatVue; ins
 }
 
 interface PropsBarre {
-  vue: VueGoogle
+  vue: VueWeb
   etat: EtatVue
   ouverture: boolean
   message: string | null
@@ -146,7 +146,7 @@ function BarreWeb({ vue, etat, ouverture, message }: PropsBarre): React.JSX.Elem
  * remet 220 ms après le repli (le fond de la barre finit de glisser). Même mécanisme pour le glisser du séparateur
  * côte à côte et pour tout panneau qui demande un recouvrement (recouvrement.ts).
  */
-export function PageGoogle({ vue }: { vue: VueGoogle }): React.JSX.Element {
+export function PageGoogle({ vue }: { vue: VueWeb }): React.JSX.Element {
   const presente = useIsPresent()
   const etat = useEtatVue(vue)
   const lecteur = useLecteur(vue)

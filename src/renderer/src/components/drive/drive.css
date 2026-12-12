@@ -1,0 +1,520 @@
+/* Onglet Drive (J3b-2 D). Animations en opacity / transform uniquement (240 Hz) ; survols en couleur seulement. */
+
+.drive-page {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  background: var(--fond);
+}
+.drive-page .tourne,
+.drive-non-connecte .tourne {
+  animation: tourner 1s linear infinite;
+}
+
+/* ---------- Colonne des espaces ---------- */
+.drive-colonne {
+  flex: 0 0 212px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 16px 10px;
+  border-right: 1px solid var(--bordure);
+  background: var(--fond-barre);
+  overflow-y: auto;
+}
+.drive-colonne-titre {
+  padding: 0 10px 10px;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--texte-3);
+}
+.drive-espace {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 36px;
+  padding: 0 10px;
+  border-radius: var(--rayon-petit);
+  color: var(--texte-2);
+  font-size: 13.5px;
+  text-align: left;
+  position: relative;
+  isolation: isolate;
+}
+/* Survol : couche de fond dont seule l'opacité est animée (la couleur du texte change d'un coup). */
+.drive-espace::before,
+.drive-ligne::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  background: rgba(255, 255, 255, 0.04);
+  opacity: 0;
+  transition: opacity 120ms ease;
+  pointer-events: none;
+}
+.drive-espace:hover::before,
+.drive-ligne:hover::before {
+  opacity: 1;
+}
+.drive-espace:hover {
+  color: var(--texte);
+}
+.drive-espace.actif {
+  background: var(--accent-doux);
+  color: var(--texte);
+}
+.drive-espace.actif svg {
+  color: var(--accent-clair);
+}
+.drive-colonne-note {
+  margin-top: auto;
+  padding: 10px;
+  font-size: 11.5px;
+  line-height: 1.45;
+  color: var(--texte-3);
+}
+
+/* ---------- Partie principale ---------- */
+.drive-principal {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+.drive-barre {
+  flex: 0 0 48px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 12px 0 16px;
+  border-bottom: 1px solid var(--bordure);
+  min-width: 0;
+}
+.drive-barre-espace {
+  flex: 1;
+}
+.drive-fil {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  overflow: hidden;
+  font-size: 14px;
+}
+.drive-fil-morceau {
+  display: inline-flex;
+  align-items: center;
+  min-width: 0;
+  /* Si la place manque, les dossiers parents rétrécissent avant le dossier courant. */
+  flex-shrink: 6;
+}
+.drive-fil-morceau:last-child {
+  flex-shrink: 1;
+}
+.drive-fil-separateur {
+  flex: none;
+  margin: 0 2px;
+  color: var(--texte-3);
+}
+.drive-fil-etape {
+  max-width: 220px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  padding: 4px 6px;
+  border-radius: 6px;
+  color: var(--texte-2);
+}
+button.drive-fil-etape:hover {
+  background: rgba(255, 255, 255, 0.05);
+  color: var(--texte);
+}
+.drive-fil-etape.courante {
+  max-width: 100%;
+  color: var(--texte);
+  font-weight: 600;
+}
+.drive-fil-effacer,
+.drive-bouton,
+.drive-recherche-effacer {
+  flex: none;
+  display: grid;
+  place-items: center;
+  border-radius: 8px;
+  color: var(--texte-2);
+}
+.drive-fil-effacer,
+.drive-recherche-effacer {
+  width: 22px;
+  height: 22px;
+}
+.drive-bouton {
+  width: 30px;
+  height: 30px;
+}
+.drive-fil-effacer:hover,
+.drive-bouton:hover:not(:disabled),
+.drive-recherche-effacer:hover {
+  background: var(--accent-doux);
+  color: var(--texte);
+}
+.drive-bouton:disabled {
+  opacity: 0.55;
+}
+
+.drive-recherche {
+  flex: 0 1 260px;
+  min-width: 140px;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  height: 32px;
+  padding: 0 6px 0 10px;
+  border: 1px solid var(--bordure);
+  border-radius: var(--rayon-petit);
+  background: var(--carte);
+  color: var(--texte-3);
+}
+.drive-recherche:focus-within {
+  border-color: var(--accent);
+}
+.drive-recherche input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  outline: none;
+  background: transparent;
+  color: var(--texte);
+  font: inherit;
+  font-size: 13px;
+}
+.drive-recherche input::placeholder {
+  color: var(--texte-3);
+}
+.drive-maj {
+  flex: none;
+  font-size: 12px;
+  color: var(--texte-3);
+  white-space: nowrap;
+}
+
+.drive-bandeau {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 10px 16px 0;
+  padding: 8px 12px;
+  border: 1px solid var(--bordure);
+  border-radius: var(--rayon-petit);
+  background: var(--carte);
+  font-size: 12.5px;
+  color: var(--texte-2);
+  animation: drive-apparition 180ms var(--courbe);
+}
+.drive-bandeau > span {
+  flex: 1;
+  min-width: 0;
+}
+.drive-bandeau > svg {
+  flex: none;
+  color: var(--accent-clair);
+}
+
+/* ---------- Tableau des fichiers ---------- */
+.drive-tableau {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  padding: 6px 8px 0;
+}
+.drive-entetes,
+.drive-ligne-principal {
+  display: grid;
+  grid-template-columns: 26px minmax(0, 1fr) 110px 80px 130px;
+  align-items: center;
+  column-gap: 12px;
+}
+.drive-entetes {
+  padding: 0 46px 0 10px;
+  height: 34px;
+  border-bottom: 1px solid var(--bordure);
+}
+.drive-entetes.avec-proprietaire,
+.drive-liste.avec-proprietaire .drive-ligne-principal {
+  grid-template-columns: 26px minmax(0, 1fr) 150px 110px 80px 130px;
+}
+.drive-entete-colonne {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--texte-3);
+  text-align: left;
+}
+.drive-entete-colonne.nom {
+  grid-column: 1 / span 2;
+}
+button.drive-entete-colonne:hover,
+.drive-entete-colonne.actif {
+  color: var(--texte);
+}
+.drive-entete-colonne.taille {
+  justify-content: flex-end;
+}
+
+.drive-liste {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 4px 0 16px;
+}
+.drive-ligne {
+  position: relative;
+  display: flex;
+  align-items: center;
+  border-radius: var(--rayon-petit);
+  /* Listes longues : les lignes hors écran ne sont ni mises en page ni peintes. */
+  content-visibility: auto;
+  contain-intrinsic-size: auto 40px;
+  isolation: isolate;
+}
+.drive-ligne.ouvert {
+  background: var(--accent-doux);
+}
+.drive-ligne-principal {
+  flex: 1;
+  min-width: 0;
+  height: 40px;
+  padding: 0 0 0 10px;
+  text-align: left;
+  font-size: 13.5px;
+  color: var(--texte);
+  border-radius: var(--rayon-petit);
+}
+.drive-ligne-principal:focus-visible,
+.drive-ligne-externe:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+.drive-ligne-nom {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.drive-ligne-proprietaire,
+.drive-ligne-date,
+.drive-ligne-taille,
+.drive-ligne-type {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 12.5px;
+  color: var(--texte-2);
+  font-variant-numeric: tabular-nums;
+}
+.drive-ligne-taille {
+  text-align: right;
+}
+.drive-ligne-externe {
+  flex: none;
+  width: 30px;
+  height: 30px;
+  margin: 0 8px;
+  display: grid;
+  place-items: center;
+  border-radius: 8px;
+  color: var(--texte-3);
+  opacity: 0;
+  transition: opacity 120ms ease;
+}
+.drive-ligne:hover .drive-ligne-externe,
+.drive-ligne-externe:focus-visible {
+  opacity: 1;
+}
+.drive-ligne-externe:hover {
+  background: var(--accent-doux);
+  color: var(--texte);
+}
+
+/* Icônes : teintes discrètes par famille (pas de rouge vif : graphite d'abord) */
+.drive-icone {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  color: var(--texte-2);
+}
+.drive-icone-dossier {
+  color: var(--accent-clair);
+}
+.drive-icone-pdf {
+  color: #c98a86;
+}
+.drive-icone-document {
+  color: #7f9fd6;
+}
+.drive-icone-tableur {
+  color: #79b08d;
+}
+.drive-icone-presentation {
+  color: #d1b06e;
+}
+.drive-icone-raccourci {
+  position: absolute;
+  right: 0;
+  bottom: 1px;
+  display: grid;
+  place-items: center;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: var(--carte-haute);
+  color: var(--texte);
+}
+
+/* États vides, erreur, squelette */
+.drive-vide {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 56px 24px;
+  text-align: center;
+  color: var(--texte-2);
+  font-size: 13px;
+  animation: drive-apparition 180ms var(--courbe);
+}
+.drive-vide svg {
+  color: var(--texte-3);
+  margin-bottom: 4px;
+}
+.drive-vide strong {
+  color: var(--texte);
+  font-size: 15px;
+  font-weight: 600;
+}
+.drive-vide .bouton {
+  margin-top: 8px;
+}
+.drive-squelette {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  padding: 16px 10px;
+}
+.drive-squelette-ligne {
+  height: 12px;
+  border-radius: 6px;
+  background: var(--carte-haute);
+  animation: drive-pulsation 1.4s ease-in-out infinite;
+}
+
+/* Non connecté */
+.drive-non-connecte {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 32px;
+  text-align: center;
+  animation: drive-apparition 180ms var(--courbe);
+}
+.drive-non-connecte-icone {
+  display: grid;
+  place-items: center;
+  width: 56px;
+  height: 56px;
+  margin-bottom: 6px;
+  border-radius: var(--rayon);
+  background: var(--accent-doux);
+  color: var(--accent-clair);
+}
+.drive-non-connecte h2 {
+  font-size: 19px;
+  font-weight: 600;
+  color: var(--texte);
+}
+.drive-non-connecte p {
+  max-width: 440px;
+  color: var(--texte-2);
+  line-height: 1.5;
+}
+.drive-non-connecte-erreur {
+  font-size: 13px;
+}
+.drive-non-connecte .bouton {
+  margin-top: 10px;
+}
+
+@keyframes drive-apparition {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes drive-pulsation {
+  0%,
+  100% {
+    opacity: 0.45;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+
+/* Fenêtre étroite (côte à côte avec le lecteur) : colonnes secondaires masquées */
+@container drive (max-width: 640px) {
+  .drive-entete-colonne.type,
+  .drive-ligne-type,
+  .drive-entete-colonne.proprietaire,
+  .drive-ligne-proprietaire {
+    display: none;
+  }
+  .drive-entetes,
+  .drive-ligne-principal,
+  .drive-entetes.avec-proprietaire,
+  .drive-liste.avec-proprietaire .drive-ligne-principal {
+    grid-template-columns: 26px minmax(0, 1fr) 90px 70px;
+  }
+}
+@container drive (max-width: 520px) {
+  .drive-colonne {
+    flex-basis: 56px;
+    padding: 16px 8px;
+  }
+  .drive-colonne-titre,
+  .drive-colonne-note,
+  .drive-espace span {
+    display: none;
+  }
+  .drive-espace {
+    justify-content: center;
+    padding: 0;
+  }
+  .drive-maj {
+    display: none;
+  }
+}
+
+/* Conteneur de la page (dans le lecteur commun) : sert aux requêtes de largeur ci-dessus. */
+.drive-conteneur {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  container: drive / inline-size;
+}

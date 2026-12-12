@@ -1,6 +1,6 @@
 import { Menu, WebContentsView, clipboard, shell, type BrowserWindow, type MenuItemConstructorOptions, type Session, type WebContents } from 'electron'
 import { COULEURS } from '../../shared/constantes'
-import { URL_CLASSROOM, URL_GMAIL, type ActionNavigation, type EtatVue, type RectangleVue, type VueGoogle } from '../../shared/google'
+import { URL_CLASSROOM, URL_DRIVE, URL_GMAIL, type ActionNavigation, type EtatVue, type RectangleVue, type VueGoogle } from '../../shared/google'
 import {
   cleLienPdf,
   deballerRedirection,
@@ -14,7 +14,8 @@ import {
 } from './liens'
 import log from '../journal'
 
-const ACCUEIL: Record<VueGoogle, string> = { classroom: URL_CLASSROOM, gmail: URL_GMAIL }
+// J3b : 'drive' ajouté à VueGoogle (lecteur commun) ; aucune vue web Drive n'est créée (IPC limité à estVueWeb).
+const ACCUEIL: Record<VueGoogle, string> = { classroom: URL_CLASSROOM, gmail: URL_GMAIL, drive: URL_DRIVE }
 
 /** Zone provisoire d'une vue chargée en arrière-plan (barre latérale repliée 64 px, barre de titre 40 px + barre web 36 px). */
 const DECALAGE_PROVISOIRE = { x: 64, y: 76 }

@@ -41,7 +41,7 @@ export function Connecteurs(): React.JSX.Element {
       <CarteBientot
         icone={<BookOpen size={17} />}
         titre="École Directe"
-        sousTitre="Notes, devoirs et emploi du temps"
+        sousTitre="Notes, moyennes et emploi du temps"
         jalon="J6"
       />
       <CarteBientot

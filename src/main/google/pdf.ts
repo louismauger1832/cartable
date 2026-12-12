@@ -3,7 +3,7 @@ import { createHash, randomUUID } from 'node:crypto'
 import { mkdirSync, rmSync } from 'node:fs'
 import { mkdir, readFile, rm, stat, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
-import type { PdfOuvert, Surlignage, VueGoogle } from '../../shared/google'
+import { CANAUX_GOOGLE, estVueGoogle, type PdfOuvert, type Surlignage, type TelechargementPdf, type VueGoogle } from '../../shared/google'
 import {
   commenceParPdf,
   idFichierDrive,
@@ -14,7 +14,11 @@ import {
   type LienPdf
 } from './liens'
 import { PdfTropGros, TAILLE_MAX_PDF, lireFluxBorne, tailleAnnonceeTropGrosse } from './flux'
-import { surlignagesValides } from './validation'
+import { cleValide, surlignagesValides } from './validation'
+import { OuvertureRemplacee, TicketsOuverture } from './ouvertures'
+import { requeteGoogle } from '../connecteurs/google'
+import { ErreurGoogle } from '../connecteurs/google/erreurs'
+import { telechargerFichierDrive } from '../drive/telechargement'
 import log from '../journal'
 
 export { PdfTropGros, TAILLE_MAX_PDF }
@@ -216,4 +220,142 @@ export async function ecrireSurlignages(cle: string, liste: unknown): Promise<bo
     log.error('Surlignages : écriture impossible', e)
     return false
   }
+}
+
+// ------------------------------------------------------------------------------------------- Lecteur commun (J3b)
+
+export { OuvertureRemplacee }
+
+type Envoyer = (canal: string, valeur: unknown) => void
+let envoyerRendu: Envoyer | null = null
+/** Seule la dernière ouverture demandée pour une page s'affiche (deux clics rapprochés). */
+const tickets = new TicketsOuverture<VueGoogle>()
+
+/** Branché par demarrerGoogle : les PDF ouverts par Cours, Gmail et Drive partent vers la fenêtre principale. */
+export function brancherLecteurCommun(envoyer: Envoyer): void {
+  envoyerRendu = envoyer
+}
+
+/** Ouvertures en cours abandonnées (déconnexion, autre compte) : aucune ne s'affichera en finissant. */
+export function annulerOuvertures(): void {
+  tickets.toutAnnuler()
+}
+
+function signaler(t: TelechargementPdf): void {
+  envoyerRendu?.(CANAUX_GOOGLE.pdfTelechargement, t)
+}
+
+/** Oublie un PDF enregistré qui ne sera pas affiché, et supprime son fichier temporaire. */
+async function oublierPdf(id: string): Promise<void> {
+  const f = fichiers.get(id)
+  fichiers.delete(id)
+  if (f) await rm(f.chemin, { force: true }).catch(() => undefined)
+}
+
+const MO_MAX = Math.round(TAILLE_MAX_PDF / (1024 * 1024))
+export const MESSAGE_PDF_TROP_GROS = `Ce PDF dépasse ${MO_MAX} Mo : ouvre-le dans Google.`
+
+/** Message lisible (tutoiement) pour un échec d'ouverture dans le lecteur. */
+export function messageEchecPdf(e: unknown): string {
+  if (e instanceof PdfTropGros) return MESSAGE_PDF_TROP_GROS
+  if (e instanceof OuvertureRemplacee) return 'Ouverture abandonnée.'
+  if (e instanceof ErreurGoogle) {
+    if (e.raison === 'exportSizeLimitExceeded') return 'Ce document est trop gros pour être converti en PDF : ouvre-le dans le navigateur.'
+    if (e.code === 'reseau') return 'Google est injoignable : vérifie ta connexion puis réessaie.'
+    if (e.code === 'non_connecte' || e.code === 'non_configure' || e.code === 'reconnexion') return `${e.titre} (Paramètres → Connecteurs).`
+    return e.titre
+  }
+  if (e instanceof Error && e.message === 'pas un PDF') return 'Ce fichier n’est pas un PDF lisible.'
+  return 'Impossible d’ouvrir ce PDF dans Cartable.'
+}
+
+/**
+ * Affiche « Ouverture du PDF… » dans le lecteur de la page `origine` (à appeler avant un téléchargement qui
+ * précède `ouvrirPdfOctets`, par exemple une pièce jointe Gmail). `ouvrirPdfOctets` termine l'état.
+ * Renvoie un ticket à passer (facultatif) à `ouvrirPdfOctets` et `signalerEchecPdf` : si une autre ouverture est
+ * demandée entre-temps pour la même page, celle-ci ne s'affichera pas.
+ */
+export function annoncerOuverturePdf(origine: VueGoogle): number {
+  const ticket = tickets.nouveau(origine)
+  if (estVueGoogle(origine)) signaler({ origine, etape: 'debut' })
+  return ticket
+}
+
+/** Affiche un échec dans le lecteur de la page `origine` (rien si le ticket est dépassé ou l'ouverture remplacée). */
+export function signalerEchecPdf(origine: VueGoogle, e: unknown, ticket?: number): void {
+  if (!estVueGoogle(origine) || e instanceof OuvertureRemplacee) return
+  if (ticket !== undefined && !tickets.estDernier(origine, ticket)) return
+  signaler({ origine, etape: 'erreur', message: messageEchecPdf(e) })
+}
+
+/**
+ * Ouvre des octets PDF dans le lecteur de la page `origine` (pièce jointe Gmail, fichier Drive…).
+ * Vérifie la limite de taille (lève PdfTropGros) et la signature `%PDF-` (lève Error('pas un PDF')), enregistre le
+ * fichier sous un identifiant opaque, puis l'envoie au rendu : le lecteur de la page `origine` s'ouvre.
+ * `cle` : clé de surlignage stable (`drive:<id>`, `gmail:<message>:<pièce>`…) ; à défaut, empreinte sha256.
+ * `source` : adresse « Ouvrir dans le navigateur » (http/https seulement, sinon ignorée).
+ * `ticket` (facultatif) : celui d'`annoncerOuverturePdf` ; sans ticket, l'appel compte comme la dernière demande.
+ * Échec : le message s'affiche dans le lecteur de la page, puis l'erreur est relancée. Ouverture dépassée par une plus
+ * récente : lève OuvertureRemplacee, sans rien afficher.
+ */
+export async function ouvrirPdfOctets(
+  octets: Uint8Array,
+  infos: { nom: string; cle?: string; source?: string; origine: VueGoogle; ticket?: number }
+): Promise<PdfOuvert> {
+  const origine: VueGoogle = estVueGoogle(infos.origine) ? infos.origine : 'drive'
+  const ticket = infos.ticket ?? tickets.nouveau(origine)
+  if (!tickets.estDernier(origine, ticket)) throw new OuvertureRemplacee()
+  try {
+    if (octets.byteLength > TAILLE_MAX_PDF) throw new PdfTropGros()
+    if (!commenceParPdf(octets)) throw new Error('pas un PDF')
+    const nom = nettoyerNomFichier(infos.nom ?? '') ?? 'Document.pdf'
+    const pdf = await enregistrer(octets, {
+      nom: /\.pdf$/i.test(nom) ? nom : `${nom}.pdf`,
+      cle: infos.cle && cleValide(infos.cle) ? infos.cle : null,
+      source: infos.source && ouvrableDehors(infos.source) ? infos.source : '',
+      origine
+    })
+    if (!tickets.estDernier(origine, ticket)) {
+      await oublierPdf(pdf.id)
+      throw new OuvertureRemplacee()
+    }
+    log.info(`PDF ouvert dans le lecteur (${origine}, ${Math.round(pdf.taille / 1024)} Ko)`)
+    envoyerRendu?.(CANAUX_GOOGLE.pdfOuvert, pdf)
+    signaler({ origine, etape: 'fin' })
+    return pdf
+  } catch (e) {
+    if (!(e instanceof OuvertureRemplacee)) {
+      log.warn(`PDF : ouverture refusée (${e instanceof PdfTropGros ? `plus de ${MO_MAX} Mo` : String(e)})`)
+      signalerEchecPdf(origine, e, ticket)
+    }
+    throw e
+  }
+}
+
+/**
+ * Ouvre un fichier Drive dans le lecteur de la page `origine`, via `requeteGoogle` (portée drive.readonly) :
+ * PDF → `files/{id}?alt=media` lu en flux borné à 150 Mo ; Google Docs/Sheets/Slides → export PDF ;
+ * autre type (ou téléchargement bloqué par le propriétaire) → 'pas-pdf' : l'appelant propose « Ouvrir dans le
+ * navigateur ». Clé de surlignage `drive:<id>`. Le lecteur affiche le chargement puis le PDF, ou le message d'erreur
+ * (l'erreur est ensuite relancée : PdfTropGros, ErreurGoogle, Error). Si une autre ouverture est demandée pour la même
+ * page pendant le téléchargement, celle-ci lève OuvertureRemplacee sans rien afficher.
+ */
+export async function ouvrirFichierDrive(fileId: string, origine: VueGoogle): Promise<PdfOuvert | 'pas-pdf'> {
+  const page: VueGoogle = estVueGoogle(origine) ? origine : 'drive'
+  const ticket = annoncerOuverturePdf(page)
+  let lu: Awaited<ReturnType<typeof telechargerFichierDrive>>
+  try {
+    lu = await telechargerFichierDrive(fileId, requeteGoogle)
+  } catch (e) {
+    if (!tickets.estDernier(page, ticket)) throw new OuvertureRemplacee()
+    log.warn(`PDF : fichier Drive non ouvert (${e instanceof PdfTropGros ? `plus de ${MO_MAX} Mo` : String(e)})`)
+    signalerEchecPdf(page, e, ticket)
+    throw e
+  }
+  if (!tickets.estDernier(page, ticket)) throw new OuvertureRemplacee()
+  if (lu === 'pas-pdf') {
+    signaler({ origine: page, etape: 'fin' })
+    return 'pas-pdf'
+  }
+  return ouvrirPdfOctets(lu.octets, { nom: lu.nom, cle: `drive:${lu.id}`, source: lu.source, origine: page, ticket })
 }

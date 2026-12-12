@@ -257,6 +257,7 @@ export function tonSite(site: Pick<SiteServeur, 'ok' | 'pastille'>): 'ok' | 'pan
 }
 
 const LIBELLES_ETAT_BATTERIE: Record<string, string> = {
+  branchee: 'Branchée',
   decharge: 'Se décharge',
   charge: 'En charge',
   pleine: 'Pleine',

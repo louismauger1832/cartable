@@ -2,25 +2,31 @@ import { app, ipcMain, shell, type BrowserWindow, type IpcMainEvent, type IpcMai
 import {
   CANAUX_GOOGLE as C,
   URL_CONNEXION_GOOGLE,
-  VUES_GOOGLE,
-  estVueGoogle,
+  VUES_WEB,
+  estVueWeb,
+  suivreCompte,
   type ActionNavigation,
   type EtatCompte,
   type EtatVue,
   type TelechargementPdf,
-  type VueGoogle
+  type VueGoogle,
+  type VueWeb
 } from '../../shared/google'
 import { expediteurValide } from '../ipc'
 import { fenetresCachees } from '../mode'
 import log from '../journal'
 import { sessionGoogle } from './session'
+import { etatGoogle, surChangementGoogle } from '../connecteurs/google'
 import { GestionnaireVues } from './vues'
 import { lireTitreGmail } from './titre'
 import { cleValide, rectangleValide } from './validation'
 import { ouvrableDehors } from './liens'
 import {
+  MESSAGE_PDF_TROP_GROS,
   PdfTropGros,
   TAILLE_MAX_PDF,
+  annulerOuvertures,
+  brancherLecteurCommun,
   ecrireSurlignages,
   estTelechargementPdf,
   intercepterTelechargement,
@@ -37,7 +43,7 @@ const COOKIES_SESSION = new Set(['SID', '__Secure-1PSID', '__Secure-3PSID'])
 /** Délai avant de charger Gmail en arrière-plan (pastille des non-lus) : le démarrage de Cartable passe d'abord. */
 const DELAI_GMAIL_MS = 2500
 const MO_MAX = Math.round(TAILLE_MAX_PDF / (1024 * 1024))
-const MESSAGE_TROP_GROS = `Ce PDF dépasse ${MO_MAX} Mo : ouvre-le dans Google.`
+const MESSAGE_TROP_GROS = MESSAGE_PDF_TROP_GROS
 
 /** Démarre Classroom, Gmail et le lecteur PDF côté principal (jalon J3). Appelé une fois la fenêtre principale créée. */
 export function demarrerGoogle(principale: BrowserWindow): void {
@@ -66,6 +72,18 @@ export function demarrerGoogle(principale: BrowserWindow): void {
 
   // PDF temporaires effacés au lancement, à la fermeture de l'appli et à la déconnexion.
   viderDossierPdf()
+  // Lecteur commun (J3b) : ouvrirPdfOctets / ouvrirFichierDrive envoient le PDF et sa progression à cette fenêtre.
+  brancherLecteurCommun(envoyer)
+  // Déconnexion du compte Google (Connecteurs, J3b-1) : les PDF temporaires du compte sont effacés aussi.
+  // Même chose si un autre compte se connecte. Les ouvertures encore en cours sont abandonnées.
+  let compteSuivi = suivreCompte(undefined, etatGoogle()).compte
+  surChangementGoogle((etat) => {
+    const suivi = suivreCompte(compteSuivi, etat)
+    compteSuivi = suivi.compte
+    if (!suivi.change) return
+    annulerOuvertures()
+    viderDossierPdf()
+  })
   app.once('will-quit', viderDossierPdf)
   const ses = actif ? sessionGoogle() : null
 
@@ -151,27 +169,27 @@ export function demarrerGoogle(principale: BrowserWindow): void {
 
   // ------------------------------------------------------------------------------------------------ IPC
   ipcMain.on(C.disposer, (e, vue: unknown, rect: unknown) => {
-    if (!dePrincipale(e) || !estVueGoogle(vue) || !vues) return
+    if (!dePrincipale(e) || !estVueWeb(vue) || !vues) return
     vues.disposer(vue, rect === null ? null : rectangleValide(rect))
   })
   ipcMain.handle(C.etats, (e) => {
     if (!dePrincipale(e)) return null
-    const etats = {} as Record<VueGoogle, EtatVue>
-    for (const v of VUES_GOOGLE) {
+    const etats = {} as Record<VueWeb, EtatVue>
+    for (const v of VUES_WEB) {
       etats[v] = vues ? vues.etat(v) : { vue: v, phase: 'inactive', url: '', titre: '', enCours: false, peutReculer: false, peutAvancer: false }
     }
     return etats
   })
   ipcMain.on(C.naviguer, (e, vue: unknown, action: unknown) => {
-    if (!dePrincipale(e) || !estVueGoogle(vue) || !ACTIONS.includes(action as ActionNavigation)) return
+    if (!dePrincipale(e) || !estVueWeb(vue) || !ACTIONS.includes(action as ActionNavigation)) return
     vues?.naviguer(vue, action as ActionNavigation)
   })
   ipcMain.on(C.reessayer, (e, vue: unknown) => {
-    if (dePrincipale(e) && estVueGoogle(vue)) vues?.reessayer(vue)
+    if (dePrincipale(e) && estVueWeb(vue)) vues?.reessayer(vue)
   })
-  ipcMain.handle(C.capturer, (e, vue: unknown) => (dePrincipale(e) && estVueGoogle(vue) && vues ? vues.capturer(vue) : null))
+  ipcMain.handle(C.capturer, (e, vue: unknown) => (dePrincipale(e) && estVueWeb(vue) && vues ? vues.capturer(vue) : null))
   ipcMain.on(C.ouvrirDansNavigateur, (e, vue: unknown) => {
-    if (!dePrincipale(e) || !estVueGoogle(vue)) return
+    if (!dePrincipale(e) || !estVueWeb(vue)) return
     const url = vues?.urlCourante(vue)
     if (url && ouvrableDehors(url)) void shell.openExternal(url)
   })

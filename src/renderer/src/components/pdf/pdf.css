@@ -653,3 +653,81 @@
 .selection-en-cours .textLayer .endOfContent {
   top: 0;
 }
+
+/* ---------- Lecteur commun des pages natives (J3b : Cours, Gmail, Drive) ---------- */
+.lecteur-integre {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  background: var(--fond);
+}
+.lecteur-integre .tourne {
+  animation: tourner 1s linear infinite;
+}
+.lecteur-integre.glisse {
+  cursor: col-resize;
+  user-select: none;
+}
+.lecteur-integre-contenu,
+.lecteur-integre-lecteur {
+  position: absolute;
+  overflow: hidden;
+}
+.lecteur-integre-contenu {
+  display: flex;
+  flex-direction: column;
+}
+.lecteur-integre-contenu.masque {
+  visibility: hidden;
+}
+.lecteur-integre .google-separateur {
+  position: absolute;
+}
+.lecteur-integre-etat {
+  position: absolute;
+  top: 12px;
+  right: 14px;
+  z-index: 5;
+  max-width: min(440px, calc(100% - 28px));
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 10px 7px 12px;
+  border: 1px solid var(--bordure-forte);
+  border-radius: var(--rayon-petit);
+  background: var(--carte-haute);
+  color: var(--texte-2);
+  font-size: 12.5px;
+  line-height: 1.35;
+  animation: lecteur-integre-apparition 180ms var(--courbe);
+}
+.lecteur-integre-etat.alerte {
+  color: var(--texte);
+}
+.lecteur-integre-etat.alerte > svg:first-child {
+  flex: none;
+  color: var(--accent-clair);
+}
+.lecteur-integre-etat-fermer {
+  flex: none;
+  width: 22px;
+  height: 22px;
+  display: grid;
+  place-items: center;
+  border-radius: 6px;
+  color: var(--texte-2);
+}
+.lecteur-integre-etat-fermer:hover {
+  background: var(--accent-doux);
+  color: var(--texte);
+}
+@keyframes lecteur-integre-apparition {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}

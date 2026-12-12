@@ -6,7 +6,7 @@ import { useMagnetique } from '../hooks/useMagnetique'
 import { ServerBadge } from './ServerBadge'
 import { PanneauServeur } from './serveur/PanneauServeur'
 import { useServeur } from './serveur/useServeur'
-import { useNonLusGmail } from './pdf/useGoogle'
+import { useNonLusGmail } from './gmail/useGmail'
 
 type Icone = ComponentType<LucideProps>
 
@@ -123,8 +123,14 @@ export function BarreLaterale({ page, surPage }: Props): React.JSX.Element {
     surPage('parametres')
   }
   const cliquerEncart = (): void => {
-    if (serveur.etat === 'inconnu') configurerServeur()
-    else setPanneauServeur((o) => !o)
+    if (serveur.etat === 'inconnu') {
+      configurerServeur()
+      return
+    }
+    // La barre dépliée couvrirait la gauche du panneau : elle se replie, et se rouvre au prochain survol.
+    window.clearTimeout(minuterie.current)
+    setDeplie(false)
+    setPanneauServeur((o) => !o)
   }
 
   const ouvrirOutil = (id: OutilId): void => {

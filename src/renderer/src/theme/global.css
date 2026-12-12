@@ -24,6 +24,17 @@ body {
   user-select: none;
 }
 
+/* Outfit a une espace étroite, et sur un écran à 100 % Chromium arrondit l'avance des lettres au pixel : à 12 px, l'espace
+   tombe à 2 px et les mots se collent (« Misàjourilya1min »). Un pixel de plus suffit. Les champs et les boutons
+   n'héritent pas de word-spacing, d'où la liste. */
+body,
+button,
+input,
+textarea,
+select {
+  word-spacing: 1px;
+}
+
 ::selection {
   background: rgba(var(--accent-rgb), 0.45);
   color: #fff;
