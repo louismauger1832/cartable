@@ -2,6 +2,7 @@ import { useDeferredValue, useEffect, useMemo, useRef, useState } from 'react'
 import { AnimatePresence, motion } from 'motion/react'
 import {
   CircleAlert,
+  Cloud as IconeCloud,
   ExternalLink,
   GraduationCap,
   Inbox,
@@ -15,6 +16,8 @@ import {
 } from 'lucide-react'
 import type { Devoir, DonneesCours, EtatCours, Matiere, Support } from '../../../../shared/cours'
 import { EclatCarte } from '../EclatCarte'
+import { Cloud } from '../nextcloud/Cloud'
+import { useFermetureCloud } from '../nextcloud/useNextcloud'
 import { LigneDevoir, LigneSupport } from './Elements'
 import { compterAFaire, groupesSupports, ilYa, indexerRecherche, pluriel, rechercher, sectionsDevoirs, termesDe } from './logique'
 import { useCours, useMaintenant } from './useCours'
@@ -24,7 +27,7 @@ type Selection = 'tous' | string
 type Onglet = 'travaux' | 'supports'
 
 /** Choix gardés quand on quitte l'onglet puis qu'on y revient. */
-const memoireVue: { selection: Selection; onglet: Onglet } = { selection: 'tous', onglet: 'travaux' }
+const memoireVue: { selection: Selection; onglet: Onglet; cloud: boolean } = { selection: 'tous', onglet: 'travaux', cloud: false }
 
 /** Rendus et notés : les plus récents d'abord, le reste sur demande. */
 const TERMINES_VISIBLES = 15
@@ -32,14 +35,60 @@ const SANS_TERMES: readonly string[] = []
 
 const apiCours = (): typeof window.cartable.cours => window.cartable.cours
 
-/** Onglet Cours : Classroom dessiné par Cartable (matières, travaux et devoirs, supports de cours, recherche). */
+/**
+ * Onglet Cours : Classroom dessiné par Cartable (matières, travaux et devoirs, supports de cours, recherche), et la section
+ * « Cloud » (Nextcloud, J3c) sous les matières, disponible même sans Google connecté.
+ */
 export function PageCours(): React.JSX.Element {
   const { etat, donnees } = useCours()
   const maintenant = useMaintenant()
+  const [cloud, setCloudBrut] = useState(memoireVue.cloud)
+  useFermetureCloud()
+  const setCloud = (c: boolean): void => {
+    memoireVue.cloud = c
+    setCloudBrut(c)
+  }
 
-  if (!etat && !donnees) return <div className="cours" />
-  if (!donnees) return <EtatSansDonnees etat={etat} />
-  return <Cours donnees={donnees} etat={etat} maintenant={maintenant} />
+  if (donnees) return <Cours donnees={donnees} etat={etat} maintenant={maintenant} cloud={cloud} setCloud={setCloud} />
+  return (
+    <div className="cours">
+      <div className="cours-grille">
+        <aside className="carte cours-colonne">
+          <EclatCarte />
+          <nav className="cours-matieres" aria-label="Matières">
+            <BoutonMatiere actif={!cloud} surClic={() => setCloud(false)} compte={0} enRetard={0}>
+              <span className="cours-matiere-icone">
+                <GraduationCap size={15} strokeWidth={1.8} />
+              </span>
+              <span className="cours-matiere-textes">
+                <span className="cours-matiere-nom">Google Classroom</span>
+              </span>
+            </BoutonMatiere>
+          </nav>
+          <EntreeCloud actif={cloud} surClic={() => setCloud(true)} />
+        </aside>
+        <section className="cours-panneau">
+          {cloud ? <Cloud maintenant={maintenant} /> : etat && <EtatSansDonnees etat={etat} />}
+        </section>
+      </div>
+    </div>
+  )
+}
+
+/** Section « Cloud », sous la liste des matières et séparée d'elle par un trait. */
+function EntreeCloud({ actif, surClic }: { actif: boolean; surClic: () => void }): React.JSX.Element {
+  return (
+    <div className="nc-entree">
+      <BoutonMatiere actif={actif} surClic={surClic} compte={0} enRetard={0}>
+        <span className="cours-matiere-icone">
+          <IconeCloud size={15} strokeWidth={1.8} />
+        </span>
+        <span className="cours-matiere-textes">
+          <span className="cours-matiere-nom">Cloud</span>
+        </span>
+      </BoutonMatiere>
+    </div>
+  )
 }
 
 // ---------- États sans données ----------
@@ -56,23 +105,21 @@ function Vide({
   children?: React.ReactNode
 }): React.JSX.Element {
   return (
-    <div className="cours">
-      <div className="cours-grille cours-centre">
-        <motion.section
-          className="carte cours-vide"
-          initial={{ opacity: 0, scale: 0.985 }}
-          animate={{ opacity: 1, scale: 1 }}
-          transition={{ duration: 0.16, ease: [0.22, 1, 0.36, 1] }}
-        >
-          <EclatCarte />
-          <div className="cours-vide-icone">
-            <Icone size={30} strokeWidth={1.6} />
-          </div>
-          <h1 className="cours-vide-titre">{titre}</h1>
-          {texte && <p className="cours-vide-detail">{texte}</p>}
-          {children && <div className="cours-vide-actions">{children}</div>}
-        </motion.section>
-      </div>
+    <div className="cours-centre cours-vide-zone">
+      <motion.section
+        className="carte cours-vide"
+        initial={{ opacity: 0, scale: 0.985 }}
+        animate={{ opacity: 1, scale: 1 }}
+        transition={{ duration: 0.16, ease: [0.22, 1, 0.36, 1] }}
+      >
+        <EclatCarte />
+        <div className="cours-vide-icone">
+          <Icone size={30} strokeWidth={1.6} />
+        </div>
+        <h1 className="cours-vide-titre">{titre}</h1>
+        {texte && <p className="cours-vide-detail">{texte}</p>}
+        {children && <div className="cours-vide-actions">{children}</div>}
+      </motion.section>
     </div>
   )
 }
@@ -96,7 +143,13 @@ function EtatSansDonnees({ etat }: { etat: EtatCours | null }): React.JSX.Elemen
       </Vide>
     )
   }
-  if (etat.actualisation || !etat.erreur) return <Squelette />
+  if (etat.actualisation || !etat.erreur) {
+    return (
+      <div className="cours-chargement" aria-busy>
+        <LoaderCircle size={16} className="tourne" /> Chargement de tes cours…
+      </div>
+    )
+  }
   return (
     <Vide icone={etat.erreur.code === 'reseau' ? WifiOff : CircleAlert} titre={etat.erreur.titre} texte={etat.erreur.detail}>
       <button className="bouton principal" onClick={() => void apiCours().actualiser(true)}>
@@ -106,31 +159,21 @@ function EtatSansDonnees({ etat }: { etat: EtatCours | null }): React.JSX.Elemen
   )
 }
 
-function Squelette(): React.JSX.Element {
-  return (
-    <div className="cours" aria-busy>
-      <div className="cours-grille">
-        <aside className="carte cours-colonne">
-          <EclatCarte />
-          <div className="cours-squelette-zone">
-            {[0, 1, 2, 3, 4, 5, 6].map((i) => (
-              <div key={i} className="cours-squelette-ligne" style={{ width: `${82 - i * 6}%` }} />
-            ))}
-          </div>
-        </aside>
-        <section className="cours-panneau">
-          <div className="cours-chargement">
-            <LoaderCircle size={16} className="tourne" /> Chargement de tes cours…
-          </div>
-        </section>
-      </div>
-    </div>
-  )
-}
-
 // ---------- Vue principale ----------
 
-function Cours({ donnees, etat, maintenant }: { donnees: DonneesCours; etat: EtatCours | null; maintenant: number }): React.JSX.Element {
+function Cours({
+  donnees,
+  etat,
+  maintenant,
+  cloud,
+  setCloud
+}: {
+  donnees: DonneesCours
+  etat: EtatCours | null
+  maintenant: number
+  cloud: boolean
+  setCloud: (c: boolean) => void
+}): React.JSX.Element {
   const [selection, setSelectionBrute] = useState<Selection>(memoireVue.selection)
   const [onglet, setOngletBrut] = useState<Onglet>(memoireVue.onglet)
   const [requete, setRequete] = useState('')
@@ -140,6 +183,7 @@ function Cours({ donnees, etat, maintenant }: { donnees: DonneesCours; etat: Eta
   const setSelection = (s: Selection): void => {
     memoireVue.selection = s
     setSelectionBrute(s)
+    setCloud(false)
     setRequete('')
   }
   const setOnglet = (o: Onglet): void => {
@@ -180,6 +224,8 @@ function Cours({ donnees, etat, maintenant }: { donnees: DonneesCours; etat: Eta
     return n
   }, [compteurs])
 
+  // La recherche passe devant, comme pour une matière.
+  const dansCloud = cloud && !resultats
   const cleContenu = resultats ? 'recherche' : `${vue}/${matiere ? onglet : 'travaux'}`
 
   return (
@@ -210,7 +256,7 @@ function Cours({ donnees, etat, maintenant }: { donnees: DonneesCours; etat: Eta
           </div>
 
           <nav className="cours-matieres" aria-label="Matières">
-            <BoutonMatiere actif={vue === 'tous' && !resultats} surClic={() => setSelection('tous')} compte={totalAFaire} enRetard={0}>
+            <BoutonMatiere actif={vue === 'tous' && !resultats && !cloud} surClic={() => setSelection('tous')} compte={totalAFaire} enRetard={0}>
               <span className="cours-matiere-icone">
                 <ListTodo size={15} strokeWidth={1.8} />
               </span>
@@ -225,7 +271,7 @@ function Cours({ donnees, etat, maintenant }: { donnees: DonneesCours; etat: Eta
               return (
                 <BoutonMatiere
                   key={m.id}
-                  actif={vue === m.id && !resultats}
+                  actif={vue === m.id && !resultats && !cloud}
                   surClic={() => setSelection(m.id)}
                   compte={c ? c.aFaire + c.enRetard : 0}
                   enRetard={c?.enRetard ?? 0}
@@ -239,50 +285,63 @@ function Cours({ donnees, etat, maintenant }: { donnees: DonneesCours; etat: Eta
               )
             })}
           </nav>
+          <EntreeCloud
+            actif={dansCloud}
+            surClic={() => {
+              setRequete('')
+              setCloud(true)
+            }}
+          />
 
           <PiedColonne etat={etat} maintenant={maintenant} />
         </aside>
 
         <section className="cours-panneau">
-          <Bandeau etat={etat} maintenant={maintenant} />
-          <Entete
-            resultats={resultats ? resultats.length : null}
-            requete={requeteDiferee}
-            matiere={matiere}
-            donnees={donnees}
-            onglet={onglet}
-            setOnglet={setOnglet}
-            totalAFaire={totalAFaire}
-            compte={matiere ? compteurs.get(matiere.id) : undefined}
-          />
-          <div className="cours-defilement">
-            <AnimatePresence mode="wait" initial={false}>
-              <motion.div
-                key={cleContenu}
-                className="cours-contenu"
-                initial={{ opacity: 0, y: 6 }}
-                animate={{ opacity: 1, y: 0, transition: { duration: 0.14, ease: [0.22, 1, 0.36, 1] } }}
-                exit={{ opacity: 0, transition: { duration: 0.07 } }}
-              >
-                {resultats ? (
-                  <VueRecherche resultats={resultats.map((r) => r.entree)} termes={termes} maintenant={maintenant} />
-                ) : matiere ? (
-                  onglet === 'travaux' ? (
-                    <VueTravaux devoirs={devoirsMatiere} matieres={matieres} avecMatiere={false} maintenant={maintenant} />
-                  ) : (
-                    <VueSupports
-                      supports={supportsMatiere}
-                      donnees={donnees}
-                      matiere={matiere}
-                      maintenant={maintenant}
-                    />
-                  )
-                ) : (
-                  <VueTravaux devoirs={donnees.devoirs} matieres={matieres} avecMatiere maintenant={maintenant} />
-                )}
-              </motion.div>
-            </AnimatePresence>
-          </div>
+          {dansCloud ? (
+            <Cloud maintenant={maintenant} />
+          ) : (
+            <>
+              <Bandeau etat={etat} maintenant={maintenant} />
+              <Entete
+                resultats={resultats ? resultats.length : null}
+                requete={requeteDiferee}
+                matiere={matiere}
+                donnees={donnees}
+                onglet={onglet}
+                setOnglet={setOnglet}
+                totalAFaire={totalAFaire}
+                compte={matiere ? compteurs.get(matiere.id) : undefined}
+              />
+              <div className="cours-defilement">
+                <AnimatePresence mode="wait" initial={false}>
+                  <motion.div
+                    key={cleContenu}
+                    className="cours-contenu"
+                    initial={{ opacity: 0, y: 6 }}
+                    animate={{ opacity: 1, y: 0, transition: { duration: 0.14, ease: [0.22, 1, 0.36, 1] } }}
+                    exit={{ opacity: 0, transition: { duration: 0.07 } }}
+                  >
+                    {resultats ? (
+                      <VueRecherche resultats={resultats.map((r) => r.entree)} termes={termes} maintenant={maintenant} />
+                    ) : matiere ? (
+                      onglet === 'travaux' ? (
+                        <VueTravaux devoirs={devoirsMatiere} matieres={matieres} avecMatiere={false} maintenant={maintenant} />
+                      ) : (
+                        <VueSupports
+                          supports={supportsMatiere}
+                          donnees={donnees}
+                          matiere={matiere}
+                          maintenant={maintenant}
+                        />
+                      )
+                    ) : (
+                      <VueTravaux devoirs={donnees.devoirs} matieres={matieres} avecMatiere maintenant={maintenant} />
+                    )}
+                  </motion.div>
+                </AnimatePresence>
+              </div>
+            </>
+          )}
         </section>
       </div>
     </div>

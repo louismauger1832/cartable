@@ -7,6 +7,7 @@ import { apiGmail } from './gmail'
 import { apiAgenda } from './agenda'
 import { apiDrive } from './drive'
 import { apiConnecteurs } from './connecteurs'
+import { apiNextcloud } from './nextcloud'
 import { CANAUX } from '../shared/ipc'
 import type { CartableApi, EtatMaj, OutilId, PageId, Reglages } from '../shared/types'
 
@@ -44,7 +45,8 @@ const api: CartableApi = {
   gmail: apiGmail,
   agenda: apiAgenda,
   drive: apiDrive,
-  connecteurs: apiConnecteurs
+  connecteurs: apiConnecteurs,
+  nextcloud: apiNextcloud
 }
 
 contextBridge.exposeInMainWorld('cartable', api)

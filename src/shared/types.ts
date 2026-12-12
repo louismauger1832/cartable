@@ -5,6 +5,7 @@ import type { ApiGmail } from './gmail'
 import type { ApiAgenda } from './agenda'
 import type { ApiDrive } from './drive'
 import type { ApiConnecteurs } from './connecteurs'
+import type { ApiNextcloud } from './nextcloud'
 /** Types partagés entre le principal, le preload et le rendu. */
 
 export type PageId = 'accueil' | 'cours' | 'gmail' | 'agenda' | 'drive' | 'parametres'
@@ -109,4 +110,6 @@ export interface CartableApi {
   drive: ApiDrive
   /** Onglet Connecteurs : connexion Google par API (jalon J3b-1). */
   connecteurs: ApiConnecteurs
+  /** Cloud : le Nextcloud de Louis (J3c). */
+  nextcloud: ApiNextcloud
 }

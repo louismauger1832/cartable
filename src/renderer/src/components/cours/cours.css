@@ -775,17 +775,9 @@
   margin-top: 22px;
 }
 
-/* Squelette du premier chargement (fixe, sans animation) */
-.cours-squelette-zone {
-  display: flex;
-  flex-direction: column;
-  gap: 14px;
-  padding: 50px 10px 0;
-}
-.cours-squelette-ligne {
-  height: 14px;
-  border-radius: 7px;
-  background: var(--carte-haute);
+/* Centré dans le panneau de droite (pas de compte Google, erreur) */
+.cours-vide-zone {
+  flex: 1;
 }
 
 /* ---------- Page étroite (lecteur PDF côte à côte) : matières en bandeau horizontal ---------- */

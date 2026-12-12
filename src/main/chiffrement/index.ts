@@ -9,8 +9,12 @@ import { chiffreur } from './moteur'
  *   `sceller` / `ouvrir`, clé protégée par la session Windows. Illisibles depuis un autre compte ou un autre PC ;
  * - PDF temporaires : `scellerPdf` / `ouvrirPdf`, clé tirée au hasard à chaque lancement et gardée en mémoire
  *   seulement. Un fichier oublié (coupure de courant) est illisible pour toujours.
+ * - copies hors ligne du Nextcloud (J3c) : `chiffrerFlux` / `dechiffrerFlux`, par morceaux (morceaux.ts), avec une clé
+ *   durable propre aux copies, elle-même gardée par `sceller`.
  * Chiffrement indisponible : `sceller` lève une erreur, l'appelant n'écrit rien (jamais de repli en clair).
  */
+
+export { CopieIllisible, chiffrerFlux, dechiffrerFlux, nouvelleCleCopies } from './morceaux'
 
 /** Extension des fichiers chiffrés. */
 export const EXT = '.chiffre'

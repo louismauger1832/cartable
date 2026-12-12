@@ -1,0 +1,426 @@
+/* Cloud (Nextcloud, J3c). Animations : transform et opacity seulement (240 Hz). Réutilise cours.css et drive.css. */
+
+.nc {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+.nc .tourne,
+.nc-boite .tourne {
+  animation: nc-tourner 1s linear infinite;
+}
+@keyframes nc-tourner {
+  to {
+    rotate: 360deg;
+  }
+}
+.nc-centre {
+  flex: 1;
+}
+.nc-espace {
+  flex: 1;
+}
+
+/* ---------- Entrée « Cloud » de la colonne, sous les matières ---------- */
+.nc-entree {
+  flex: none;
+  margin-top: 8px;
+  padding: 8px 2px 0;
+  border-top: 1px solid var(--bordure);
+}
+.nc-entree .cours-matiere {
+  width: 100%;
+}
+
+/* ---------- Messages, téléchargement, envois ---------- */
+.nc-bandeau {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 0 8px 10px 2px;
+  padding: 9px 12px;
+  border-radius: var(--rayon-petit);
+  background: var(--carte);
+  border: 1px solid var(--bordure);
+  font-size: 13px;
+  animation: nc-apparition 180ms var(--courbe);
+}
+@keyframes nc-apparition {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+}
+.nc-bandeau > svg {
+  flex: none;
+  color: var(--accent-clair);
+}
+.nc-bandeau.alerte {
+  background: rgba(210, 153, 34, 0.08);
+  border-color: rgba(210, 153, 34, 0.28);
+}
+.nc-bandeau.alerte > svg {
+  color: #e3b341;
+}
+.nc-bandeau-texte {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  color: var(--texte-2);
+  overflow-wrap: anywhere;
+}
+.nc-bandeau-texte strong {
+  font-weight: 500;
+  color: var(--texte);
+}
+.nc-bandeau .bouton {
+  flex: none;
+  height: 32px;
+  padding: 0 12px;
+  font-size: 13px;
+}
+.nc-echec {
+  font-size: 12px;
+}
+.nc-avancement {
+  height: 4px;
+  margin-top: 6px;
+  border-radius: 2px;
+  overflow: hidden;
+  background: var(--carte-haute);
+}
+.nc-avancement > span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--accent);
+  transform-origin: left;
+  transition: transform 200ms linear;
+}
+
+/* ---------- Carte des fichiers ---------- */
+.nc-carte {
+  flex: 1;
+  min-height: 0;
+  margin: 0 8px 4px 2px;
+  display: flex;
+  flex-direction: column;
+}
+.nc-barre {
+  flex: none;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--bordure);
+}
+.nc-barre .bouton {
+  height: 32px;
+  padding: 0 12px;
+  font-size: 13px;
+}
+.nc-fil {
+  flex: 0 1 auto;
+}
+.nc-occupe {
+  color: var(--accent-clair);
+}
+.nc-zone {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+.nc-liste {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 6px 8px 12px;
+}
+.nc-ligne-principal {
+  flex: 1;
+  min-width: 0;
+  height: 42px;
+  display: grid;
+  grid-template-columns: 26px minmax(0, 1fr) minmax(0, auto) 96px 76px;
+  align-items: center;
+  column-gap: 12px;
+  padding-left: 10px;
+  border-radius: var(--rayon-petit);
+  text-align: left;
+  font-size: 13.5px;
+  color: var(--texte);
+}
+.nc-ligne-principal:focus-visible,
+.nc-ligne-menu:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+.nc-ligne-menu,
+.nc-ligne-sans-menu {
+  margin: 0 8px;
+}
+.nc-ligne-sans-menu {
+  width: 30px;
+}
+.nc-etiquette {
+  max-width: 260px;
+  padding: 2px 9px;
+  border-radius: 999px;
+  font-size: 11.5px;
+  font-weight: 500;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--texte-2);
+  background: rgba(255, 255, 255, 0.05);
+}
+.nc-etiquette.attente {
+  color: var(--accent-clair);
+  background: rgba(var(--accent-rgb), 0.16);
+}
+.nc-etiquette.alerte {
+  color: #e3b341;
+  background: rgba(210, 153, 34, 0.12);
+}
+.nc-vide-texte {
+  max-width: 420px;
+}
+
+/* Zone de dépôt : fondu seulement, ne capte jamais la souris. */
+.nc-depot {
+  position: absolute;
+  inset: 6px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  border-radius: var(--rayon-moyen);
+  border: 2px dashed rgba(var(--accent-rgb), 0.7);
+  background: rgba(22, 24, 28, 0.94);
+  color: var(--texte);
+  font-weight: 500;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 130ms ease;
+}
+.nc-depot.visible {
+  opacity: 1;
+}
+.nc-depot svg {
+  color: var(--accent-clair);
+}
+
+/* ---------- Menu d'une ligne ---------- */
+.nc-menu {
+  position: fixed;
+  z-index: 600;
+  min-width: 230px;
+  padding: 5px;
+  border-radius: var(--rayon-moyen);
+  background: var(--carte-haute);
+  border: 1px solid var(--bordure-forte);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
+}
+.nc-menu-action {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 34px;
+  padding: 0 10px;
+  border-radius: 8px;
+  font-size: 13.5px;
+  text-align: left;
+}
+.nc-menu-action:hover,
+.nc-menu-action:focus-visible {
+  background: var(--accent-doux);
+  outline: none;
+}
+.nc-menu-action svg {
+  color: var(--texte-2);
+}
+.nc-menu-action.danger,
+.nc-menu-action.danger svg {
+  color: #f0a2a2;
+}
+
+/* ---------- Boîtes de dialogue ---------- */
+.nc-voile {
+  position: fixed;
+  inset: 0;
+  z-index: 500;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  background: rgba(8, 9, 12, 0.6);
+}
+.nc-boite {
+  width: min(520px, 100%);
+  max-height: 100%;
+  overflow-y: auto;
+  padding: 22px 24px 20px;
+  background: var(--carte);
+}
+.nc-boite-titre {
+  font-size: 17px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+  margin-bottom: 12px;
+}
+.nc-boite-texte {
+  display: grid;
+  gap: 8px;
+  font-size: 13.5px;
+  color: var(--texte-2);
+}
+.nc-boite-texte strong {
+  font-weight: 500;
+  color: var(--texte);
+}
+.nc-boite-erreur {
+  margin-top: 8px;
+  font-size: 13px;
+  color: #e3b341;
+}
+.nc-boite-note {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 14px 10px;
+  font-size: 13px;
+  color: var(--texte-2);
+}
+.nc-boite-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 10px;
+  margin-top: 20px;
+}
+.bouton.nc-danger {
+  color: #f0a2a2;
+  border-color: rgba(248, 81, 73, 0.4);
+  background: rgba(248, 81, 73, 0.12);
+}
+.bouton.nc-danger:hover:not(:disabled) {
+  border-color: rgba(248, 81, 73, 0.6);
+  background: rgba(248, 81, 73, 0.2);
+}
+.nc-champ {
+  width: 100%;
+  height: 38px;
+  padding: 0 12px;
+  border-radius: var(--rayon-petit);
+  border: 1px solid var(--bordure);
+  background: var(--fond);
+  color: var(--texte);
+  font: inherit;
+  font-size: 13.5px;
+  outline: none;
+  user-select: text;
+}
+.nc-champ:focus {
+  border-color: rgba(var(--accent-rgb), 0.7);
+}
+.nc-champ::placeholder {
+  color: var(--texte-3);
+}
+.nc-choix-dossiers {
+  height: 240px;
+  margin-top: 10px;
+  padding: 5px;
+  overflow-y: auto;
+  border-radius: var(--rayon-moyen);
+  border: 1px solid var(--bordure);
+  background: var(--fond);
+}
+.nc-choix-dossier {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 36px;
+  padding: 0 10px;
+  border-radius: 8px;
+  text-align: left;
+  font-size: 13.5px;
+}
+.nc-choix-dossier:hover {
+  background: rgba(255, 255, 255, 0.05);
+}
+.nc-choix-dossier > span:nth-child(2) {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.nc-choix-dossier > svg {
+  color: var(--texte-3);
+}
+.nc-comparaison {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 1fr;
+  gap: 10px;
+  margin-bottom: 14px;
+}
+.nc-comparaison > div {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 9px 12px;
+  border-radius: var(--rayon-petit);
+  background: var(--carte-haute);
+  font-size: 13px;
+  color: var(--texte-2);
+}
+.nc-comparaison-titre {
+  font-weight: 500;
+  color: var(--texte);
+}
+.nc-case {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  margin-top: 14px;
+  font-size: 13px;
+  color: var(--texte-2);
+}
+.nc-case input {
+  accent-color: var(--accent);
+}
+
+/* Page étroite (lecteur PDF côte à côte) */
+@container cours (max-width: 640px) {
+  .nc-ligne-principal {
+    grid-template-columns: 26px minmax(0, 1fr) minmax(0, auto);
+  }
+  .nc-ligne-principal .drive-ligne-date,
+  .nc-ligne-principal .drive-ligne-taille {
+    display: none;
+  }
+  .nc-etiquette {
+    max-width: 130px;
+  }
+  .nc-entree {
+    margin-top: 4px;
+    padding-top: 4px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .nc-bandeau {
+    animation: none;
+  }
+}

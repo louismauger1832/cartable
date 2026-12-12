@@ -1,6 +1,7 @@
 import { BookOpen, SquareTerminal } from 'lucide-react'
 import { EclatCarte } from '../EclatCarte'
 import { ParametresServeur } from '../ParametresServeur'
+import { CarteNextcloud } from '../nextcloud/CarteNextcloud'
 import { CarteGoogle } from './CarteGoogle'
 import './connecteurs.css'
 
@@ -37,6 +38,7 @@ export function Connecteurs(): React.JSX.Element {
         <p className="cx-section-sous-titre">Tous tes comptes, connectés une fois depuis Cartable.</p>
       </div>
       <CarteGoogle />
+      <CarteNextcloud />
       <ParametresServeur />
       <CarteBientot
         icone={<BookOpen size={17} />}
