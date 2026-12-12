@@ -22,14 +22,16 @@ import {
   type ResultatDeplacement,
   type ResultatTelechargement
 } from '../../shared/nextcloud'
+import { createHash } from 'node:crypto'
 import { EXT } from '../chiffrement'
 import { TAILLE_MAX_PDF } from '../google/flux'
 import { memeChemin, nomLibre, validerNom } from './chemins'
-import type { ClientNextcloud, Infos } from './client'
+import { cleCompte, type ClientNextcloud, type Infos } from './client'
 import { ConnexionNextcloud, type DependancesConnexion, type Journal } from './connexion'
 import { CopiesHorsLigne, type DependancesCopies } from './copies'
 import { Envois, type DependancesEnvois } from './envois'
-import { ErreurNextcloud, versErreur } from './erreurs'
+import { ErreurNextcloud, incertaine, versErreur } from './erreurs'
+import { est, remplacerEnDeplacant } from './remplacement'
 import { Jetons, Registre } from './registre'
 import { typeFichier } from './types'
 
@@ -67,6 +69,7 @@ interface Conflit {
   vers: string[]
   existant: Infos
   nomLibre: string
+  compte: string | null
 }
 
 export class ServiceNextcloud {
@@ -76,8 +79,8 @@ export class ServiceNextcloud {
   private readonly d: DependancesService
   private readonly registre = new Registre()
   private readonly conflits = new Jetons<Conflit>()
-  private readonly suppressions = new Jetons<Infos>()
-  /** Augmente à chaque déconnexion : ce qui finit après n'est ni affiché ni servi. */
+  private readonly suppressions = new Jetons<{ vu: Infos; compte: string | null }>()
+  /** Augmente à chaque déconnexion ou changement de compte : ce qui finit après n'est ni affiché ni servi. */
   private generation = 0
 
   constructor(d: DependancesService) {
@@ -98,16 +101,30 @@ export class ServiceNextcloud {
       ...d.tests?.copies
     })
     this.envois = new Envois({ journal: d.journal, surChangement: d.surEnvois, ...d.tests?.envois })
-    let compte = this.connexion.compte()
-    this.copies.compteChange(compte)
+    let cle = this.cle()
+    this.copies.compteChange(this.connexion.compte())
     this.connexion.surChangement((etat) => {
-      if (this.connexion.compte() !== compte) {
-        compte = this.connexion.compte()
-        this.registre.vider()
-        this.copies.compteChange(compte)
+      // Se reconnecter au MÊME compte ne change rien ; un autre compte fait tout oublier.
+      if (this.cle() !== cle) {
+        cle = this.cle()
+        this.oublier()
+        this.envois.oublierAutres(cle)
+        this.copies.compteChange(this.connexion.compte())
       }
       d.surEtat(etat)
     })
+  }
+
+  private cle(): string | null {
+    return cleCompte(this.connexion.compte())
+  }
+
+  /** Plus rien de ce que Louis avait demandé ou vu pour l'ancien compte n'est utilisable. */
+  private oublier(): void {
+    this.generation++
+    this.registre.vider()
+    this.conflits.vider()
+    this.suppressions.vider()
   }
 
   /** Transforme toute erreur en réponse lisible. */
@@ -130,10 +147,8 @@ export class ServiceNextcloud {
 
   /** Révoque l'accès, puis efface identifiants ET copies de ce PC, même si le serveur ne répond pas. */
   async deconnecter(): Promise<ResultatConnexion> {
-    this.generation++
-    this.conflits.vider()
-    this.suppressions.vider()
-    await this.envois.toutArreter()
+    this.oublier()
+    const enCours = await this.envois.toutArreter()
     const revoque = await this.connexion.deconnecter()
     this.registre.vider()
     const efface = await this.essayer('effacement des copies', () => this.copies.toutEffacer())
@@ -141,14 +156,15 @@ export class ServiceNextcloud {
     if (!efface.ok) {
       return { ok: false, etat, erreur: { code: 'disque', titre: 'Déconnecté, mais des copies restent sur ce PC', detail: 'Elles sont chiffrées. Ferme Cartable, relance-le, puis réessaie.' } }
     }
-    if (revoque) return { ok: true, etat }
+    const aVerifier = enCours.length ? `Envoi interrompu : vérifie « ${enCours.join(' », « ')} » sur ton Nextcloud.` : ''
+    if (revoque) return aVerifier ? { ok: true, etat, erreur: { code: 'reponse', titre: 'Nextcloud est déconnecté', detail: aVerifier } } : { ok: true, etat }
     return {
       ok: true,
       etat,
       erreur: {
         code: 'injoignable',
         titre: 'Déconnecté de ce PC, mais l’accès n’a pas pu être révoqué',
-        detail: 'Ton Nextcloud n’a pas répondu. Révoque « Cartable » toi-même : Nextcloud → Paramètres → Sécurité → Appareils et sessions.'
+        detail: `Ton Nextcloud n’a pas répondu. Révoque « Cartable » toi-même : Nextcloud → Paramètres → Sécurité → Appareils et sessions. ${aVerifier}`.trim()
       }
     }
   }
@@ -206,16 +222,22 @@ export class ServiceNextcloud {
 
   // ---------- Ouvrir et enregistrer (Nextcloud ou copie) ----------
 
-  private distant(id: unknown): { nom: string; taille: number | null; fileId: string | null; pdf: boolean; flux: () => AsyncIterable<Uint8Array> } {
+  private distant(id: unknown): { nom: string; taille: number | null; cle: string | undefined; pdf: boolean; flux: () => AsyncIterable<Uint8Array> } {
     const i = this.trouver(id)
     if (i.dossier) throw new ErreurNextcloud('introuvable')
     const client = this.connexion.client()
-    return { nom: i.nom, taille: i.taille, fileId: i.fileId, pdf: typeFichier(i) === 'pdf', flux: () => client.telecharger(i.chemin) }
+    return { nom: i.nom, taille: i.taille, cle: this.cleSurlignage(i.fileId, client.compte), pdf: typeFichier(i) === 'pdf', flux: () => client.telecharger(i.chemin) }
   }
 
   private copie(id: unknown): ReturnType<ServiceNextcloud['distant']> {
     const c = this.copies.lire(id)
-    return { ...c, pdf: typeFichier({ ...c, dossier: false }) === 'pdf' }
+    return { nom: c.nom, taille: c.taille, flux: c.flux, cle: this.cleSurlignage(c.fileId, this.copies.compte()), pdf: typeFichier({ ...c, dossier: false }) === 'pdf' }
+  }
+
+  /** Surlignages d'un PDF : numéro du fichier ET compte, car deux Nextcloud peuvent avoir les mêmes numéros. */
+  private cleSurlignage(fileId: string | null, compte: { base: string; uid: string } | null): string | undefined {
+    if (!fileId || !compte) return undefined
+    return `nextcloud:${createHash('sha256').update(`${compte.base}\n${compte.uid}`).digest('hex').slice(0, 12)}:${fileId}`
   }
 
   ouvrir(id: unknown): Promise<Reponse<null>> {
@@ -248,7 +270,7 @@ export class ServiceNextcloud {
       throw e
     }
     try {
-      await this.d.lecteur.ouvrir(octets, { nom: f.nom, cle: f.fileId ? `nextcloud:${f.fileId}` : undefined, ticket })
+      await this.d.lecteur.ouvrir(octets, { nom: f.nom, cle: f.cle, ticket })
     } catch (e) {
       // Remplacée par une ouverture plus récente, ou message déjà affiché par le lecteur.
       this.d.journal.warn(`Nextcloud : PDF non affiché (${e instanceof Error ? e.name : 'erreur'})`)
@@ -317,12 +339,18 @@ export class ServiceNextcloud {
     const existant = await client.infosOuNull(vers)
     if (existant) return this.poserConflit(client, vu, vers, existant)
     try {
-      await client.deplacer(vu, vers, { type: 'nouveau' })
-    } catch (e) {
+      await client.deplacer(vu, vers)
+    } catch (err) {
+      const e = versErreur(err)
       // Nom pris juste entre les deux : le serveur a refusé, la question est posée.
-      const apparu = e instanceof ErreurNextcloud && e.code === 'conflit' ? await client.infosOuNull(vers) : null
-      if (!apparu) throw e
-      return this.poserConflit(client, vu, vers, apparu)
+      const apparu = e.code === 'conflit' ? await client.infosOuNull(vers) : null
+      if (apparu) return this.poserConflit(client, vu, vers, apparu)
+      if (!incertaine(e)) throw e
+      // Réponse perdue ou erreur du serveur : on relit avant de dire quoi que ce soit.
+      await client.laisserFinir(e)
+      const [source, place] = await Promise.all([client.infosOuNull(vu.chemin), client.infosOuNull(vers)]).catch(() => [undefined, undefined])
+      if (source === null && place && est(place, vu)) return this.apresDeplacement(vu, vers)
+      throw new ErreurNextcloud(e.code, { titre: e.titre, statut: e.statut, detail: source && est(source, vu) ? `Vérifié : « ${vu.nom} » est toujours à sa place.` : `Regarde sur ton Nextcloud où se trouve « ${vu.nom} ».` })
     }
     return this.apresDeplacement(vu, vers)
   }
@@ -331,12 +359,15 @@ export class ServiceNextcloud {
     const nom = vers[vers.length - 1]
     const { enfants } = await client.lister(vers.slice(0, -1))
     const libre = nomLibre(nom, enfants.map((i) => i.nom), vu.dossier)
-    const jeton = this.conflits.creer({ vu, vers, existant, nomLibre: libre })
+    const remplacable = !vu.dossier && !existant.dossier && existant.etag !== null && vu.fileId !== null && existant.fileId !== null
+    const corbeille = remplacable && (await this.corbeille(client))
+    this.exigerCompte(client)
+    const jeton = this.conflits.creer({ vu, vers, existant, nomLibre: libre, compte: cleCompte(client.compte) })
     return {
       type: 'conflit',
       conflit: {
         jeton, nom, dossier: vu.dossier,
-        remplacable: !vu.dossier && !existant.dossier && existant.etag !== null,
+        remplacable, corbeille,
         existant: { dossier: existant.dossier, taille: existant.taille, modifie: existant.modifie },
         nomLibre: libre
       }
@@ -346,19 +377,32 @@ export class ServiceNextcloud {
   resoudreConflit(jeton: unknown, choix: unknown): Promise<Reponse<ResultatDeplacement>> {
     return this.essayer('résolution du conflit', async () => {
       const c = this.conflits.prendre(jeton)
-      if (!c) throw new ErreurNextcloud('jeton')
+      if (!c || c.compte !== this.cle()) throw new ErreurNextcloud('jeton')
       if (choix === 'garder') return this.deplacerVers(c.vu, [...c.vers.slice(0, -1), c.nomLibre])
-      if (choix !== 'remplacer' || c.vu.dossier || c.existant.dossier || !c.existant.etag) throw new ErreurNextcloud('interdit')
-      await this.connexion.client().deplacer(c.vu, c.vers, { type: 'remplacer', etag: c.existant.etag })
-      return this.apresDeplacement(c.vu, c.vers)
+      if (choix !== 'remplacer') throw new ErreurNextcloud('interdit')
+      const note = await remplacerEnDeplacant(this.connexion.client(), c.vu, c.vers, c.existant)
+      return this.apresDeplacement(c.vu, c.vers, note)
     })
   }
 
-  private async apresDeplacement(vu: Infos, vers: string[]): Promise<ResultatDeplacement> {
+  /** Corbeille activée sur le Nextcloud ? Faux dans le doute : elle n'est promise que si elle est annoncée. */
+  private corbeille(client: ClientNextcloud): Promise<boolean> {
+    return client.capacites().then(
+      (c) => c.corbeille,
+      () => false
+    )
+  }
+
+  /** Le compte a changé pendant la préparation : rien n'est proposé. */
+  private exigerCompte(client: ClientNextcloud): void {
+    if (cleCompte(client.compte) !== this.cle()) throw new ErreurNextcloud('jeton')
+  }
+
+  private async apresDeplacement(vu: Infos, vers: string[], note: string | null = null): Promise<ResultatDeplacement> {
     this.registre.oublier(vu.chemin)
     this.registre.oublier(vers)
-    await this.copies.suivreDeplacement(vu.chemin, vers).catch((e: unknown) => this.d.journal.warn(`Nextcloud : copies non suivies (${versErreur(e).message})`))
-    return { type: 'fait' }
+    await this.copies.suivreDeplacement(vu.chemin, vers, vu.fileId).catch((e: unknown) => this.d.journal.warn(`Nextcloud : copies non suivies (${versErreur(e).message})`))
+    return note ? { type: 'fait', note } : { type: 'fait' }
   }
 
   /** Première étape d'une suppression : rien n'est supprimé. Le jeton est lié au chemin et à la version affichée à Louis. */
@@ -367,19 +411,32 @@ export class ServiceNextcloud {
       const vu = this.trouver(id)
       const client = this.connexion.client()
       const actuel = await client.exigerInchange(vu)
-      const corbeille = await client.capacites().then(
-        (c) => c.corbeille,
-        () => false
-      )
-      return { jeton: this.suppressions.creer(vu), nom: vu.nom, dossier: vu.dossier, taille: actuel.taille, corbeille }
+      const corbeille = await this.corbeille(client)
+      this.exigerCompte(client)
+      return {
+        jeton: this.suppressions.creer({ vu, compte: cleCompte(client.compte) }), nom: vu.nom, dossier: vu.dossier, taille: actuel.taille, corbeille,
+        partage: actuel.permissions?.includes('M') ?? false
+      }
     })
   }
 
   supprimer(jeton: unknown): Promise<Reponse<null>> {
     return this.essayer('suppression', async () => {
-      const vu = this.suppressions.prendre(jeton)
-      if (!vu) throw new ErreurNextcloud('jeton')
-      await this.connexion.client().supprimer(vu)
+      const s = this.suppressions.prendre(jeton)
+      if (!s || s.compte !== this.cle()) throw new ErreurNextcloud('jeton')
+      const { vu } = s
+      const client = this.connexion.client()
+      try {
+        await client.supprimer(vu)
+      } catch (err) {
+        const e = versErreur(err)
+        if (!incertaine(e)) throw e
+        await client.laisserFinir(e)
+        const reste = await client.infosOuNull(vu.chemin).catch(() => undefined)
+        if (reste !== null) {
+          throw new ErreurNextcloud(e.code, { titre: e.titre, statut: e.statut, detail: reste ? `Vérifié : « ${vu.nom} » est toujours sur ton Nextcloud.` : `Cartable ne sait pas si « ${vu.nom} » a été supprimé : regarde sur ton Nextcloud.` })
+        }
+      }
       this.registre.oublier(vu.chemin)
       this.d.journal.info(`Nextcloud : un ${vu.dossier ? 'dossier' : 'fichier'} supprimé à la demande de Louis`)
       return null
@@ -392,10 +449,11 @@ export class ServiceNextcloud {
   envoyer(dossier: unknown, choisir: () => Promise<string[]>): Promise<Reponse<boolean>> {
     return this.essayer('envoi', async () => {
       const vers = this.cheminDossier(dossier)
-      this.connexion.client() // connecté ?
+      const demande = this.connexion.client()
       const sources = await choisir()
       if (sources.length === 0) return false
-      this.envois.lancer(() => this.connexion.client(), vers, sources)
+      this.exigerCompte(demande) // la boîte de dialogue a pu rester ouverte longtemps
+      this.envois.lancer(() => this.connexion.client(), cleCompte(demande.compte) as string, vers, sources)
       return true
     })
   }

@@ -23,6 +23,8 @@ export const PORTEES: readonly string[] = [
   `${P}classroom.coursework.me.readonly`,
   `${P}classroom.courseworkmaterials.readonly`,
   `${P}classroom.topics.readonly`,
+  // Nom des professeurs seulement (courses.teachers.list) : la liste des élèves n'est jamais demandée.
+  `${P}classroom.rosters.readonly`,
   `${P}gmail.modify`,
   `${P}drive.readonly`,
   `${P}calendar.readonly`,
@@ -34,7 +36,8 @@ export const LIBELLES_PORTEES: Readonly<Record<string, string>> = {
   [`${P}classroom.courses.readonly`]: 'Classroom : liste des classes',
   [`${P}classroom.coursework.me.readonly`]: 'Classroom : travaux et devoirs',
   [`${P}classroom.courseworkmaterials.readonly`]: 'Classroom : supports de cours',
-  [`${P}classroom.topics.readonly`]: 'Classroom : thèmes',
+  [`${P}classroom.topics.readonly`]: 'Classroom : rubriques',
+  [`${P}classroom.rosters.readonly`]: 'Classroom : nom des professeurs',
   [`${P}gmail.modify`]: 'Gmail',
   [`${P}drive.readonly`]: 'Drive',
   [`${P}calendar.readonly`]: 'Agenda : lecture',

@@ -6,6 +6,7 @@ import {
   DEVOIRS_MATHS,
   DEVOIRS_MATHS_PAGE2,
   DEVOIRS_PHYSIQUE,
+  PROFESSEURS_MATHS,
   RENDUS_MATHS,
   RENDUS_PHYSIQUE,
   SUPPORTS_MATHS,
@@ -27,6 +28,8 @@ function fauxClassroom(pannes: Array<(url: URL) => boolean> = []): { requete: Re
     switch (chemin) {
       case 'courses':
         return CLASSES
+      case `courses/${MATHS}/teachers`:
+        return PROFESSEURS_MATHS
       case `courses/${MATHS}/topics`:
         return THEMES_MATHS
       case `courses/${MATHS}/courseWork`:
@@ -98,8 +101,12 @@ describe('recupererCours', () => {
     expect(r.donnees.themes).toHaveLength(3)
     expect(Object.keys(r.couleurs).sort()).toEqual([MATHS, PHYSIQUE])
     expect(r.donnees.matieres[0].couleur).not.toBe(r.donnees.matieres[1].couleur)
-    // 1 (classes) + 2 classes × 4 listes + 1 page 2 des devoirs de Maths ; jamais la classe archivée.
-    expect(appels).toHaveLength(10)
+    expect(r.donnees.matieres.map((m) => m.professeurs)).toEqual([['Claire Exemple', 'Paul Modèle'], []])
+    // 1 (classes) + 2 classes × 5 listes + 1 page 2 des devoirs de Maths ; jamais la classe archivée.
+    expect(appels).toHaveLength(12)
+    // Vie privée : jamais la liste des élèves, et seulement le nom des professeurs (ni adresse ni photo).
+    expect(appels.every((a) => !/\/students|userProfiles/.test(new URL(a).pathname))).toBe(true)
+    expect(new URL(appels.find((a) => a.includes('/teachers'))!).searchParams.get('fields')).toBe('nextPageToken,teachers(userId,profile(name))')
     expect(appels.some((a) => a.includes('812345678903'))).toBe(false)
     const classes = new URL(appels[0])
     expect(classes.searchParams.get('courseStates')).toBe('ACTIVE')
@@ -113,8 +120,33 @@ describe('recupererCours', () => {
     const r = await recupererCours(requete, { donnees: precedent.donnees, couleurs: precedent.couleurs })
     expect(r.donnees.supports).toEqual(precedent.donnees.supports)
     expect(r.avertissements).toHaveLength(1)
-    expect(r.avertissements[0]).toMatch(/^Maths : supports de cours non mis à jour/)
+    expect(r.avertissements[0]).toMatch(/^Maths : supports de cours pas à jour/)
     expect(r.couleurs).toEqual(precedent.couleurs)
+  })
+
+  it('noms des professeurs refusés ou bloqués : matière sans nom, ni erreur ni avertissement', async () => {
+    const { requete } = fauxClassroom([(u) => u.pathname.endsWith('/teachers')])
+    const r = await recupererCours(requete, { donnees: null, couleurs: {} })
+    expect(r.avertissements).toEqual([])
+    expect(r.donnees.matieres.map((m) => m.professeurs)).toEqual([[], []])
+    expect(r.donnees.devoirs).toHaveLength(5)
+  })
+
+  it('panne passagère sur les professeurs : noms déjà connus gardés', async () => {
+    const precedent = await recupererCours(fauxClassroom().requete, { donnees: null, couleurs: {} })
+    const { requete } = fauxClassroom()
+    const coupee = (async (url: string) => {
+      if (url.includes('/teachers')) throw new ErreurGoogle('reseau')
+      return requete(url)
+    }) as RequeteJson
+    const r = await recupererCours(coupee, { donnees: precedent.donnees, couleurs: precedent.couleurs })
+    expect(r.donnees.matieres[0].professeurs).toEqual(['Claire Exemple', 'Paul Modèle'])
+    expect(r.avertissements).toEqual([])
+  })
+
+  it('tout échoue sauf les professeurs → erreur globale quand même', async () => {
+    const { requete } = fauxClassroom([(u) => u.pathname !== '/v1/courses' && !u.pathname.endsWith('/teachers')])
+    await expect(recupererCours(requete, { donnees: null, couleurs: {} })).rejects.toBeInstanceOf(ErreurGoogle)
   })
 
   it('rendus inaccessibles : les devoirs sont à jour, l’état connu des rendus est gardé', async () => {

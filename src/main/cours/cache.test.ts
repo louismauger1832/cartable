@@ -11,7 +11,7 @@ const CACHE: CacheCours = {
   compte: 'eleve@lycee.example',
   misAJour: 1_765_000_000_000,
   donnees: {
-    matieres: [{ id: 'm1', nom: 'Maths', section: null, couleur: '#6b8fd6', lien: null }],
+    matieres: [{ id: 'm1', nom: 'Maths', section: null, couleur: '#6b8fd6', lien: null, professeurs: ['Claire Exemple'] }],
     devoirs: [],
     supports: [],
     themes: []
@@ -45,6 +45,9 @@ describe('cache de Cours', () => {
   it('validation : version, champs et éléments sans identifiant', () => {
     expect(validerCache(CACHE)).toEqual(CACHE)
     expect(validerCache({ ...CACHE, version: 0 })).toBeNull()
+    // Cache d'avant les professeurs (version 1), ou matière sans cette liste : rechargé depuis Google.
+    expect(validerCache({ ...CACHE, version: 1 })).toBeNull()
+    expect(validerCache({ ...CACHE, donnees: { ...CACHE.donnees, matieres: [{ id: 'm1', nom: 'Maths' }] } })).toBeNull()
     expect(validerCache({ ...CACHE, misAJour: 'hier' })).toBeNull()
     expect(validerCache({ ...CACHE, donnees: { ...CACHE.donnees, devoirs: [{ titre: 'x' }] } })).toBeNull()
     expect(validerCache({ ...CACHE, donnees: { matieres: [] } })).toBeNull()

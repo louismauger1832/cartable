@@ -4,6 +4,8 @@
  * Règles de Louis (12/12/2026) : rien n'est repris ni réessayé tout seul. Un échec s'affiche avec « Réessayer ». Un nom déjà
  * pris pose toujours la question ; « faire pareil pour les suivants » ne vaut que pour l'envoi en cours. Le seul
  * nettoyage est celui du dossier d'envoi TEMPORAIRE créé par Cartable, quand Louis annule, ferme ou réessaie un envoi.
+ * Un envoi reste lié au compte pour lequel Louis l'a demandé. Quand une requête est coupée, l'état réel est relu (lecture seule) :
+ * Cartable ne dit jamais « envoyé » ni « pas envoyé » sans le savoir.
  * Les liens et raccourcis système (jonctions comprises) ne sont pas suivis.
  */
 import { randomUUID } from 'node:crypto'
@@ -12,10 +14,10 @@ import { lstat, open, readdir, type FileHandle } from 'node:fs/promises'
 import { basename, isAbsolute, join } from 'node:path'
 import type { ChoixConflit, EtatEnvoi, QuestionConflit } from '../../shared/nextcloud'
 import { cleChemin, nomLibre, segmentValide, type Chemin } from './chemins'
-import type { ClientNextcloud, Infos, ModeEcriture } from './client'
+import { cleCompte, dateAcceptee, type ClientNextcloud, type Infos, type ModeEcriture } from './client'
 import type { Journal } from './connexion'
 import { estGenerale } from './copies'
-import { ErreurNextcloud, versErreur } from './erreurs'
+import { ErreurNextcloud, incertaine, versErreur } from './erreurs'
 
 const MO = 1024 * 1024
 /** Au-delà, envoi par morceaux. */
@@ -25,9 +27,23 @@ export const TAILLE_MORCEAU_ENVOI = 10 * MO
 const MORCEAUX_MAX = 9000
 const ELEMENTS_MAX = 20_000
 const ENTRE_EMISSIONS_MS = 200
+/** Raisons montrées à Louis, au plus. */
+const ECHECS_MAX = 200
+const RELECTURE_MAX_MS = 15_000
+/** À la déconnexion, temps laissé à une réunion de morceaux pour répondre. */
+const PATIENCE_DECONNEXION_MS = 10_000
+
+const ANNULE = new ErreurNextcloud('annule').titre
 
 /** Erreurs qui ne concernent que le fichier en cours : on continue avec les suivants. */
 const PAR_FICHIER: ReadonlySet<string> = new Set(['interdit', 'introuvable', 'verrouille', 'nom', 'disque', 'modifie', 'trop_gros', 'conflit'])
+const neConcerneQueLui = (e: ErreurNextcloud): boolean => PAR_FICHIER.has(e.code) || (e.code === 'http' && e.statut !== undefined && e.statut < 500)
+
+/** Le fichier du Nextcloud est bien celui qui vient d'être envoyé (taille, et date d'origine quand elle a été transmise). */
+function memeContenu(i: Infos, fichier: Stats): boolean {
+  const s = Math.floor(fichier.mtimeMs / 1000)
+  return !i.dossier && i.taille === fichier.size && (!dateAcceptee(s) || Date.parse(i.modifie ?? '') === s * 1000)
+}
 
 interface Element {
   /** Noms depuis le dossier de destination. */
@@ -38,11 +54,17 @@ interface Element {
   modifie: string
   etat: 'a-faire' | 'fait' | 'ignore' | 'echec'
   titre: string
+  /** A pris la place d'un fichier du Nextcloud. */
+  remplace: boolean
+  /** Interrompu, et le serveur n'a pas pu être relu. */
+  incertain: boolean
 }
 
 interface Envoi {
   public: EtatEnvoi
   client: () => ClientNextcloud
+  /** Serveur et compte choisis par Louis (`cleCompte`). */
+  compte: string
   vers: string[]
   sources: string[]
   elements: Element[] | null
@@ -52,9 +74,14 @@ interface Envoi {
   contenus: Map<string, Map<string, Infos>>
   pareil: { dossier?: ChoixConflit; fichier?: ChoixConflit }
   controle: AbortController
+  /** Coupe même une réunion de morceaux (déconnexion seulement). */
+  force: AbortController
   repondre: ((choix: ChoixConflit | null, pourTous: boolean) => void) | null
-  /** Dossiers d'envoi temporaires encore sur le Nextcloud. */
-  transferts: Set<string>
+  /**
+   * Dossiers d'envoi temporaires encore sur le Nextcloud. `reunion` : le serveur les assemble peut-être encore, Cartable n'y touche
+   * plus (Nextcloud les efface de lui-même).
+   */
+  transferts: Map<string, 'morceaux' | 'reunion'>
   /** Octets du fichier en cours déjà envoyés (gros fichiers). */
   octetsEnCours: number
 }
@@ -96,17 +123,17 @@ export class Envois {
   // ---------- Actions de Louis ----------
 
   /** Nouvel envoi, mis à la suite des autres. `sources` : chemins absolus du PC (boîte de dialogue ou dépôt). */
-  lancer(client: () => ClientNextcloud, vers: Chemin, sources: readonly string[]): string {
+  lancer(client: () => ClientNextcloud, compte: string, vers: Chemin, sources: readonly string[]): string {
     const valides = sources.filter((s) => isAbsolute(s) && basename(s) !== '')
     if (valides.length === 0) throw new ErreurNextcloud('disque', { titre: 'Rien à envoyer' })
     const envoi: Envoi = {
       public: {
         id: randomUUID(), destination: vers[vers.length - 1] ?? 'Nextcloud', phase: 'attente',
-        fichiers: { faits: 0, total: 0, ignores: 0 }, octets: { faits: 0, total: 0 }, enCours: null, question: null,
-        erreur: null, echecs: [], nbEchecs: 0, liensIgnores: 0, nettoyageImpossible: false
+        fichiers: { faits: 0, total: 0, ignores: 0, remplaces: 0 }, octets: { faits: 0, total: 0 }, enCours: null, question: null,
+        finalisation: false, incertains: 0, erreur: null, echecs: [], nbEchecs: 0, liensIgnores: 0, nettoyageImpossible: false
       },
-      client, vers: [...vers], sources: valides, elements: null, dossiers: new Map(), contenus: new Map(), pareil: {},
-      controle: new AbortController(), repondre: null, transferts: new Set(), octetsEnCours: 0
+      client, compte, vers: [...vers], sources: valides, elements: null, dossiers: new Map(), contenus: new Map(), pareil: {},
+      controle: new AbortController(), force: new AbortController(), repondre: null, transferts: new Map(), octetsEnCours: 0
     }
     this.envois.set(envoi.public.id, envoi)
     this.planifier(envoi)
@@ -140,7 +167,7 @@ export class Envois {
   reessayer(id: unknown): void {
     const e = this.trouver(id)
     if (!e || e.public.phase !== 'echec') return
-    for (const x of e.elements ?? []) if (x.etat === 'echec') x.etat = 'a-faire'
+    for (const x of e.elements ?? []) if (x.etat === 'echec') Object.assign(x, { etat: 'a-faire', incertain: false })
     e.contenus.clear()
     e.pareil = {}
     e.controle = new AbortController()
@@ -157,13 +184,39 @@ export class Envois {
     await this.nettoyer(e)
   }
 
-  /** Déconnexion : tout est annulé. */
-  async toutArreter(): Promise<void> {
+  /** Déconnexion : tout est annulé. Renvoie les noms des fichiers dont le sort n'est pas connu. */
+  async toutArreter(): Promise<string[]> {
     for (const id of this.envois.keys()) this.annuler(id)
+    const patience = setTimeout(() => {
+      for (const e of this.envois.values()) e.force.abort()
+    }, PATIENCE_DECONNEXION_MS)
     await this.attendre()
-    for (const e of this.envois.values()) await this.nettoyer(e)
+    clearTimeout(patience)
+    const incertains: string[] = []
+    for (const e of this.envois.values()) {
+      for (const x of e.elements ?? []) if (x.incertain) incertains.push(x.noms[x.noms.length - 1])
+      await this.nettoyer(e)
+    }
     this.envois.clear()
     this.emettre()
+    return incertains
+  }
+
+  /** Un autre compte est connecté : les envois demandés pour l'ancien sont oubliés, sans contacter le nouveau serveur. */
+  oublierAutres(compte: string | null): void {
+    for (const [id, e] of this.envois) {
+      if (e.compte === compte) continue
+      this.annuler(id)
+      this.envois.delete(id)
+    }
+    this.emettre()
+  }
+
+  /** Client du compte choisi par Louis, jamais d'un autre. */
+  private clientDe(e: Envoi): ClientNextcloud {
+    const client = e.client()
+    if (cleCompte(client.compte) !== e.compte) throw new ErreurNextcloud('interdit', { titre: 'Cet envoi était pour un autre compte Nextcloud', detail: 'Cet essai n’a rien envoyé. Recommence depuis le bon compte.' })
+    return client
   }
 
   async attendre(): Promise<void> {
@@ -184,7 +237,7 @@ export class Envois {
       signal.throwIfAborted()
       p.phase = 'preparation'
       this.emettre()
-      const client = e.client()
+      const client = this.clientDe(e)
       await this.nettoyer(e) // reste d'un essai précédent, que Louis vient de relancer
       await this.contenu(e, client, e.vers) // la destination existe et répond
       e.elements ??= await this.inventaire(e)
@@ -199,12 +252,13 @@ export class Envois {
           await this.envoyerElement(e, client, x)
         } catch (err) {
           const erreur = versErreur(err)
-          // Interrompu au milieu : cet élément n'est pas passé (ou on ne sait pas), il fait partie de « Réessayer ».
-          x.etat = 'echec'
-          x.titre = erreur.titre
-          if (signal.aborted || estGenerale(erreur) || !PAR_FICHIER.has(erreur.code)) throw erreur
+          // Annulé avant d'avoir touché au Nextcloud : simplement pas fait. Sinon, l'élément est montré avec sa raison.
+          if (erreur.code !== 'annule' || erreur.titre !== ANNULE) Object.assign(x, { etat: 'echec', titre: erreur.titre })
+          if (signal.aborted || estGenerale(erreur) || !neConcerneQueLui(erreur)) throw erreur
         }
       }
+      // Annulé pendant le dernier fichier, finalement arrivé : compté, mais l'envoi reste annoncé comme annulé.
+      signal.throwIfAborted()
     } catch (err) {
       arret = signal.aborted ? new ErreurNextcloud('annule') : versErreur(err)
     }
@@ -217,6 +271,7 @@ export class Envois {
       p.phase = arret || e.elements?.some((x) => x.etat === 'echec') ? 'echec' : 'termine'
     }
     p.enCours = null
+    p.finalisation = false
     e.octetsEnCours = 0
     this.recalculer(e)
     this.emettre()
@@ -226,15 +281,17 @@ export class Envois {
   /** Compteurs affichés, recalculés depuis les éléments (à chaque émission, pas à chaque fichier). */
   private recalculer(e: Envoi): void {
     const p = e.public
-    Object.assign(p, { fichiers: { faits: 0, total: 0, ignores: 0 }, octets: { faits: e.octetsEnCours, total: 0 }, echecs: [], nbEchecs: 0 })
+    Object.assign(p, { fichiers: { faits: 0, total: 0, ignores: 0, remplaces: 0 }, octets: { faits: e.octetsEnCours, total: 0 }, echecs: [], nbEchecs: 0, incertains: 0 })
     for (const x of e.elements ?? []) {
-      if (x.etat === 'echec' && ++p.nbEchecs <= 10) p.echecs.push({ nom: x.noms.join(' / '), titre: x.titre })
+      if (x.incertain) p.incertains++
+      if (x.etat === 'echec' && ++p.nbEchecs <= ECHECS_MAX) p.echecs.push({ nom: x.noms.join(' / '), titre: x.titre })
       if (x.dossier) continue
       p.fichiers.total++
       p.octets.total += x.taille
       if (x.etat === 'ignore') p.fichiers.ignores++
       if (x.etat !== 'fait') continue
       p.fichiers.faits++
+      if (x.remplace) p.fichiers.remplaces++
       p.octets.faits += x.taille
     }
   }
@@ -252,7 +309,7 @@ export class Envois {
       }
       if (elements.length >= ELEMENTS_MAX) throw new ErreurNextcloud('trop_gros', { titre: 'Trop de fichiers d’un coup', detail: `Plus de ${ELEMENTS_MAX.toLocaleString('fr-FR')} éléments : envoie plutôt un sous-dossier à la fois. Rien n’a été envoyé.` })
       const dossier = s.isDirectory()
-      elements.push({ noms, dossier, chemin, taille: dossier ? 0 : s.size, modifie: s.mtime.toISOString(), etat: 'a-faire', titre: '' })
+      elements.push({ noms, dossier, chemin, taille: dossier ? 0 : s.size, modifie: s.mtime.toISOString(), etat: 'a-faire', titre: '', remplace: false, incertain: false })
       if (!dossier) return
       for (const nom of (await readdir(chemin)).sort()) await visiter(join(chemin, nom), [...noms, nom.normalize('NFC')])
     }
@@ -366,7 +423,7 @@ export class Envois {
   private async creerDossier(e: Envoi, client: ClientNextcloud, x: Element, parent: Chemin, nom: string): Promise<boolean> {
     const cle = cleChemin(x.noms)
     const cree = async (chemin: string[]): Promise<void> => {
-      await client.creerDossier(chemin, e.controle.signal)
+      await this.constater(client, x, chemin, null, null, () => client.creerDossier(chemin, e.controle.signal))
       e.dossiers.set(cle, chemin)
       e.contenus.set(cleChemin(chemin), new Map())
     }
@@ -390,12 +447,25 @@ export class Envois {
         if (!gros) {
           const octets = await this.lire(fichier, 0, avant.size)
           await this.exigerStable(fichier, avant)
-          await client.envoyer(chemin, octets, mode, modifieS, e.controle.signal)
+          await this.constater(client, x, chemin, mode, avant, () => client.envoyer(chemin, octets, mode, modifieS, e.controle.signal))
           return
         }
-        transfert ??= await this.envoyerMorceaux(e, client, fichier, avant, chemin)
-        await client.assembler(transfert, chemin, mode, avant.size, modifieS, e.controle.signal)
-        e.transferts.delete(transfert)
+        const morceaux = (transfert ??= await this.envoyerMorceaux(e, client, fichier, avant, chemin))
+        if (e.controle.signal.aborted) throw new ErreurNextcloud('annule')
+        // Point de non-retour : le serveur finit ce travail même si la connexion se coupe. « Annuler » attend donc sa réponse.
+        e.public.finalisation = true
+        e.transferts.set(morceaux, 'reunion')
+        this.emettre()
+        try {
+          await this.constater(client, x, chemin, mode, avant, () => client.assembler(morceaux, chemin, mode, avant.size, modifieS, e.force.signal))
+          e.transferts.delete(morceaux)
+        } catch (err) {
+          // Refus net : le serveur ne travaille plus dessus, les morceaux peuvent servir encore ou être effacés.
+          if (!incertaine(versErreur(err))) e.transferts.set(morceaux, 'morceaux')
+          throw err
+        } finally {
+          e.public.finalisation = false
+        }
       })
       // « Ignorer » choisi après l'envoi des morceaux : ils ne serviront pas.
       if (!fait) await this.nettoyer(e)
@@ -405,11 +475,41 @@ export class Envois {
     }
   }
 
+  /**
+   * Fait une écriture, et dit la vérité si elle tourne mal. Réponse perdue, coupure, erreur du serveur, ou échec d'un
+   * « Remplacer » : la destination est relue. Si l'élément est bien arrivé, c'est une réussite ; sinon la raison précise ce qui
+   * est en place. `fichier` null : création d'un dossier.
+   */
+  private async constater(client: ClientNextcloud, x: Element, chemin: Chemin, mode: ModeEcriture | null, fichier: Stats | null, ecrire: () => Promise<void>): Promise<void> {
+    const ancien = mode?.type === 'remplacer' ? mode.etag : null
+    try {
+      await ecrire()
+    } catch (err) {
+      const e = versErreur(err)
+      // 412 : le serveur a refusé avant d'agir, la question sera reposée. 401 : il n'a rien regardé.
+      if (!incertaine(e) && (!ancien || e.statut === 412 || e.statut === 401)) throw e
+      await client.laisserFinir(e)
+      const echec = (titre: string): ErreurNextcloud => new ErreurNextcloud(e.code, { titre, statut: e.statut, detail: e.detail })
+      const i = await client.infosOuNull(chemin, AbortSignal.timeout(RELECTURE_MAX_MS)).catch(() => undefined)
+      if (i === undefined) {
+        x.incertain = true
+        throw echec('Était en cours : vérifie-le sur le Nextcloud')
+      }
+      const enPlace = ancien !== null && i?.etag === ancien
+      const arrive = !enPlace && i !== null && (fichier ? memeContenu(i, fichier) : i.dossier)
+      if (enPlace) throw echec(incertaine(e) ? 'Interrompu : l’ancienne version est toujours en place sur le Nextcloud' : e.titre)
+      if (!arrive && i) throw echec('Interrompu, et une autre version est en place : vérifie-le sur le Nextcloud')
+      if (!arrive && ancien) throw echec('L’ancienne version n’est plus là et la nouvelle n’est pas arrivée : regarde la corbeille de ton Nextcloud')
+      if (!arrive) throw echec(e.code === 'annule' ? 'Interrompu : il n’était pas sur le Nextcloud juste après l’arrêt' : `${e.titre} : il n’est pas arrivé pour l’instant`)
+    }
+    x.remplace = ancien !== null
+  }
+
   private async envoyerMorceaux(e: Envoi, client: ClientNextcloud, fichier: FileHandle, avant: Stats, vers: Chemin): Promise<string> {
     const signal = e.controle.signal
     const transfert = `cartable-${randomUUID()}`
     // Noté AVANT la création : si la réponse se perd, le nettoyage saura quoi effacer.
-    e.transferts.add(transfert)
+    e.transferts.set(transfert, 'morceaux')
     await client.ouvrirTransfert(transfert, vers, signal)
     const taille = Math.max(this.d.tailleMorceau ?? TAILLE_MORCEAU_ENVOI, Math.ceil(avant.size / MORCEAUX_MAX))
     for (let pos = 0, numero = 1; pos < avant.size; pos += taille, numero++) {
@@ -442,8 +542,9 @@ export class Envois {
   /** Efface les dossiers d'envoi temporaires de cet envoi, s'il en reste. */
   private async nettoyer(e: Envoi): Promise<void> {
     try {
-      for (const t of e.transferts) {
-        await e.client().effacerTransfert(t)
+      for (const [t, etat] of e.transferts) {
+        if (etat === 'reunion') continue
+        await this.clientDe(e).effacerTransfert(t)
         e.transferts.delete(t)
       }
     } catch (err) {

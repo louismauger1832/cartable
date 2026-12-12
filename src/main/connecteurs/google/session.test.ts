@@ -19,7 +19,7 @@ const CLIENT_JSON = JSON.stringify({
 const TOUTES =
   'openid https://www.googleapis.com/auth/userinfo.email https://www.googleapis.com/auth/classroom.courses.readonly ' +
   'https://www.googleapis.com/auth/classroom.coursework.me.readonly https://www.googleapis.com/auth/classroom.courseworkmaterials.readonly ' +
-  'https://www.googleapis.com/auth/classroom.topics.readonly https://www.googleapis.com/auth/gmail.modify ' +
+  'https://www.googleapis.com/auth/classroom.topics.readonly https://www.googleapis.com/auth/classroom.rosters.readonly https://www.googleapis.com/auth/gmail.modify ' +
   'https://www.googleapis.com/auth/drive.readonly https://www.googleapis.com/auth/calendar.readonly ' +
   'https://www.googleapis.com/auth/calendar.app.created'
 

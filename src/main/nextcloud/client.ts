@@ -4,10 +4,11 @@
  * - aucun cookie, aucun cache disque ;
  * - seuls les statuts prévus sont acceptés : tout le reste est une erreur, jamais une supposition.
  * Les modifications portent toujours leur garde (`If-None-Match`, `If-Match`, `Overwrite: F`) : c'est le serveur qui refuse
- * d'écraser, même si un autre appareil agit au même instant.
+ * d'écraser, même si un autre appareil agit au même instant. Elles rendent aussi sans danger le cas, rare, où Chromium renvoie
+ * lui-même une requête dont la connexion s'est fermée avant toute réponse ; Cartable, lui, ne renvoie jamais rien tout seul.
  */
 import { lireFluxBorne } from '../google/flux'
-import { ErreurNextcloud, depuisStatut, versErreur } from './erreurs'
+import { ErreurNextcloud, depuisStatut, incertaine, nomRefuse, versErreur } from './erreurs'
 import { cleChemin, dansOuEgal, encoderChemin, encoderSegment, memeChemin, segmentValide, type Chemin } from './chemins'
 import { NS_DAV, NS_OC, TAILLE_MAX_XML, enfant, lireMultistatus, type Noeud, type ReponseDav } from './xml'
 
@@ -21,6 +22,8 @@ const DELAI_ENVOI_MS = 10 * 60_000
 const DELAI_ASSEMBLAGE_MS = 30 * 60_000
 /** Téléchargement : abandonné si plus rien n'arrive pendant ce temps. */
 const SILENCE_MAX_MS = 60_000
+/** Temps laissé au serveur pour finir une action dont la réponse s'est perdue, avant de relire. */
+const ATTENTE_RELECTURE_MS = 1500
 const TAILLE_MAX_JSON = 1024 * 1024
 
 export interface Compte {
@@ -161,6 +164,12 @@ export interface DependancesClient {
   /** Issue de chaque appel (état de la connexion) : null si le serveur a répondu et accepte le compte. */
   surIssue?: (erreur: ErreurNextcloud | null) => void
   silenceMaxMs?: number
+  attenteRelectureMs?: number
+}
+
+/** Un compte sur un serveur : ce à quoi une opération reste liée. */
+export function cleCompte(c: Compte | null): string | null {
+  return c && `${c.base}\n${c.uid}`
 }
 
 export class ClientNextcloud {
@@ -338,7 +347,7 @@ export class ClientNextcloud {
     } catch (e) {
       // 405 : il existe déjà quelque chose à ce nom.
       if (e instanceof ErreurNextcloud && e.statut === 405) throw new ErreurNextcloud('conflit', { statut: 405 })
-      throw e
+      throw nomRefuse(e)
     }
   }
 
@@ -358,29 +367,34 @@ export class ClientNextcloud {
     return vu.dossier ? '*' : (vu.etag as string)
   }
 
-  async deplacer(vu: { chemin: Chemin; dossier: boolean; etag: string | null }, vers: Chemin, mode: ModeEcriture): Promise<void> {
+  /** Déplace sans jamais écraser (« Remplacer » : voir remplacement.ts). */
+  async deplacer(vu: { chemin: Chemin; dossier: boolean; etag: string | null }, vers: Chemin): Promise<void> {
     exigerPasRacine(vers)
     if (dansOuEgal(vers, vu.chemin)) throw new ErreurNextcloud('interdit', { titre: 'Un dossier ne peut pas aller dans lui-même', detail: 'Rien n’a été modifié.' })
     await this.exigerInchange(vu)
-    const remplacer = mode.type === 'remplacer' && !vu.dossier
     try {
       await this.sansCorps({
         methode: 'MOVE',
         url: this.url(vu.chemin),
         attendus: [201, 204],
-        entetes: { Destination: this.url(vers), 'If-Match': this.garde(vu), ...(remplacer ? this.gardeDestination(vers, mode.etag) : { Overwrite: 'F' }) },
+        entetes: { Destination: this.url(vers), 'If-Match': this.garde(vu), Overwrite: 'F' },
         delaiMs: DELAI_ENVOI_MS
       })
     } catch (e) {
       // 412 : destination prise, ou élément changé. On regarde lequel des deux (lecture seule).
-      if (e instanceof ErreurNextcloud && e.statut === 412 && !remplacer && (await this.infosOuNull(vers))) {
+      if (e instanceof ErreurNextcloud && e.statut === 412 && (await this.infosOuNull(vers))) {
         throw new ErreurNextcloud('conflit', { statut: 412 })
       }
-      throw e
+      throw nomRefuse(e)
     }
   }
 
-  /** « Remplacer » par déplacement : seulement si la destination est toujours la version vue (en-tête du client officiel). */
+  /** Action au résultat incertain : un court instant pour que le serveur la finisse, avant de relire. */
+  async laisserFinir(e: ErreurNextcloud): Promise<void> {
+    if (incertaine(e)) await new Promise((suite) => setTimeout(suite, this.d.attenteRelectureMs ?? ATTENTE_RELECTURE_MS))
+  }
+
+  /** Remplacer par la réunion des morceaux : seulement si la destination est toujours la version vue (en-tête du client officiel). */
   private gardeDestination(vers: Chemin, etag: string): Record<string, string> {
     return { Overwrite: 'T', If: `<${new URL(this.url(vers)).pathname}> ([${etag}])` }
   }
@@ -405,19 +419,23 @@ export class ClientNextcloud {
       attendus: mode.type === 'nouveau' ? [201] : [200, 204],
       entetes: {
         'Content-Type': 'application/octet-stream',
-        'X-OC-MTime': String(modifieS),
+        ...dater(modifieS),
         ...(mode.type === 'nouveau' ? { 'If-None-Match': '*' } : { 'If-Match': mode.etag })
       },
       corps: octets,
       signal,
       delaiMs: DELAI_ENVOI_MS
+    }).catch((e: unknown) => {
+      throw nomRefuse(e)
     })
   }
 
   // ---------- Envoi par morceaux ----------
 
   async ouvrirTransfert(transfert: string, vers: Chemin, signal?: AbortSignal): Promise<void> {
-    await this.sansCorps({ methode: 'MKCOL', url: this.urlEnvoi(transfert), attendus: [201], entetes: { Destination: this.url(vers) }, signal })
+    await this.sansCorps({ methode: 'MKCOL', url: this.urlEnvoi(transfert), attendus: [201], entetes: { Destination: this.url(vers) }, signal }).catch((e: unknown) => {
+      throw nomRefuse(e)
+    })
   }
 
   async envoyerMorceau(transfert: string, numero: number, octets: Uint8Array, vers: Chemin, total: number, signal?: AbortSignal): Promise<void> {
@@ -442,11 +460,13 @@ export class ClientNextcloud {
       entetes: {
         Destination: this.url(vers),
         'OC-Total-Length': String(total),
-        'X-OC-MTime': String(modifieS),
+        ...dater(modifieS),
         ...(mode.type === 'remplacer' ? this.gardeDestination(vers, mode.etag) : { Overwrite: 'F' })
       },
       signal,
       delaiMs: DELAI_ASSEMBLAGE_MS
+    }).catch((e: unknown) => {
+      throw nomRefuse(e)
     })
   }
 
@@ -470,6 +490,14 @@ export class ClientNextcloud {
     const reponse = await this.appel(r)
     await reponse.body?.cancel().catch(() => undefined)
   }
+}
+
+/** Date d'origine du fichier. Nextcloud refuse une date trop ancienne APRÈS avoir écrit le fichier : elle n'est alors pas envoyée. */
+export function dateAcceptee(modifieS: number): boolean {
+  return modifieS > 86_400
+}
+function dater(modifieS: number): Record<string, string> {
+  return dateAcceptee(modifieS) ? { 'X-OC-MTime': String(modifieS) } : {}
 }
 
 function exigerPasRacine(chemin: Chemin): void {

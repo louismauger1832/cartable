@@ -1,8 +1,9 @@
-import { useEffect, useLayoutEffect, useRef, useState, type ComponentType, type ReactNode } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type ComponentType, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { motion } from 'motion/react'
 import { ChevronRight, CircleAlert, CircleCheck, Ellipsis, X, type LucideProps } from 'lucide-react'
 import { EclatCarte } from '../EclatCarte'
+import { DELAI_ACTION_MS, PileBoites, clicVoulu } from './pile'
 
 const DOUX = [0.22, 1, 0.36, 1] as const
 
@@ -35,16 +36,66 @@ export function FilAriane({ fil, surEtape }: { fil: Etape[]; surEtape: (i: numbe
 
 // ---------- Boîte de dialogue ----------
 
-/** Boîte au-dessus de la page. Échap ou un clic à côté la ferment SANS rien faire. Le focus va sur l'élément `data-focus`. */
+const pile = new PileBoites()
+
+/** Nombre de boîtes et de menus ouverts. */
+export const useBoitesOuvertes = (): number => useSyncExternalStore(pile.abonner, pile.nombre)
+
+/** Le deuxième clic du double clic qui vient de fermer une boîte ne doit pas tomber sur la page. */
+function avalerDoubleClic(): void {
+  const avaler = (e: MouseEvent): void => {
+    if (e.detail < 2) return
+    e.preventDefault()
+    e.stopPropagation()
+  }
+  window.addEventListener('click', avaler, true)
+  window.setTimeout(() => window.removeEventListener('click', avaler, true), DELAI_ACTION_MS)
+}
+
+/**
+ * Bouton qui fait quelque chose (supprimer, remplacer, envoyer…) : inactif pendant ses 400 premières millisecondes, et sourd au
+ * deuxième clic d'un double clic. « Annuler » et « Fermer », sans conséquence, restent de simples boutons.
+ */
+export function BoutonAction({ className = 'bouton', disabled = false, onClick, children }: { className?: string; disabled?: boolean; onClick: () => void; children: ReactNode }): React.JSX.Element {
+  const apparu = useRef(Infinity)
+  const [pret, setPret] = useState(false)
+  useEffect(() => {
+    apparu.current = performance.now()
+    const t = window.setTimeout(() => setPret(true), DELAI_ACTION_MS)
+    return () => window.clearTimeout(t)
+  }, [])
+  return (
+    <button
+      className={className}
+      disabled={disabled || !pret}
+      onClick={(e) => {
+        // Marge d'une image : la minuterie et l'horloge ne tombent pas exactement au même instant.
+        if (clicVoulu(apparu.current, performance.now() + 16, e.detail)) onClick()
+      }}
+    >
+      {children}
+    </button>
+  )
+}
+
+/**
+ * Boîte au-dessus de la page. Échap ou un clic à côté la ferment SANS rien faire. Le focus va sur
+ * l'élément `data-focus`, sinon sur la boîte elle-même : jamais sur une action. Seule la boîte du dessus réagit au clavier.
+ */
 export function Boite({ titre, children, surFermer }: { titre: string; children: ReactNode; surFermer: () => void }): React.JSX.Element {
   const boite = useRef<HTMLDivElement>(null)
   const fermer = useRef(surFermer)
   fermer.current = surFermer
 
+  const ouverte = useRef(0)
+
   useEffect(() => {
+    ouverte.current = performance.now()
+    const { marque, sortir } = pile.entrer()
     const avant = document.activeElement
-    boite.current?.querySelector<HTMLElement>('[data-focus]')?.focus()
+    ;(boite.current?.querySelector<HTMLElement>('[data-focus]') ?? boite.current)?.focus()
     const touche = (e: KeyboardEvent): void => {
+      if (!pile.dessus(marque)) return
       if (e.key === 'Escape') {
         e.preventDefault()
         e.stopPropagation()
@@ -62,6 +113,8 @@ export function Boite({ titre, children, surFermer }: { titre: string; children:
     window.addEventListener('keydown', touche, true)
     return () => {
       window.removeEventListener('keydown', touche, true)
+      sortir()
+      avalerDoubleClic()
       if (avant instanceof HTMLElement) avant.focus()
     }
   }, [])
@@ -73,11 +126,12 @@ export function Boite({ titre, children, surFermer }: { titre: string; children:
       animate={{ opacity: 1 }}
       transition={{ duration: 0.12 }}
       onMouseDown={(e) => {
-        if (e.target === e.currentTarget) surFermer()
+        if (e.target === e.currentTarget && clicVoulu(ouverte.current, performance.now(), e.detail)) surFermer()
       }}
     >
       <motion.div
         ref={boite}
+        tabIndex={-1}
         className="carte nc-boite"
         role="dialog"
         aria-modal="true"
@@ -128,12 +182,15 @@ export function Menu({ x, y, actions, surFermer }: PlaceMenu & { surFermer: () =
   }, [x, y])
 
   useEffect(() => {
+    const { marque, sortir } = pile.entrer()
     const dehors = (e: Event): void => {
       if (!(e.target instanceof Node) || !menu.current?.contains(e.target)) fermer.current()
     }
     const touche = (e: KeyboardEvent): void => {
+      if (!pile.dessus(marque)) return
       if (e.key === 'Escape' || e.key === 'Tab') {
         e.preventDefault()
+        e.stopPropagation()
         fermer.current()
       } else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
         e.preventDefault()
@@ -152,6 +209,7 @@ export function Menu({ x, y, actions, surFermer }: PlaceMenu & { surFermer: () =
       window.removeEventListener('wheel', dehors, true)
       window.removeEventListener('keydown', touche, true)
       window.removeEventListener('resize', fin)
+      sortir()
     }
   }, [])
 

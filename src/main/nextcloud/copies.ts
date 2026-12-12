@@ -11,7 +11,7 @@
  * opaque par copie (chiffrement/morceaux.ts).
  */
 import { createReadStream, createWriteStream, readFileSync } from 'node:fs'
-import { mkdir, readdir, rename, rm, writeFile } from 'node:fs/promises'
+import { mkdir, open, readdir, rename, rm } from 'node:fs/promises'
 import { randomUUID } from 'node:crypto'
 import { join } from 'node:path'
 import { pipeline } from 'node:stream/promises'
@@ -167,6 +167,44 @@ function noeudDe(i: Infos): NoeudCopie {
   }
 }
 
+/**
+ * La copie et l'élément du serveur sont-ils le MÊME élément ? Le nom ne suffit pas : un autre fichier peut avoir pris la place
+ * d'un fichier supprimé. Nextcloud donne à chaque élément un numéro qui reste le même quand il est modifié, renommé ou
+ * restauré. Sans ce numéro, une copie déjà marquée « supprimé » n'est jamais rapprochée d'un nouveau venu.
+ */
+function memeElement(n: NoeudCopie, i: Infos): boolean {
+  if (n.nom !== i.nom || n.dossier !== i.dossier) return false
+  return n.fileId !== null && i.fileId !== null ? n.fileId === i.fileId : n.distant !== 'supprime'
+}
+
+/** Rapproche le contenu copié d'un dossier de celui du serveur. Ce qui reste d'un côté a disparu, de l'autre est nouveau. */
+function apparier(copies: readonly NoeudCopie[], distants: readonly Infos[]): { paires: Map<Infos, NoeudCopie>; disparus: NoeudCopie[] } {
+  const parNom = new Map<string, NoeudCopie[]>()
+  for (const n of copies) parNom.set(n.nom, [...(parNom.get(n.nom) ?? []), n])
+  const paires = new Map<Infos, NoeudCopie>()
+  const pris = new Set<NoeudCopie>()
+  for (const i of distants) {
+    const n = parNom.get(i.nom)?.find((c) => !pris.has(c) && memeElement(c, i))
+    if (!n) continue
+    paires.set(i, n)
+    pris.add(n)
+  }
+  return { paires, disparus: copies.filter((n) => !pris.has(n)) }
+}
+
+/** Écrit sur le disque pour de bon (même en cas de coupure de courant), puis met en place d'un coup. */
+async function ecrireDurable(chemin: string, octets: Buffer): Promise<void> {
+  const provisoire = `${chemin}.tmp`
+  const f = await open(provisoire, 'w', 0o600)
+  try {
+    await f.writeFile(octets)
+    await f.sync()
+  } finally {
+    await f.close()
+  }
+  await rename(provisoire, chemin)
+}
+
 interface Telechargement {
   noeud: NoeudCopie
   chemin: string[]
@@ -287,8 +325,7 @@ export class CopiesHorsLigne {
     const scellee = sceller(JSON.stringify({ id: cle.id, cle: cle.octets.toString('base64') }))
     await mkdir(this.d.dossier, { recursive: true })
     if (!this.cleAbsente) await rename(this.cheminCle(), `${this.cheminCle()}.illisible-${Date.now()}`)
-    await writeFile(`${this.cheminCle()}.tmp`, scellee, { mode: 0o600 })
-    await rename(`${this.cheminCle()}.tmp`, this.cheminCle())
+    await ecrireDurable(this.cheminCle(), scellee)
     this.cle = cle
     this.cleAbsente = false
     return cle
@@ -308,14 +345,16 @@ export class CopiesHorsLigne {
     const anciens = this.aEffacer
     this.aEffacer = []
     try {
-      await writeFile(`${this.cheminIndex()}.tmp`, sceller(JSON.stringify(this.index)), { mode: 0o600 })
-      await rename(`${this.cheminIndex()}.tmp`, this.cheminIndex())
+      await ecrireDurable(this.cheminIndex(), sceller(JSON.stringify(this.index)))
     } catch (e) {
       this.aEffacer.push(...anciens)
       throw e
     }
     this.derniereSauvegarde = Date.now()
-    for (const id of anciens) await rm(this.cheminContenu(id), { force: true }).catch(() => undefined)
+    // Dernier garde-fou : un contenu encore désigné par une copie n'est jamais effacé.
+    const utiles = new Set<string>()
+    for (const r of this.index.racines) for (const n of parcourir(r.noeud)) if (n.contenu) utiles.add(n.contenu.id)
+    for (const id of anciens) if (!utiles.has(id)) await rm(this.cheminContenu(id), { force: true }).catch(() => undefined)
   }
 
   // ---------- État ----------
@@ -393,6 +432,9 @@ export class CopiesHorsLigne {
   }
 
   compteChange(compte: Compte | null): void {
+    // Un téléchargement et une confirmation demandés pour l'ancien compte sont oubliés.
+    this.annuler()
+    this.confirmations.vider()
     this.compteConnecte = compte
     this.emettre(true)
   }
@@ -419,6 +461,7 @@ export class CopiesHorsLigne {
     const racine = dossier === null
     const noeuds = racine ? this.index.racines.map((r) => r.noeud) : this.trouver(dossier)?.noeud.enfants
     if (!noeuds) return null
+    const vivants = new Set(noeuds.filter((n) => n.distant !== 'supprime').map((n) => `${n.dossier}/${n.nom}`))
     return noeuds.map((n) => {
       const type = typeFichier(n)
       let copies = 0
@@ -429,14 +472,20 @@ export class CopiesHorsLigne {
       }
       return {
         id: n.id, nom: n.nom, dossier: n.dossier, type, taille: n.taille, modifie: n.modifie, pdf: type === 'pdf',
-        etat: this.etatNoeud(n), bilan: this.bilan(n), racine, copies, enCours
+        etat: this.etatNoeud(n), bilan: this.bilan(n), racine, copies, enCours,
+        homonyme: n.distant === 'supprime' && vivants.has(`${n.dossier}/${n.nom}`)
       }
     })
   }
 
   /** L'élément distant est déjà copié (lui-même, ou un dossier qui le contient). */
   contient(chemin: Chemin): boolean {
-    return !this.autreCompte() && this.index.racines.some((r) => dansOuEgal(chemin, r.chemin))
+    return !this.autreCompte() && this.index.racines.some((r) => r.noeud.distant !== 'supprime' && dansOuEgal(chemin, r.chemin))
+  }
+
+  /** Compte d'où viennent les copies. */
+  compte(): { base: string; uid: string } | null {
+    return this.index.compte
   }
 
   fileId(id: unknown): string | null {
@@ -468,7 +517,7 @@ export class CopiesHorsLigne {
       for (const r of this.index.racines) {
         try {
           const infos = await c.infosOuNull(r.chemin, signal)
-          if (infos) await this.comparer(c, r.noeud, infos, r.chemin, signal)
+          if (infos && memeElement(r.noeud, infos)) await this.comparer(c, r.noeud, infos, r.chemin, signal)
           else r.noeud.distant = 'supprime'
         } catch (e) {
           const erreur = versErreur(e)
@@ -486,12 +535,8 @@ export class CopiesHorsLigne {
     }
   }
 
-  /** Note les différences d'un élément. Vrai si la copie est complète et identique au serveur. */
+  /** Note les différences entre une copie et le MÊME élément du serveur (`memeElement`). Vrai si la copie est complète et identique au serveur. */
   private async comparer(client: ClientNextcloud, n: NoeudCopie, infos: Infos, chemin: string[], signal: AbortSignal): Promise<boolean> {
-    if (infos.dossier !== n.dossier) {
-      n.distant = 'supprime'
-      return false
-    }
     if (!n.dossier) {
       const meme = infos.etag !== null && infos.etag === n.etag
       n.distant = meme || !n.contenu ? 'ok' : 'modifie'
@@ -501,21 +546,11 @@ export class CopiesHorsLigne {
     // La version d'un dossier Nextcloud change dès que quelque chose change dedans, à n'importe quelle profondeur.
     if (infos.etag !== null && infos.etag === n.etag) return true
     const { dossier, enfants } = await client.lister(chemin, signal)
-    const distants = new Map(enfants.map((e) => [`${e.dossier}/${e.nom}`, e]))
-    let identique = true
-    for (const e of n.enfants) {
-      const cle = `${e.dossier}/${e.nom}`
-      const d = distants.get(cle)
-      distants.delete(cle)
-      if (!d) {
-        e.distant = 'supprime'
-        identique = false
-      } else if (!(await this.comparer(client, e, d, [...chemin, e.nom], signal))) {
-        identique = false
-      }
-    }
-    n.nouveaux = distants.size
-    identique &&= distants.size === 0
+    const { paires, disparus } = apparier(n.enfants, enfants)
+    for (const e of disparus) e.distant = 'supprime'
+    n.nouveaux = enfants.length - paires.size
+    let identique = disparus.length === 0 && n.nouveaux === 0
+    for (const [d, e] of paires) if (!(await this.comparer(client, e, d, d.chemin, signal))) identique = false
     if (identique) n.etag = dossier.etag
     return identique
   }
@@ -546,7 +581,7 @@ export class CopiesHorsLigne {
       const suites: Array<() => void> = []
       for (const p of places) {
         const infos = await client.infosOuNull(p.chemin, signal)
-        if (!infos || infos.dossier !== p.noeud.dossier) {
+        if (!infos || !memeElement(p.noeud, infos)) {
           suites.push(() => {
             p.noeud.distant = 'supprime'
           })
@@ -578,20 +613,16 @@ export class CopiesHorsLigne {
     const b = avant && this.bilan({ ...avant, distant: 'ok' })
     if (b && infos.etag !== null && infos.etag === n.etag && b.absents + b.illisibles === 0) return n
     const { dossier, enfants } = await client.lister(infos.chemin, signal)
-    const restants = new Map(n.enfants.map((e) => [`${e.dossier}/${e.nom}`, e]))
+    const { paires, disparus } = apparier(n.enfants, enfants)
     const suivants: NoeudCopie[] = []
-    for (const i of enfants) {
-      const cle = `${i.dossier}/${i.nom}`
-      suivants.push(await this.planifier(client, restants.get(cle) ?? null, i, plan, signal))
-      restants.delete(cle)
-    }
-    // Disparus du serveur : gardés, et signalés.
-    for (const e of restants.values()) suivants.push({ ...e, distant: 'supprime' })
+    for (const i of enfants) suivants.push(await this.planifier(client, paires.get(i) ?? null, i, plan, signal))
+    // Disparus du serveur : gardés, et signalés, même si un autre élément a pris leur nom.
+    for (const e of disparus) suivants.push({ ...e, distant: 'supprime' })
     n.enfants = suivants
     n.nouveaux = 0
     n.taille = infos.taille
     n.modifie = infos.modifie
-    if (restants.size === 0) plan.dossiers.push({ noeud: n, etag: dossier.etag })
+    if (disparus.length === 0) plan.dossiers.push({ noeud: n, etag: dossier.etag })
     return n
   }
 
@@ -718,7 +749,7 @@ export class CopiesHorsLigne {
       if (recu !== attendu) throw change
     }
     try {
-      await pipeline(chiffrerFlux(compter(), cle.octets, id), createWriteStream(provisoire, { mode: 0o600 }))
+      await pipeline(chiffrerFlux(compter(), cle.octets, id), createWriteStream(provisoire, { mode: 0o600, flush: true }))
       await rename(provisoire, this.cheminContenu(id))
     } catch (e) {
       await rm(provisoire, { force: true }).catch(() => undefined)
@@ -799,21 +830,40 @@ export class CopiesHorsLigne {
     this.emettre(true)
   }
 
-  /** Louis a renommé ou déplacé un élément depuis Cartable : la copie suit, sans nouveau téléchargement. */
-  async suivreDeplacement(ancien: Chemin, nouveau: Chemin): Promise<void> {
+  /** Copie encore reliée au serveur, à ce chemin, sous une racine (jamais une copie marquée « supprimé »). */
+  private vivante(r: Racine, chemin: Chemin): NoeudCopie | null {
+    if (!dansOuEgal(chemin, r.chemin)) return null
+    let n: NoeudCopie | undefined = r.noeud
+    for (const nom of chemin.slice(r.chemin.length)) n = n?.enfants.find((e) => e.nom === nom && e.distant !== 'supprime')
+    return n ?? null
+  }
+
+  /**
+   * Louis a renommé ou déplacé un élément depuis Cartable : sa copie suit, sans nouveau téléchargement. Une copie qui portait
+   * déjà le nouveau nom est celle d'un AUTRE fichier, qui n'est plus sur le serveur : elle est gardée, marquée « supprimé ».
+   */
+  async suivreDeplacement(ancien: Chemin, nouveau: Chemin, fileId: string | null): Promise<void> {
     if (this.autreCompte()) return
+    const meme = (n: NoeudCopie): boolean => fileId === null || n.fileId === null || n.fileId === fileId
     let change = false
     for (const r of this.index.racines) {
-      if (dansOuEgal(r.chemin, ancien)) {
-        r.chemin = [...nouveau, ...r.chemin.slice(ancien.length)]
-        r.noeud.nom = r.chemin[r.chemin.length - 1]
+      if (r.noeud.distant === 'supprime') continue
+      const source = this.vivante(r, ancien)
+      const place = this.vivante(r, nouveau)
+      if (place && place !== source) {
+        place.distant = 'supprime'
         change = true
-      } else if (dansOuEgal(ancien, r.chemin) && memeChemin(ancien.slice(0, -1), nouveau.slice(0, -1))) {
+      }
+      if (dansOuEgal(r.chemin, ancien)) {
+        if (memeChemin(r.chemin, ancien) && !meme(r.noeud)) r.noeud.distant = 'supprime'
+        else {
+          r.chemin = [...nouveau, ...r.chemin.slice(ancien.length)]
+          r.noeud.nom = r.chemin[r.chemin.length - 1]
+        }
+        change = true
+      } else if (source && meme(source) && memeChemin(ancien.slice(0, -1), nouveau.slice(0, -1))) {
         // Simple changement de nom à l'intérieur d'un dossier copié.
-        let n: NoeudCopie | undefined = r.noeud
-        for (const nom of ancien.slice(r.chemin.length)) n = n?.enfants.find((e) => e.nom === nom && e.distant !== 'supprime')
-        if (!n) continue
-        n.nom = nouveau[nouveau.length - 1]
+        source.nom = nouveau[nouveau.length - 1]
         change = true
       }
     }

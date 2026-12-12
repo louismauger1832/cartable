@@ -1,3 +1,4 @@
+import { empreinteChemin } from '../gmail/format'
 import {
   etatDuRendu,
   type Devoir,
@@ -10,8 +11,8 @@ import {
 } from '../../../../shared/cours'
 
 /**
- * Logique pure de l'onglet Cours (testée) : recherche sans accents, surlignage, tri des devoirs, regroupement des
- * supports par thème, formats de date. Aucune dépendance au DOM.
+ * Logique pure de l'onglet Cours (testée) : recherche sans accents, surlignage, tri des devoirs, rangement par
+ * rubrique Classroom, formats de date. Aucune dépendance au DOM.
  */
 
 // ---------- Normalisation et recherche ----------
@@ -56,7 +57,7 @@ export interface EntreeIndex {
   element: Devoir | Support
   matiere: Matiere | undefined
   titre: string
-  /** Description, titres des pièces jointes, nom du thème et de la matière, normalisés. */
+  /** Description, titres des pièces jointes, noms de la rubrique, de la matière et des professeurs, normalisés. */
   corps: string
   date: number
 }
@@ -72,7 +73,7 @@ export function indexerRecherche(d: DonneesCours): EntreeIndex[] {
       element: e,
       matiere: m,
       titre: normaliser(e.titre),
-      corps: normaliser([e.description, ...e.piecesJointes.map((p) => p.titre), theme, m?.nom ?? '', m?.section ?? ''].join('\n')),
+      corps: normaliser([e.description, ...e.piecesJointes.map((p) => p.titre), theme, m?.nom ?? '', m?.section ?? '', ...(m?.professeurs ?? [])].join('\n')),
       date
     }
   }
@@ -88,10 +89,10 @@ export interface ResultatRecherche {
 }
 
 /**
- * Tous les termes doivent apparaître (titre, description, pièces jointes, thème ou matière). Les résultats dont le
+ * Tous les termes doivent apparaître (titre, description, pièces jointes, rubrique, matière ou professeur). Les résultats dont le
  * titre contient les termes passent devant ; à score égal, les plus récents d'abord.
  */
-export function rechercher(index: readonly EntreeIndex[], requete: string, max = 200): ResultatRecherche[] {
+export function rechercher(index: readonly EntreeIndex[], requete: string): ResultatRecherche[] {
   const termes = termesDe(requete)
   if (termes.length === 0) return []
   const resultats: ResultatRecherche[] = []
@@ -112,8 +113,8 @@ export function rechercher(index: readonly EntreeIndex[], requete: string, max =
     }
     if (ok) resultats.push({ entree: e, score })
   }
-  resultats.sort((a, b) => b.score - a.score || b.entree.date - a.entree.date)
-  return resultats.slice(0, max)
+  // Jamais coupé : une rubrique pleine s'afficherait « Rien dans cette rubrique ». Les lignes hors écran ne sont pas dessinées.
+  return resultats.sort((a, b) => b.score - a.score || b.entree.date - a.entree.date)
 }
 
 export interface Segment {
@@ -209,40 +210,114 @@ export function classeEtat(e: EtatRendu): string {
   return `etat-${e.replace('_', '-')}`
 }
 
-// ---------- Supports par thème ----------
+// ---------- Rubriques Classroom ----------
 
-export interface GroupeSupports {
+/** Un devoir, une question, un QCM ou un support : mélangés dans une rubrique, comme dans Classroom. */
+export type ElementRubrique = { type: 'devoir'; element: Devoir } | { type: 'support'; element: Support }
+
+export interface Rubrique {
+  /** Empreinte stable (jamais le nom) : ancre dans la page et mémoire des rubriques repliées. */
+  cle: string
+  /** null : éléments sans rubrique. */
   theme: Theme | null
-  supports: Support[]
+  elements: ElementRubrique[]
+}
+
+/** Empreinte d'une rubrique : mémorisée à la place de son nom (le stockage des pages n'est pas chiffré). */
+export function cleRubrique(matiereId: string, themeId: string | null): string {
+  return empreinteChemin(`${matiereId}/${themeId ?? ''}`)
 }
 
 /**
- * Supports regroupés par thème, comme la page « Travaux et devoirs » de Classroom : d'abord ceux sans thème, puis
- * les thèmes dans l'ordre de Classroom (thèmes vides omis). Dans un groupe, les plus récents d'abord. Un thème
- * inconnu (supprimé depuis) compte comme « sans thème ».
+ * Page d'une matière, rangée comme l'onglet « Travaux et devoirs » de Classroom : d'abord les éléments sans rubrique
+ * (groupe absent s'il n'y en a pas), puis TOUTES les rubriques du professeur, même vides.
+ *
+ * L'API ne donne pas l'ordre choisi par le professeur. Meilleur ordre disponible : rubriques dans l'ordre de la
+ * réponse de Google, éléments du plus récemment créé au plus ancien (position par défaut d'un nouvel élément dans
+ * Classroom). La date de modification n'est pas utilisée : corriger une faute ferait remonter un vieux devoir.
  */
-export function groupesSupports(supports: readonly Support[], themes: readonly Theme[]): GroupeSupports[] {
-  const parTheme = new Map<string, Support[]>()
-  const sansTheme: Support[] = []
-  const connus = new Set(themes.map((t) => `${t.matiereId}/${t.id}`))
-  for (const s of supports) {
-    if (s.themeId && connus.has(`${s.matiereId}/${s.themeId}`)) {
-      const cle = `${s.matiereId}/${s.themeId}`
-      const l = parTheme.get(cle) ?? []
-      l.push(s)
-      parTheme.set(cle, l)
-    } else {
-      sansTheme.push(s)
-    }
+export function rubriquesDe(d: DonneesCours, matiereId: string): Rubrique[] {
+  const rubriques: Rubrique[] = d.themes
+    .filter((t) => t.matiereId === matiereId)
+    .sort((a, b) => a.ordre - b.ordre)
+    .map((theme) => ({ cle: cleRubrique(matiereId, theme.id), theme, elements: [] }))
+  const parId = new Map(rubriques.map((r) => [r.theme?.id, r]))
+  const sans: Rubrique = { cle: cleRubrique(matiereId, null), theme: null, elements: [] }
+  const ranger = (e: ElementRubrique): void => {
+    // Rubrique inconnue (supprimée depuis, ou liste inaccessible) : l'élément reste visible, sans rubrique.
+    const r = e.element.themeId === null ? undefined : parId.get(e.element.themeId)
+    ;(r ?? sans).elements.push(e)
   }
-  const recents = (l: Support[]): Support[] => l.sort((a, b) => b.creation - a.creation)
-  const groupes: GroupeSupports[] = []
-  if (sansTheme.length) groupes.push({ theme: null, supports: recents(sansTheme) })
-  for (const t of [...themes].sort((a, b) => a.ordre - b.ordre)) {
-    const l = parTheme.get(`${t.matiereId}/${t.id}`)
-    if (l?.length) groupes.push({ theme: t, supports: recents(l) })
+  for (const element of d.devoirs) if (element.matiereId === matiereId) ranger({ type: 'devoir', element })
+  for (const element of d.supports) if (element.matiereId === matiereId) ranger({ type: 'support', element })
+  for (const r of [sans, ...rubriques]) {
+    r.elements.sort((a, b) => b.element.creation - a.element.creation || (a.element.id < b.element.id ? -1 : 1))
   }
-  return groupes
+  return sans.elements.length ? [sans, ...rubriques] : rubriques
+}
+
+export interface LieuxTrouves {
+  /** Matières dont le nom, la section ou un professeur correspond. */
+  matieres: Matiere[]
+  /** Rubriques dont le nom correspond (les autres mots pouvant désigner la matière ou le professeur). */
+  rubriques: Theme[]
+}
+
+/** Matières et rubriques trouvées par leur nom, y compris les rubriques vides. */
+export function rechercherLieux(d: DonneesCours, requete: string): LieuxTrouves {
+  const termes = termesDe(requete)
+  if (termes.length === 0) return { matieres: [], rubriques: [] }
+  const contextes = new Map(d.matieres.map((m) => [m.id, normaliser([m.nom, m.section ?? '', ...m.professeurs].join('\n'))]))
+  return {
+    matieres: d.matieres.filter((m) => termes.every((t) => contextes.get(m.id)?.includes(t))),
+    rubriques: d.themes.filter((theme) => {
+      const contexte = contextes.get(theme.matiereId)
+      if (contexte === undefined) return false
+      const nom = normaliser(theme.nom)
+      return termes.some((t) => nom.includes(t)) && termes.every((t) => nom.includes(t) || contexte.includes(t))
+    })
+  }
+}
+
+export interface GroupeResultats {
+  cle: string
+  matiere: Matiere
+  theme: Theme | null
+  entrees: EntreeIndex[]
+}
+
+/**
+ * Résultats rangés dans leur rubrique (toujours dépliée) : d'abord les rubriques trouvées par leur nom, puis les
+ * autres dans l'ordre de leur meilleur résultat.
+ */
+export function grouperResultats(d: DonneesCours, resultats: readonly ResultatRecherche[], rubriques: readonly Theme[]): GroupeResultats[] {
+  const matieres = new Map(d.matieres.map((m) => [m.id, m]))
+  const themes = new Map(d.themes.map((t) => [`${t.matiereId}/${t.id}`, t]))
+  const groupes = new Map<string, GroupeResultats>()
+  const groupe = (matiereId: string, theme: Theme | null): GroupeResultats | null => {
+    const matiere = matieres.get(matiereId)
+    if (!matiere) return null
+    const cle = cleRubrique(matiereId, theme?.id ?? null)
+    let g = groupes.get(cle)
+    if (!g) groupes.set(cle, (g = { cle, matiere, theme, entrees: [] }))
+    return g
+  }
+  for (const t of rubriques) groupe(t.matiereId, t)
+  for (const { entree } of resultats) {
+    const { matiereId, themeId } = entree.element
+    groupe(matiereId, (themeId && themes.get(`${matiereId}/${themeId}`)) || null)?.entrees.push(entree)
+  }
+  return [...groupes.values()]
+}
+
+/** Rubriques repliées relues du stockage : des empreintes seulement, tout le reste est ignoré. */
+export function lireReplies(brut: string | null): Set<string> {
+  try {
+    const v: unknown = JSON.parse(brut ?? '[]')
+    return new Set(Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string' && /^[0-9a-f]{16}$/.test(x)) : [])
+  } catch {
+    return new Set()
+  }
 }
 
 // ---------- Pièces jointes ----------

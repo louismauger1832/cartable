@@ -30,6 +30,7 @@ export interface DependancesConnexion {
   delaiConnexionMs?: number
   intervalleMs?: number
   silenceMaxMs?: number
+  attenteRelectureMs?: number
 }
 
 interface Fichier {
@@ -173,6 +174,7 @@ export class ConnexionNextcloud {
       recuperer: this.d.recuperer,
       compte,
       silenceMaxMs: this.d.silenceMaxMs,
+      attenteRelectureMs: this.d.attenteRelectureMs,
       surIssue: (e) => this.noterIssue(client, e)
     })
     return client

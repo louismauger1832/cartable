@@ -7,6 +7,7 @@
  * `CacheCours`. L'état d'un devoir dépend de l'heure : le calculer avec `etatDuRendu(devoir, Date.now())`.
  */
 import type { ErreurAffichee } from './connecteurs'
+import type { ReponseListe } from './drive'
 
 export const CANAUX_COURS = {
   etat: 'cours:etat',
@@ -14,6 +15,8 @@ export const CANAUX_COURS = {
   actualiser: 'cours:actualiser',
   ouvrirDrive: 'cours:ouvrir-drive',
   ouvrirLien: 'cours:ouvrir-lien',
+  listerDossier: 'cours:lister-dossier',
+  ouvrirDriveNavigateur: 'cours:ouvrir-drive-navigateur',
   allerConnecteurs: 'cours:aller-connecteurs',
   changementEtat: 'cours:changement-etat',
   changementDonnees: 'cours:changement-donnees'
@@ -21,7 +24,8 @@ export const CANAUX_COURS = {
 
 /** Fichier de cache dans userData (une seule copie, celle du dernier compte connecté). */
 export const FICHIER_CACHE_COURS = 'cours-cache.chiffre'
-export const VERSION_CACHE_COURS = 1
+/** 2 : professeurs des matières et pièces jointes « dossier » (J3d). Un cache d'une autre version est ignoré. */
+export const VERSION_CACHE_COURS = 2
 
 // ---------- Données mises en forme ----------
 
@@ -34,16 +38,18 @@ export interface Matiere {
   couleur: string
   /** Page de la classe sur classroom.google.com. */
   lien: string | null
+  /** Noms des professeurs, le propriétaire du cours d'abord. Vide si l'accès est refusé ou bloqué par le lycée. */
+  professeurs: string[]
 }
 
-export type TypePieceJointe = 'drive' | 'youtube' | 'lien' | 'formulaire'
+export type TypePieceJointe = 'drive' | 'dossier' | 'youtube' | 'lien' | 'formulaire'
 
 export interface PieceJointe {
   type: TypePieceJointe
   titre: string
   /** Adresse à ouvrir dans le navigateur. */
   url: string
-  /** Identifiant du fichier Drive (type « drive » seulement). */
+  /** Identifiant du fichier ou du dossier Drive (types « drive » et « dossier » seulement). */
   driveId?: string
 }
 
@@ -94,11 +100,12 @@ export interface Support {
   lien: string | null
 }
 
+/** Rubrique (« topic ») de Classroom. */
 export interface Theme {
   id: string
   matiereId: string
   nom: string
-  /** Position dans la liste renvoyée par Classroom. */
+  /** Position dans la réponse de l'API (l'API ne dit pas à quoi cet ordre correspond). */
   ordre: number
 }
 
@@ -139,6 +146,8 @@ export interface EtatCours {
 
 export type ResultatOuvertureDrive =
   | { ok: true }
+  /** La pièce jointe est en fait un dossier Drive : `dossierId` se déplie avec `listerDossier`. */
+  | { ok: false; raison: 'dossier'; dossierId: string; message: string }
   | { ok: false; raison: 'pas-pdf' | 'trop-gros' | 'inconnu' | 'erreur'; message: string }
 
 /** Partie « cours » de window.cartable. */
@@ -151,6 +160,10 @@ export interface ApiCours {
   ouvrirDrive(driveId: string): Promise<ResultatOuvertureDrive | null>
   /** Ouvre dans le navigateur une adresse présente dans les données Classroom (les autres sont refusées). */
   ouvrirLien(url: string): Promise<boolean>
+  /** Contenu d'un dossier Drive joint dans Classroom, ou d'un de ses sous-dossiers (lecture seule). */
+  listerDossier(dossierId: string): Promise<ReponseListe | null>
+  /** Ouvre dans le navigateur un fichier ou un sous-dossier d'un dossier joint dans Classroom. */
+  ouvrirDriveNavigateur(driveId: string): Promise<boolean>
   /** Va dans Paramètres (section Connecteurs en tête). */
   allerConnecteurs(): void
   surEtat(rappel: (etat: EtatCours) => void): () => void
@@ -200,6 +213,13 @@ export function libelleEtat(etat: EtatRendu, d: Pick<Devoir, 'rendu' | 'points'>
     case 'note':
       return d.rendu?.note != null ? `Noté · ${formaterNote(d.rendu.note, d.points)}` : 'Noté'
   }
+}
+
+/** « Mme Dupont », « Mme Dupont et 1 autre », « Mme Dupont et 2 autres » ; null si aucun nom n'est connu. */
+export function libelleProfesseurs(noms: readonly string[]): string | null {
+  if (noms.length === 0) return null
+  const autres = noms.length - 1
+  return autres === 0 ? noms[0] : `${noms[0]} et ${autres} autre${autres > 1 ? 's' : ''}`
 }
 
 /** Morceau de texte : texte simple ou adresse web cliquable. */

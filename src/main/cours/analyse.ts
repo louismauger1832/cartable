@@ -47,6 +47,14 @@ export interface ClasseBrute {
   section?: string
   courseState?: string
   alternateLink?: string
+  /** Identifiant du propriétaire du cours (userId d'un professeur). */
+  ownerId?: string
+}
+
+/** Élément de `courses.teachers.list` (seuls l'identifiant et le nom sont demandés). */
+export interface ProfesseurBrut {
+  userId?: string
+  profile?: { name?: { fullName?: string; givenName?: string; familyName?: string } }
 }
 
 export interface DateBrute {
@@ -166,10 +174,26 @@ function nomDepuisUrl(url: string): string {
   }
 }
 
+/**
+ * Identifiant du dossier si l'adresse est celle d'un dossier Drive (`drive.google.com/drive/folders/<id>`,
+ * `/drive/u/0/folders/<id>`). Classroom ne dit pas qu'une pièce jointe est un dossier : seule son adresse l'indique.
+ */
+export function idDossierDepuisUrl(url: string): string | null {
+  try {
+    const u = new URL(url)
+    if (u.protocol !== 'https:' || u.hostname !== 'drive.google.com') return null
+    const id = /^\/drive\/(?:u\/\d+\/)?folders\/([^/]+)\/?$/.exec(u.pathname)?.[1]
+    return idDriveValide(id) ? id : null
+  } catch {
+    return null
+  }
+}
+
 function pieceDrive(f: DriveFileBrut | undefined): PieceJointe | null {
   if (!f || !idDriveValide(f.id)) return null
   const url = lienDrive(f)
   if (!url) return null
+  if (idDossierDepuisUrl(url)) return { type: 'dossier', titre: texte(f.title).trim() || 'Dossier Drive', url, driveId: f.id }
   return { type: 'drive', titre: texte(f.title).trim() || 'Fichier Drive', url, driveId: f.id }
 }
 
@@ -181,6 +205,9 @@ function pieceYoutube(v: { id?: string; title?: string; alternateLink?: string }
 
 function pieceLien(l: { url?: string; title?: string } | undefined): PieceJointe | null {
   const url = urlSure(l?.url)
+  // Lien collé vers un dossier Drive : même affichage qu'un dossier joint.
+  const dossier = url ? idDossierDepuisUrl(url) : null
+  if (url && dossier) return { type: 'dossier', titre: texte(l?.title).trim() || 'Dossier Drive', url, driveId: dossier }
   return url ? { type: 'lien', titre: texte(l?.title).trim() || nomDepuisUrl(url), url } : null
 }
 
@@ -229,10 +256,25 @@ export function analyserClasses(liste: unknown, couleur: (id: string) => string)
       nom: texte(c.name).trim() || 'Classe sans nom',
       section: texteOuNull(c.section)?.trim() ?? null,
       couleur: couleur(c.id),
-      lien: urlSure(c.alternateLink)
+      lien: urlSure(c.alternateLink),
+      professeurs: []
     })
   }
   return matieres
+}
+
+/** Noms des professeurs d'une classe : le propriétaire du cours d'abord, puis l'ordre de l'API, sans doublon. */
+export function analyserProfesseurs(liste: unknown, proprietaire: string | undefined): string[] {
+  if (!Array.isArray(liste)) return []
+  const noms: string[] = []
+  const valides = (liste as ProfesseurBrut[]).filter((p) => !!p && typeof p === 'object')
+  const premiers = valides.filter((p) => proprietaire !== undefined && p.userId === proprietaire)
+  for (const p of [...premiers, ...valides.filter((x) => !premiers.includes(x))]) {
+    const n = p.profile?.name
+    const nom = texte(n?.fullName).trim() || [texte(n?.givenName).trim(), texte(n?.familyName).trim()].filter(Boolean).join(' ')
+    if (nom && !noms.includes(nom)) noms.push(nom)
+  }
+  return noms
 }
 
 export function analyserThemes(liste: unknown, matiereId: string): Theme[] {
@@ -240,7 +282,7 @@ export function analyserThemes(liste: unknown, matiereId: string): Theme[] {
   const themes: Theme[] = []
   for (const t of liste as ThemeBrut[]) {
     if (!t || typeof t.topicId !== 'string' || !t.topicId) continue
-    themes.push({ id: t.topicId, matiereId, nom: texte(t.name).trim() || 'Thème sans nom', ordre: themes.length })
+    themes.push({ id: t.topicId, matiereId, nom: texte(t.name).trim() || 'Rubrique sans nom', ordre: themes.length })
   }
   return themes
 }
@@ -341,13 +383,15 @@ export function analyserSupports(liste: unknown, matiereId: string): Support[] {
  * Fichiers Drive et adresses présents dans les données : le rendu ne peut ouvrir (lecteur ou navigateur) que ceux-là.
  * Les adresses repérées dans les descriptions sont gardées telles que `decouperLiens` les découpe.
  */
-export function adressesConnues(d: DonneesCours): { drive: Set<string>; liens: Set<string> } {
+export function adressesConnues(d: DonneesCours): { drive: Set<string>; dossiers: Set<string>; liens: Set<string> } {
   const drive = new Set<string>()
+  const dossiers = new Set<string>()
   const liens = new Set<string>()
   const ajouterPieces = (pieces: PieceJointe[]): void => {
     for (const p of pieces) {
       liens.add(p.url)
       if (p.driveId) drive.add(p.driveId)
+      if (p.driveId && p.type === 'dossier') dossiers.add(p.driveId)
     }
   }
   const ajouterLien = (url: string | null): void => {
@@ -364,5 +408,5 @@ export function adressesConnues(d: DonneesCours): { drive: Set<string>; liens: S
     ajouterLien(dv.rendu.lien)
     ajouterPieces(dv.rendu.piecesJointes)
   }
-  return { drive, liens }
+  return { drive, dossiers, liens }
 }

@@ -76,7 +76,7 @@ export function Parcourir({ maintenant, envoisFinis, surAvis, ajouter }: Props):
     else if (r.valeur.type === 'conflit') {
       setDialogue({ type: 'conflit', conflit: r.valeur.conflit })
       return
-    } else surAvis({ ok: true, titre: fait })
+    } else surAvis({ ok: true, titre: fait, detail: r.valeur.note })
     charger()
   }
 
@@ -105,7 +105,7 @@ export function Parcourir({ maintenant, envoisFinis, surAvis, ajouter }: Props):
       setDialogue(null)
       const r = await api.supprimer(d.jeton)
       if (r && !r.ok) echec(r.erreur)
-      else if (r) surAvis({ ok: true, titre: `« ${d.nom} » est supprimé du Nextcloud.`, detail: d.corbeille ? 'Il est dans sa corbeille.' : undefined })
+      else if (r) surAvis({ ok: true, titre: `« ${d.nom} » est supprimé du Nextcloud.`, detail: d.corbeille && !d.partage ? 'Regarde dans sa corbeille si tu veux le restaurer.' : undefined })
       charger()
     })
 

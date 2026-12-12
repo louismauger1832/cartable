@@ -102,6 +102,7 @@ describe('URL de consentement', () => {
       'https://www.googleapis.com/auth/classroom.coursework.me.readonly',
       'https://www.googleapis.com/auth/classroom.courseworkmaterials.readonly',
       'https://www.googleapis.com/auth/classroom.topics.readonly',
+      'https://www.googleapis.com/auth/classroom.rosters.readonly',
       'https://www.googleapis.com/auth/gmail.modify',
       'https://www.googleapis.com/auth/drive.readonly',
       'https://www.googleapis.com/auth/calendar.readonly',
@@ -137,6 +138,8 @@ describe('portées manquantes', () => {
     expect(porteesManquantes(toutes)).toEqual([])
     const sansGmail = toutes.filter((p) => !p.endsWith('gmail.modify'))
     expect(porteesManquantes(sansGmail)).toEqual(['Gmail'])
+    const sansProfesseurs = toutes.filter((p) => !p.endsWith('classroom.rosters.readonly'))
+    expect(porteesManquantes(sansProfesseurs)).toEqual(['Classroom : nom des professeurs'])
   })
 })
 

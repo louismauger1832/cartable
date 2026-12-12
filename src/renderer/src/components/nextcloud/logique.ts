@@ -38,8 +38,11 @@ const ETATS: Record<EtatCopie, Etiquette> = {
 }
 
 /** Étiquette d'une ligne de « Mes fichiers » ; un dossier résume tout son contenu. */
-export function etiquette(e: { dossier: boolean; etat: EtatCopie; bilan: Bilan; enCours: boolean }): Etiquette {
+export function etiquette(e: { dossier: boolean; etat: EtatCopie; bilan: Bilan; enCours: boolean; homonyme: boolean }): Etiquette {
   if (e.enCours) return { texte: 'Mise à jour en cours…', ton: 'attente' }
+  if (e.homonyme) {
+    return { texte: 'Ancien : supprimé du Nextcloud', ton: 'alerte', titre: 'Un autre élément porte maintenant ce nom sur ton Nextcloud. Cette copie est celle de l’ancien : elle est gardée sur ce PC.' }
+  }
   if (!e.dossier || e.etat === 'supprime') return ETATS[e.etat]
   const attente = phraseATelecharger(e.bilan)
   if (attente) return { texte: attente, ton: e.bilan.illisibles ? 'alerte' : 'attente' }
@@ -70,9 +73,9 @@ export function phraseTache(t: TacheCopies): string {
 }
 
 export function phraseEnvoi(e: EtatEnvoi): string {
-  const { faits, total, ignores } = e.fichiers
+  const { faits, total, ignores, remplaces } = e.fichiers
   const envoyes = pl(faits, 'fichier envoyé', 'fichiers envoyés')
-  const suite = [ignores && pl(ignores, 'ignoré', 'ignorés'), e.liensIgnores && pl(e.liensIgnores, 'lien non suivi', 'liens non suivis')].filter(Boolean).join(', ')
+  const suite = [remplaces && `${pl(remplaces, 'a remplacé', 'ont remplacé')} l’ancien`, ignores && pl(ignores, 'ignoré', 'ignorés'), e.liensIgnores && pl(e.liensIgnores, 'lien non suivi', 'liens non suivis')].filter(Boolean).join(', ')
   const fin = suite ? ` (${suite})` : ''
   switch (e.phase) {
     case 'attente':
@@ -82,11 +85,13 @@ export function phraseEnvoi(e: EtatEnvoi): string {
     case 'conflit':
       return 'En pause : ta réponse est attendue'
     case 'envoi':
+      if (e.finalisation) return 'Finalisation : ton Nextcloud met le fichier en place, cette étape ne se coupe pas…'
       return `${faits} sur ${total} · ${formaterTaille(e.octets.faits)} sur ${formaterTaille(e.octets.total)}`
     case 'termine':
       return total === 0 && !suite ? 'Envoyé' : `${envoyes}${fin}`
     case 'annule':
-      return `Annulé, ${envoyes} avant l’arrêt${fin}`
+      if (faits === 0) return e.incertains ? 'Annulé, mais un fichier était en cours : vérifie ci-dessous' : `Annulé, aucun fichier envoyé${fin}`
+      return `Annulé, ${pl(faits, 'fichier était déjà arrivé', 'fichiers étaient déjà arrivés')}${fin}`
     case 'echec':
       return e.nbEchecs > 0 ? `${pl(e.nbEchecs, 'élément non envoyé', 'éléments non envoyés')}, ${envoyes}${fin}` : 'Rien n’a été envoyé'
   }

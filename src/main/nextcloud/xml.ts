@@ -8,6 +8,9 @@
 export const TAILLE_MAX_XML = 24 * 1024 * 1024
 const PROFONDEUR_MAX = 64
 const ELEMENTS_MAX = 600_000
+/** La table des espaces de noms est recopiée par chaque balise qui en déclare : sans borne, la lecture ne serait plus linéaire. */
+const ESPACES_MAX = 32
+const ATTRIBUTS_MAX = 32
 
 export class XmlInvalide extends Error {
   constructor(raison: string) {
@@ -128,6 +131,7 @@ export function analyserXml(xml: string): Noeud {
     const herites = pile[pile.length - 1]?.espaces ?? new Map<string, string>()
     let espaces = herites
     let vide = false
+    let attributs = 0
     for (;;) {
       passerEspaces()
       if (xml[pos] === '>') {
@@ -139,6 +143,7 @@ export function analyserXml(xml: string): Noeud {
         vide = true
         break
       }
+      if (++attributs > ATTRIBUTS_MAX) throw new XmlInvalide('trop d’attributs')
       const attribut = lireNom()
       passerEspaces()
       if (xml[pos] !== '=') throw new XmlInvalide('attribut')
@@ -152,6 +157,7 @@ export function analyserXml(xml: string): Noeud {
       if (attribut === 'xmlns' || attribut.startsWith('xmlns:')) {
         if (espaces === herites) espaces = new Map(herites)
         espaces.set(attribut === 'xmlns' ? '' : attribut.slice(6), decoderTexte(valeur))
+        if (espaces.size > ESPACES_MAX) throw new XmlInvalide('trop d’espaces de noms')
       }
     }
     const deux = qualifie.indexOf(':')

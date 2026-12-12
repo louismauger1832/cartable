@@ -240,7 +240,7 @@ describe('parcourir', () => {
     expect(code(await s.ouvrir((await element('a.pdf')).id))).toBe('ok')
     const [octets, infos] = lecteur.ouvrir.mock.calls[0]
     expect(Buffer.from(octets).toString()).toBe('%PDF-1.4 bonjour')
-    expect(infos).toMatchObject({ nom: 'a.pdf', ticket: 7, cle: expect.stringMatching(/^nextcloud:\d+$/) })
+    expect(infos).toMatchObject({ nom: 'a.pdf', ticket: 7, cle: expect.stringMatching(/^nextcloud:[0-9a-f]{12}:\d+$/) })
     expect(code(await s.ouvrir((await element('virus.exe')).id))).toBe('interdit')
     faux.pannes.push({ methode: 'GET', motif: /a\.pdf/, statut: 404 })
     expect(code(await s.ouvrir((await element('a.pdf')).id))).toBe('introuvable')
@@ -466,8 +466,8 @@ describe('suppression', () => {
     const vu = { chemin: [], dossier: true, etag: racine.etag }
     const interdit = { code: 'interdit' }
     await expect(client.supprimer(vu)).rejects.toMatchObject(interdit)
-    await expect(client.deplacer(vu, ['x'], { type: 'nouveau' })).rejects.toMatchObject(interdit)
-    await expect(client.deplacer({ chemin: ['a.txt'], dossier: false, etag: '"x"' }, [], { type: 'nouveau' })).rejects.toMatchObject(interdit)
+    await expect(client.deplacer(vu, ['x'])).rejects.toMatchObject(interdit)
+    await expect(client.deplacer({ chemin: ['a.txt'], dossier: false, etag: '"x"' }, [])).rejects.toMatchObject(interdit)
     await expect(client.creerDossier([])).rejects.toMatchObject(interdit)
     await expect(client.envoyer([], Buffer.from('x'), { type: 'nouveau' }, 0)).rejects.toMatchObject(interdit)
     expect(banc.faux.modifications()).toEqual([])

@@ -32,7 +32,7 @@ export interface DependancesMagasin {
   changement?: () => void
 }
 
-const VIDE = (): { drive: Set<string>; liens: Set<string> } => ({ drive: new Set(), liens: new Set() })
+const VIDE = (): ReturnType<typeof adressesConnues> => ({ drive: new Set(), dossiers: new Set(), liens: new Set() })
 
 export class MagasinCours {
   private cache: CacheCours | null = null
@@ -60,6 +60,11 @@ export class MagasinCours {
     return this.disque
   }
 
+  /** Change à chaque effacement (déconnexion, autre compte) : ce qui a été servi avant n'est plus valable. */
+  get generationCourante(): number {
+    return this.generation
+  }
+
   get actualisation(): boolean {
     return this.enCours !== null
   }
@@ -80,6 +85,11 @@ export class MagasinCours {
   /** Fichier Drive ou adresse ouvrable depuis le rendu : présent dans les données visibles seulement. */
   driveConnu(id: string): boolean {
     return this.donneesVisibles() !== null && this.connus.drive.has(id)
+  }
+
+  /** Pièce jointe reconnue comme un dossier Drive. */
+  dossierConnu(id: string): boolean {
+    return this.donneesVisibles() !== null && this.connus.dossiers.has(id)
   }
 
   lienConnu(url: string): boolean {

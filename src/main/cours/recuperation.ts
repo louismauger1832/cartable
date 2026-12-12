@@ -2,11 +2,13 @@ import type { DonneesCours, Devoir, Support, Theme } from '../../shared/cours'
 import {
   analyserClasses,
   analyserDevoirs,
+  analyserProfesseurs,
   analyserSupports,
   analyserThemes,
   indexerRendus,
   type ClasseBrute,
   type DevoirBrut,
+  type ProfesseurBrut,
   type RenduBrut,
   type SupportBrut,
   type ThemeBrut
@@ -18,6 +20,7 @@ import { attribuerCouleurs, couleurDe } from './couleurs'
  * classe ses thèmes, devoirs, supports de cours et rendus (`userId=me`), pages suivies jusqu'au bout.
  * Une catégorie qui échoue pour une classe garde les données précédentes (cache) et produit un avertissement ;
  * seule la liste des classes est indispensable.
+ * Professeurs : `courses.teachers.list` seulement (jamais la liste des élèves), limité à l'identifiant et au nom.
  */
 
 export const API_CLASSROOM = 'https://classroom.googleapis.com/v1'
@@ -98,8 +101,17 @@ function messageErreur(e: unknown): string {
   return e instanceof Error ? e.message : String(e)
 }
 
+/** Réponse réduite au strict nécessaire : ni adresse, ni photo. */
+const CHAMPS_PROFESSEURS = 'nextPageToken,teachers(userId,profile(name))'
+
+/** Accès refusé (portée décochée, blocage du lycée) : pas de nom. Les autres échecs sont passagers. */
+function accesRefuse(e: unknown): boolean {
+  const code = e && typeof e === 'object' ? (e as { code?: unknown }).code : undefined
+  return code === 'portee' || code === 'permission' || code === 'api_bloquee_admin'
+}
+
 const LIBELLES = {
-  themes: 'thèmes',
+  themes: 'rubriques',
   devoirs: 'travaux et devoirs',
   supports: 'supports de cours',
   rendus: 'état des rendus'
@@ -139,7 +151,15 @@ export async function recupererCours(
       () => listerTout<RenduBrut>(requete, `${base}/courseWork/-/studentSubmissions?userId=me&pageSize=100`, 'studentSubmissions')
     )
   }
-  const resultats = await enParallele(taches, PARALLELE_MAX)
+  // Après les listes indispensables, dans la même file : le nom des professeurs.
+  const nbListes = taches.length
+  for (const m of matieres) {
+    const url = `${API_CLASSROOM}/courses/${enc(m.id)}/teachers?pageSize=100&fields=${enc(CHAMPS_PROFESSEURS)}`
+    taches.push(() => listerTout<ProfesseurBrut>(requete, url, 'teachers'))
+  }
+  const tous = await enParallele(taches, PARALLELE_MAX)
+  const resultats = tous.slice(0, nbListes)
+  const proprietaires = new Map(classesBrutes.map((c) => [c?.id, c?.ownerId]))
 
   // Si absolument tout a échoué (réseau coupé en cours de route, jeton révoqué…), c'est une erreur globale.
   if (resultats.length > 0 && resultats.every((r) => r.status === 'rejected')) {
@@ -147,10 +167,15 @@ export async function recupererCours(
   }
 
   matieres.forEach((m, i) => {
+    // Facultatif : un échec ne produit ni erreur ni avertissement. Panne passagère → noms déjà connus.
+    const rProfs = tous[nbListes + i]
+    if (rProfs.status === 'fulfilled') m.professeurs = analyserProfesseurs(rProfs.value, proprietaires.get(m.id))
+    else if (!accesRefuse(rProfs.reason)) m.professeurs = ancien?.matieres.find((x) => x.id === m.id)?.professeurs ?? []
+
     const [rThemes, rDevoirs, rSupports, rRendus] = resultats.slice(i * 4, i * 4 + 4)
     const echec = (r: PromiseSettledResult<unknown[]> | undefined, quoi: keyof typeof LIBELLES): boolean => {
       if (r?.status !== 'rejected') return false
-      avertissements.push(`${m.nom} : ${LIBELLES[quoi]} non mis à jour (${messageErreur(r.reason)})`)
+      avertissements.push(`${m.nom} : ${LIBELLES[quoi]} pas à jour (${messageErreur(r.reason)})`)
       return true
     }
 

@@ -4,7 +4,11 @@ import {
   compterAFaire,
   echeanceProche,
   formaterEcheance,
-  groupesSupports,
+  cleRubrique,
+  grouperResultats,
+  lireReplies,
+  rechercherLieux,
+  rubriquesDe,
   ilYa,
   indexerRecherche,
   libelleEcheance,
@@ -20,8 +24,8 @@ import {
 const MAINTENANT = new Date(2026, 11, 11, 14, 0).getTime()
 const JOUR = 86_400_000
 
-const MATHS: Matiere = { id: 'm', nom: 'Maths', section: 'Terminale 2', couleur: '#6b8fd6', lien: null }
-const INFO: Matiere = { id: 'i', nom: 'INFO - Réseau', section: null, couleur: '#4fa3a5', lien: null }
+const MATHS: Matiere = { id: 'm', nom: 'Maths', section: 'Terminale 2', couleur: '#6b8fd6', lien: null, professeurs: ['Claire Exemple', 'Paul Modèle'] }
+const INFO: Matiere = { id: 'i', nom: 'INFO - Réseau', section: null, couleur: '#4fa3a5', lien: null, professeurs: [] }
 
 let n = 0
 function devoir(p: Partial<Devoir>): Devoir {
@@ -82,7 +86,8 @@ describe('normalisation et recherche sans accents', () => {
   })
 
   it('limite le nombre de résultats', () => {
-    expect(rechercher(index, 'e', 2)).toHaveLength(2)
+    const beaucoup = Array.from({ length: 450 }, (_, i) => ({ ...index[0]!, titre: `chapitre ${i}` }))
+    expect(rechercher(beaucoup, 'chapitre')).toHaveLength(450)
   })
 })
 
@@ -142,29 +147,86 @@ describe('sections des devoirs', () => {
   })
 })
 
-describe('supports par thème', () => {
+describe('rubriques Classroom', () => {
   const themes: Theme[] = [
-    { id: 't2', matiereId: 'm', nom: 'Chapitre 2', ordre: 1 },
-    { id: 't1', matiereId: 'm', nom: 'Chapitre 1', ordre: 0 },
-    { id: 't3', matiereId: 'm', nom: 'Chapitre vide', ordre: 2 }
+    { id: 't2', matiereId: 'm', nom: 'Chapitre Limites', ordre: 1 },
+    { id: 't1', matiereId: 'm', nom: 'Chapitre Suites', ordre: 0 },
+    { id: 't3', matiereId: 'm', nom: 'Évaluations', ordre: 2 },
+    { id: 't1', matiereId: 'i', nom: 'Réseaux', ordre: 0 }
   ]
-  it('sans thème d’abord, puis l’ordre de Classroom, plus récents d’abord, thèmes vides omis', () => {
-    const g = groupesSupports(
-      [
-        support({ id: 'a', themeId: 't2', creation: 1 }),
-        support({ id: 'b', themeId: 't1', creation: 1 }),
-        support({ id: 'c', themeId: 't1', creation: 5 }),
-        support({ id: 'd', themeId: null }),
-        support({ id: 'e', themeId: 'supprime' })
-      ],
-      themes
-    )
-    expect(g.map((x) => [x.theme?.nom ?? null, x.supports.map((s) => s.id)])).toEqual([
-      [null, ['d', 'e']],
-      ['Chapitre 1', ['c', 'b']],
-      ['Chapitre 2', ['a']]
+  const donnees: DonneesCours = {
+    matieres: [MATHS, INFO],
+    themes,
+    devoirs: [
+      devoir({ id: 'dm', themeId: 't1', creation: 3 }),
+      devoir({ id: 'qcm', themeId: 't1', creation: 9, miseAJour: 9, genre: 'qcm' }),
+      devoir({ id: 'ailleurs', matiereId: 'i', themeId: 't1' })
+    ],
+    supports: [
+      // Vieux support modifié hier : il ne remonte pas.
+      support({ id: 'cours', themeId: 't1', creation: 5, miseAJour: 100 }),
+      support({ id: 'b', themeId: 't2', creation: 1 }),
+      support({ id: 'libre', themeId: null, creation: 2 }),
+      support({ id: 'orphelin', themeId: 'supprimee', creation: 1 })
+    ]
+  }
+  const vue = (d: DonneesCours, m: string): Array<[string | null, string[]]> => rubriquesDe(d, m).map((r) => [r.theme?.nom ?? null, r.elements.map((e) => e.element.id)])
+
+  it('sans rubrique d’abord, puis toutes les rubriques, même vides ; devoirs et supports mélangés, plus récents d’abord', () => {
+    expect(vue(donnees, 'm')).toEqual([
+      [null, ['libre', 'orphelin']],
+      ['Chapitre Suites', ['qcm', 'cours', 'dm']],
+      ['Chapitre Limites', ['b']],
+      ['Évaluations', []]
     ])
   })
+
+  it('une rubrique de même identifiant dans une autre matière n’est pas mélangée ; pas de groupe « sans rubrique » vide', () => {
+    expect(vue(donnees, 'i')).toEqual([['Réseaux', ['ailleurs']]])
+    expect(vue({ ...donnees, themes: [], devoirs: [], supports: [] }, 'm')).toEqual([])
+  })
+
+  it('rien n’est perdu : chaque élément de la matière apparaît une seule fois', () => {
+    const ids = rubriquesDe(donnees, 'm').flatMap((r) => r.elements.map((e) => e.element.id))
+    expect(ids.sort()).toEqual(['b', 'cours', 'dm', 'libre', 'orphelin', 'qcm'])
+  })
+
+  it('empreinte : stable, propre à la matière, sans aucun identifiant lisible', () => {
+    expect(cleRubrique('m', 't1')).toBe(cleRubrique('m', 't1'))
+    expect(new Set([cleRubrique('m', 't1'), cleRubrique('i', 't1'), cleRubrique('m', 't2'), cleRubrique('m', null)]).size).toBe(4)
+    expect(cleRubrique('612345678901', '900000000001')).toMatch(/^[0-9a-f]{16}$/)
+  })
+
+  it('mémoire des rubriques repliées : empreintes seulement, contenu abîmé ignoré', () => {
+    const cle = cleRubrique('m', 't1')
+    expect(lireReplies(JSON.stringify([cle, 'Chapitre Suites', 4, null]))).toEqual(new Set([cle]))
+    expect(lireReplies(null)).toEqual(new Set())
+    expect(lireReplies('{abîmé')).toEqual(new Set())
+    expect(lireReplies('{"a":1}')).toEqual(new Set())
+  })
+
+  it('recherche par nom de rubrique (vide comprise) et de professeur, sans accents', () => {
+    expect(rechercherLieux(donnees, 'evaluations').rubriques.map((t) => t.id)).toEqual(['t3'])
+    expect(rechercherLieux(donnees, 'chapitre exemple').rubriques.map((t) => t.nom)).toEqual(['Chapitre Limites', 'Chapitre Suites'])
+    expect(rechercherLieux(donnees, 'MODELE')).toEqual({ matieres: [MATHS], rubriques: [] })
+    expect(rechercherLieux(donnees, '  ')).toEqual({ matieres: [], rubriques: [] })
+    const index = indexerRecherche(donnees)
+    expect(rechercher(index, 'modele limites').map((x) => x.entree.element.id)).toEqual(['b'])
+  })
+
+  it('résultats rangés dans leur rubrique ; une rubrique trouvée par son nom apparaît même vide', () => {
+    const index = indexerRecherche(donnees)
+    const groupes = (q: string): Array<[string, string | null, string[]]> =>
+      grouperResultats(donnees, rechercher(index, q), rechercherLieux(donnees, q).rubriques).map((g) => [g.matiere.nom, g.theme?.nom ?? null, g.entrees.map((e) => e.element.id)])
+    expect(groupes('evaluations')).toEqual([['Maths', 'Évaluations', []]])
+    expect(groupes('suites')).toEqual([['Maths', 'Chapitre Suites', ['cours', 'qcm', 'dm'].sort((x, y) => dateDe(y) - dateDe(x))]])
+    expect(groupes('support').map((g) => g[1]).sort()).toEqual([null, 'Chapitre Suites', 'Chapitre Limites'].sort())
+  })
+
+  const dateDe = (id: string): number => {
+    const e = [...donnees.devoirs, ...donnees.supports].find((x) => x.id === id)!
+    return 'echeance' in e && typeof e.echeance === 'number' ? e.echeance : e.creation
+  }
 })
 
 describe('pièces jointes', () => {

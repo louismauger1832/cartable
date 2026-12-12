@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { decouperLiens, etatDuRendu, extraireLiens, formaterNote, libelleEtat, nombreFr, type RenduDevoir } from '../../shared/cours'
+import { decouperLiens, etatDuRendu, extraireLiens, formaterNote, libelleEtat, libelleProfesseurs, nombreFr, type RenduDevoir } from '../../shared/cours'
 
 /** Tests des fonctions pures de src/shared/cours.ts (états des rendus, notes, liens des descriptions). */
 
@@ -51,6 +51,15 @@ describe('notes et libellés', () => {
     expect(libelleEtat('rendu', { rendu: rendu({ statut: 'rendu', enRetard: true }), points: 20 })).toBe('Rendu en retard')
     expect(libelleEtat('rendu', { rendu: rendu({ statut: 'retourne' }), points: 20 })).toBe('Retourné')
     expect(libelleEtat('note', { rendu: rendu({ statut: 'retourne', note: 15.5 }), points: 20 })).toBe('Noté · 15,5/20')
+  })
+})
+
+describe('nom des professeurs', () => {
+  it('un seul, plusieurs, aucun', () => {
+    expect(libelleProfesseurs(['Claire Exemple'])).toBe('Claire Exemple')
+    expect(libelleProfesseurs(['Claire Exemple', 'Paul Modèle'])).toBe('Claire Exemple et 1 autre')
+    expect(libelleProfesseurs(['A', 'B', 'C'])).toBe('A et 2 autres')
+    expect(libelleProfesseurs([])).toBeNull()
   })
 })
 

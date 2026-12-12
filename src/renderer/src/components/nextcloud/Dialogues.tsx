@@ -3,7 +3,7 @@ import { ChevronRight, LoaderCircle } from 'lucide-react'
 import type { ChoixConflit, ConflitNom, DemandeSuppression, ElementCloud, ErreurNextcloudAffichee, EtatEnvoi } from '../../../../shared/nextcloud'
 import { formaterDate, formaterTaille } from '../drive/logique'
 import { IconeFichier } from '../drive/IconeFichier'
-import { Boite, FilAriane, type Etape } from './Commun'
+import { Boite, BoutonAction, FilAriane, useBoitesOuvertes, type Etape } from './Commun'
 import { trier } from './logique'
 import { useDerniere } from './useNextcloud'
 
@@ -30,9 +30,9 @@ export function Confirmation({
         <button className="bouton" data-focus onClick={surFermer}>
           Annuler
         </button>
-        <button className={`bouton ${danger ? 'nc-danger' : 'principal'}`} onClick={surConfirmer}>
+        <BoutonAction className={`bouton ${danger ? 'nc-danger' : 'principal'}`} onClick={surConfirmer}>
           {action}
-        </button>
+        </BoutonAction>
       </div>
     </Boite>
   )
@@ -40,7 +40,7 @@ export function Confirmation({
 
 /** Suppression sur le Nextcloud : nomme l'élément, dit ce qui part avec, ne promet la corbeille que si elle est détectée. */
 export function ConfirmerSuppression({ demande, surConfirmer, surFermer }: { demande: DemandeSuppression; surConfirmer: () => void; surFermer: () => void }): React.JSX.Element {
-  const { nom, dossier, taille, corbeille } = demande
+  const { nom, dossier, taille, corbeille, partage } = demande
   return (
     <Confirmation titre={`Supprimer « ${nom} » du Nextcloud ?`} action="Supprimer du Nextcloud" danger surConfirmer={surConfirmer} surFermer={surFermer}>
       {dossier && (
@@ -49,9 +49,11 @@ export function ConfirmerSuppression({ demande, surConfirmer, surFermer }: { dem
         </p>
       )}
       <p>
-        {corbeille
-          ? 'Ton Nextcloud le garde dans sa corbeille : tu pourras l’y restaurer tant qu’elle n’est pas vidée.'
-          : 'La corbeille de ton Nextcloud n’a pas été détectée : la suppression peut être définitive.'}
+        {partage
+          ? 'C’est un partage ou un espace relié à ton Nextcloud : le supprimer t’en retire l’accès, et il ne va sans doute pas dans la corbeille.'
+          : corbeille
+            ? 'Il ira normalement dans la corbeille de ton Nextcloud, qui ne le garde qu’un temps limité (et pas s’il est trop gros pour elle).'
+            : 'La corbeille de ton Nextcloud n’a pas été détectée : la suppression peut être définitive.'}
       </p>
       <p>Les copies hors ligne de Cartable ne sont pas touchées.</p>
     </Confirmation>
@@ -113,10 +115,10 @@ export function SaisirNom({
         <button className="bouton" onClick={surFermer}>
           Annuler
         </button>
-        <button className="bouton principal" disabled={!pret} onClick={() => void valider()}>
+        <BoutonAction className="bouton principal" disabled={!pret} onClick={() => void valider()}>
           {occupe && <LoaderCircle size={15} className="tourne" />}
           {action}
-        </button>
+        </BoutonAction>
       </div>
     </Boite>
   )
@@ -182,9 +184,9 @@ export function ChoisirDossier({
         <button className="bouton" data-focus onClick={surFermer}>
           Annuler
         </button>
-        <button className="bouton principal" disabled={!dossiers || !ecriture || courant === depuis} onClick={() => surChoisir(courant)}>
+        <BoutonAction className="bouton principal" disabled={!dossiers || !ecriture || courant === depuis} onClick={() => surChoisir(courant)}>
           Déplacer ici
-        </button>
+        </BoutonAction>
       </div>
     </Boite>
   )
@@ -218,20 +220,23 @@ export function ResoudreConflit({ conflit, surChoisir, surFermer }: { conflit: C
       <Comparaison versions={[{ titre: 'Déjà en place', ...conflit.existant }]} />
       <div className="nc-boite-texte">
         <p>« Garder les deux » utilisera le nom « {conflit.nomLibre} ».</p>
-        {conflit.remplacable && <p>« Remplacer » fait disparaître la version déjà en place.</p>}
+        {conflit.remplacable && (
+          <p>
+            « Remplacer » met le nouveau à la place, puis supprime l’ancien.{' '}
+            {conflit.corbeille ? 'L’ancien ira normalement dans la corbeille de ton Nextcloud.' : <strong>La corbeille de ton Nextcloud n’a pas été détectée : l’ancien peut être perdu pour de bon.</strong>}
+          </p>
+        )}
       </div>
       <div className="nc-boite-actions">
         <button className="bouton" data-focus onClick={surFermer}>
-          Ignorer
+          Annuler
         </button>
         {conflit.remplacable && (
-          <button className="bouton nc-danger" onClick={() => surChoisir('remplacer')}>
+          <BoutonAction className="bouton nc-danger" onClick={() => surChoisir('remplacer')}>
             Remplacer
-          </button>
+          </BoutonAction>
         )}
-        <button className="bouton" onClick={() => surChoisir('garder')}>
-          Garder les deux
-        </button>
+        <BoutonAction onClick={() => surChoisir('garder')}>Garder les deux</BoutonAction>
       </div>
     </Boite>
   )
@@ -241,12 +246,18 @@ const LIBELLES: Record<ChoixConflit, string> = { garder: 'Garder les deux', remp
 
 /**
  * Nom déjà pris pendant un envoi : l'envoi attend la réponse de Louis, aucun choix n'est fait à sa place. Fermer la boîte ne
- * répond pas : l'envoi reste en pause, avec un bouton « Répondre ».
+ * répond pas : l'envoi reste en pause, avec un bouton « Répondre ». Elle surgit toute seule : elle attend donc que les autres boîtes
+ * et menus soient fermés, et ses boutons ne répondent pas tout de suite.
  */
 export function QuestionEnvoi({ envoi, surFermer }: { envoi: EtatEnvoi; surFermer: () => void }): React.JSX.Element | null {
   const [pourTous, setPourTous] = useState(false)
+  const ouvertes = useBoitesOuvertes()
+  const [admise, setAdmise] = useState(false)
+  useEffect(() => {
+    if (ouvertes === 0) setAdmise(true)
+  }, [ouvertes])
   const q = envoi.question
-  if (!q) return null
+  if (!q || !admise) return null
   const api = window.cartable.nextcloud
   return (
     <Boite titre={`« ${q.nom} » existe déjà sur le Nextcloud`} surFermer={surFermer}>
@@ -262,18 +273,16 @@ export function QuestionEnvoi({ envoi, surFermer }: { envoi: EtatEnvoi; surFerme
         {q.choix.includes('fusionner') && <p>« Fusionner » ajoute tes fichiers dans le dossier existant. La question reviendra pour chaque nom déjà pris.</p>}
       </div>
       <label className="nc-case">
-        <input type="checkbox" data-focus checked={pourTous} onChange={(e) => setPourTous(e.target.checked)} />
+        <input type="checkbox" checked={pourTous} onChange={(e) => setPourTous(e.target.checked)} />
         Faire pareil pour les {q.dossier ? 'dossiers' : 'fichiers'} suivants de cet envoi
       </label>
       <div className="nc-boite-actions">
-        <button className="bouton" onClick={() => void api.annulerEnvoi(envoi.id)}>
-          Annuler l’envoi
-        </button>
+        <BoutonAction onClick={() => void api.annulerEnvoi(envoi.id)}>Annuler l’envoi</BoutonAction>
         <span className="nc-espace" />
         {[...q.choix].reverse().map((c) => (
-          <button key={c} className={`bouton${c === 'remplacer' ? ' nc-danger' : ''}`} onClick={() => void api.repondreConflit(envoi.id, q.id, c, pourTous)}>
+          <BoutonAction key={c} className={`bouton${c === 'remplacer' ? ' nc-danger' : ''}`} onClick={() => void api.repondreConflit(envoi.id, q.id, c, pourTous)}>
             {LIBELLES[c]}
-          </button>
+          </BoutonAction>
         ))}
       </div>
     </Boite>

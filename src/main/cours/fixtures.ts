@@ -34,6 +34,14 @@ export const CLASSES = {
   ]
 }
 
+/** Réponse réduite par `fields` : identifiant et nom seulement. La propriétaire n'est pas la première. */
+export const PROFESSEURS_MATHS = {
+  teachers: [
+    { userId: '100000000000000000002', profile: { name: { givenName: 'Paul', familyName: 'Modèle', fullName: 'Paul Modèle' } } },
+    { userId: '100000000000000000001', profile: { name: { givenName: 'Claire', familyName: 'Exemple', fullName: 'Claire Exemple' } } }
+  ]
+}
+
 export const THEMES_MATHS = {
   topic: [
     { courseId: '612345678901', topicId: '900000000001', name: 'Chapitre 1 : Suites', updateTime: '2026-09-10T10:00:00Z' },

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { devoirsDepuisCacheCours } from './cours'
+import { VERSION_CACHE_COURS } from '../../shared/cours'
 
 const MAINTENANT = new Date('2026-12-11T09:00:00Z')
 
@@ -24,7 +25,7 @@ function devoir(id: string, echeance: number | null, autre: Record<string, unkno
 }
 
 const cache = (devoirs: unknown[], compte: string | null = 'louis@lycee.fr') => ({
-  version: 1,
+  version: VERSION_CACHE_COURS,
   compte,
   misAJour: 0,
   donnees: { matieres: [{ id: 'm1', nom: 'Maths', section: null, couleur: '#fff', lien: null }], devoirs, supports: [], themes: [] },
@@ -53,9 +54,9 @@ describe('devoirs lus dans le cache du module Cours', () => {
 
   it('cache absent, d’une autre version ou d’un autre compte : null', () => {
     expect(devoirsDepuisCacheCours(null, 'louis@lycee.fr', MAINTENANT)).toBeNull()
-    expect(devoirsDepuisCacheCours({ ...cache([]), version: 2 }, 'louis@lycee.fr', MAINTENANT)).toBeNull()
+    expect(devoirsDepuisCacheCours({ ...cache([]), version: VERSION_CACHE_COURS + 1 }, 'louis@lycee.fr', MAINTENANT)).toBeNull()
     expect(devoirsDepuisCacheCours(cache([], 'autre@lycee.fr'), 'louis@lycee.fr', MAINTENANT)).toBeNull()
-    expect(devoirsDepuisCacheCours({ version: 1, donnees: {} }, null, MAINTENANT)).toBeNull()
+    expect(devoirsDepuisCacheCours({ version: VERSION_CACHE_COURS, donnees: {} }, null, MAINTENANT)).toBeNull()
     expect(devoirsDepuisCacheCours(cache([]), 'louis@lycee.fr', MAINTENANT)).toEqual([])
   })
 })

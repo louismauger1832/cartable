@@ -780,6 +780,251 @@
   flex: 1;
 }
 
+/* ---------- Rubriques Classroom (dossiers à déplier) ---------- */
+.cours-entete-prof {
+  display: block;
+  color: var(--texte);
+}
+.cours-barre {
+  flex: none;
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 0 4px 12px;
+}
+/* Deux rangées au plus, puis défilement à la molette. */
+.cours-barre-liste {
+  flex: 1;
+  min-width: 0;
+  max-height: 64px;
+  overflow-y: auto;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.cours-barre-rubrique {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  max-width: 240px;
+  height: 28px;
+  padding: 0 11px;
+  border-radius: 999px;
+  font-size: 12.5px;
+  color: var(--texte-2);
+  background: var(--carte);
+  border: 1px solid var(--bordure);
+}
+.cours-barre-rubrique:hover {
+  color: var(--texte);
+  border-color: var(--bordure-forte);
+}
+.cours-barre-nom {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.cours-barre-nombre {
+  flex: none;
+  font-size: 11px;
+  color: var(--texte-3);
+  font-variant-numeric: tabular-nums;
+}
+.cours-rubriques {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 8px;
+}
+.cours-rubrique h2 {
+  margin: 0;
+  font: inherit;
+}
+.cours-rubrique-tete {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 44px;
+  padding: 8px 12px;
+  border-radius: var(--rayon-moyen);
+  text-align: left;
+  isolation: isolate;
+}
+.cours-rubrique-tete::before,
+.cours-trouvee::before,
+.cours-dossier-ligne::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: rgba(255, 255, 255, 0.035);
+  opacity: 0;
+  transition: opacity 140ms ease;
+  z-index: -1;
+  pointer-events: none;
+}
+.cours-rubrique-tete:hover::before,
+.cours-trouvee:hover::before,
+.cours-dossier-ligne:hover::before {
+  opacity: 1;
+}
+/* Lueur brève quand on arrive sur une rubrique depuis la barre ou la recherche. */
+.cours-rubrique-eclair {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: rgba(var(--accent-rgb), 0.28);
+  opacity: 0;
+  z-index: -1;
+  pointer-events: none;
+}
+.cours-rubrique-chevron,
+.cours-dossier-chevron {
+  flex: none;
+  color: var(--texte-3);
+  transition: transform 160ms var(--courbe);
+}
+.cours-rubrique-tete[aria-expanded='true'] .cours-rubrique-chevron,
+.cours-dossier-tete[aria-expanded='true'] .cours-dossier-chevron {
+  transform: rotate(90deg);
+}
+.cours-rubrique-icone {
+  flex: none;
+  display: grid;
+  place-items: center;
+}
+.cours-rubrique-nom {
+  flex: 1;
+  min-width: 0;
+  font-size: 15px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.cours-rubrique-matiere {
+  display: block;
+  font-size: 11.5px;
+  font-weight: 500;
+  color: var(--texte-3);
+}
+.cours-rubrique-contenu {
+  margin: 0 0 8px 19px;
+  padding-left: 8px;
+  border-left: 1px solid var(--bordure);
+}
+.cours-rubrique-vide {
+  margin: 0;
+  padding: 8px 14px 10px;
+  font-size: 13px;
+  color: var(--texte-3);
+}
+
+/* Matière trouvée par la recherche */
+.cours-trouvee {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 42px;
+  padding: 6px 12px;
+  border-radius: var(--rayon-moyen);
+  text-align: left;
+  isolation: isolate;
+}
+.cours-trouvee-nom {
+  font-size: 14px;
+  font-weight: 500;
+}
+.cours-trouvee-prof {
+  flex: 1;
+  min-width: 0;
+  font-size: 12.5px;
+  color: var(--texte-2);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.cours-trouvee-fleche {
+  flex: none;
+  color: var(--texte-3);
+}
+
+/* ---------- Dossier Drive joint, déplié sur place ---------- */
+.cours-pj-zone.dossier {
+  grid-column: 1 / -1;
+  border-radius: var(--rayon-petit);
+  background: var(--carte-haute);
+  border: 1px solid var(--bordure);
+  padding: 3px;
+}
+.cours-dossier-ligne {
+  position: relative;
+  display: flex;
+  align-items: center;
+  border-radius: 8px;
+  isolation: isolate;
+}
+.cours-dossier-tete {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 34px;
+  padding: 3px 8px;
+  text-align: left;
+}
+.cours-dossier-icone {
+  flex: none;
+  width: 26px;
+  display: grid;
+  place-items: center;
+  color: var(--accent-clair);
+}
+.cours-dossier-nom {
+  flex: 1;
+  min-width: 0;
+  font-size: 13px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.cours-dossier-nombre {
+  flex: none;
+  font-size: 11.5px;
+  color: var(--texte-3);
+  font-variant-numeric: tabular-nums;
+}
+.cours-dossier-dehors {
+  flex: none;
+  width: 30px;
+  height: 30px;
+  display: grid;
+  place-items: center;
+  color: var(--texte-3);
+}
+.cours-dossier-dehors:hover {
+  color: var(--texte);
+}
+.cours-dossier-contenu {
+  margin-left: 15px;
+  padding-left: 6px;
+  border-left: 1px solid var(--bordure);
+}
+.cours-dossier-message {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 8px;
+  margin: 0;
+  padding: 7px 10px;
+  font-size: 12.5px;
+  color: var(--texte-2);
+}
+
 /* ---------- Page étroite (lecteur PDF côte à côte) : matières en bandeau horizontal ---------- */
 @container cours (max-width: 640px) {
   .cours-grille {
@@ -807,6 +1052,10 @@
   .cours-colonne-pied {
     display: none;
   }
+  .cours-rubrique-contenu {
+    margin-left: 6px;
+    padding-left: 4px;
+  }
   .cours-ligne-detail {
     padding-left: 14px;
   }
@@ -817,4 +1066,10 @@
     padding: 2px 8px;
     font-size: 11.5px;
   }
+}
+
+/* Gros dossiers joints : les lignes hors écran ne sont pas dessinées. */
+.cours-dossier-fichier {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 34px;
 }

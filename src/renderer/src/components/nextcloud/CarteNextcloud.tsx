@@ -2,8 +2,8 @@ import { useEffect, useState } from 'react'
 import { CircleAlert, CircleCheck, Cloud, LoaderCircle, LogIn, LogOut, PlugZap, X } from 'lucide-react'
 import { compteEnregistre, type PhaseNextcloud } from '../../../../shared/nextcloud'
 import { EclatCarte } from '../EclatCarte'
-import type { Avis } from './Commun'
-import { useEtatNextcloud } from './useNextcloud'
+import { BoutonAction, type Avis } from './Commun'
+import { useCopies, useEtatNextcloud } from './useNextcloud'
 import './nextcloud.css'
 
 const LIBELLES: Record<PhaseNextcloud, string> = {
@@ -39,6 +39,8 @@ function Message({ ok, titre, detail }: Avis): React.JSX.Element {
 /** Carte « Nextcloud » des Connecteurs : adresse, connexion dans le navigateur, test, déconnexion. */
 export function CarteNextcloud(): React.JSX.Element {
   const etat = useEtatNextcloud()
+  /** Éléments que Louis n'a plus que sur ce PC. */
+  const seulsIci = useCopies()?.bilan.supprimes ?? 0
   const [adresse, setAdresse] = useState('')
   const [occupe, setOccupe] = useState<'test' | 'autre' | null>(null)
   const [retour, setRetour] = useState<Avis | null>(null)
@@ -161,12 +163,12 @@ export function CarteNextcloud(): React.JSX.Element {
         {confirmer ? (
           <>
             <span className="cx-question">
-              Déconnecter ton Nextcloud ? <strong>Toutes les copies hors ligne de ce PC seront effacées</strong>, y compris celles d’éléments supprimés du Nextcloud. Tes fichiers sur le Nextcloud ne changent pas.
+              Déconnecter ton Nextcloud ? <strong>Toutes les copies hors ligne de ce PC seront effacées</strong>, {seulsIci > 0 ? <strong> dont {seulsIci} qui n’existe{seulsIci > 1 ? 'nt' : ''} plus sur ton Nextcloud</strong> : ' y compris celles d’éléments supprimés du Nextcloud'}. Tes fichiers sur le Nextcloud ne changent pas.
             </span>
-            <button className="bouton nc-danger" onClick={() => void deconnecter()}>
+            <BoutonAction className="bouton nc-danger" onClick={() => void deconnecter()}>
               <LogOut size={15} strokeWidth={1.8} />
               Déconnecter et effacer
-            </button>
+            </BoutonAction>
             <button className="bouton" onClick={() => setConfirmer(false)}>
               Annuler
             </button>
@@ -185,8 +187,8 @@ export function CarteNextcloud(): React.JSX.Element {
                 Annuler
               </button>
             )}
-            {(phase === 'connecte' || phase === 'injoignable') && (
-              <button className="bouton principal" disabled={occupe !== null} onClick={() => void tester()}>
+            {enregistre && (
+              <button className={phase === 'a_reconnecter' ? 'bouton' : 'bouton principal'} disabled={occupe !== null} onClick={() => void tester()}>
                 {occupe === 'test' ? <LoaderCircle size={15} className="cx-tourne" /> : <PlugZap size={15} strokeWidth={1.8} />}
                 Tester
               </button>

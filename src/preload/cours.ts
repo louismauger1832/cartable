@@ -9,6 +9,8 @@ export const apiCours: ApiCours = {
   actualiser: (force) => ipcRenderer.invoke(C.actualiser, force === true),
   ouvrirDrive: (driveId) => ipcRenderer.invoke(C.ouvrirDrive, driveId),
   ouvrirLien: (url) => ipcRenderer.invoke(C.ouvrirLien, url),
+  listerDossier: (dossierId) => ipcRenderer.invoke(C.listerDossier, dossierId),
+  ouvrirDriveNavigateur: (driveId) => ipcRenderer.invoke(C.ouvrirDriveNavigateur, driveId),
   allerConnecteurs: () => ipcRenderer.send(C.allerConnecteurs),
   surEtat: (rappel) => ecouter<EtatCours>(C.changementEtat, rappel),
   surDonnees: (rappel) => ecouter<DonneesCours | null>(C.changementDonnees, rappel)

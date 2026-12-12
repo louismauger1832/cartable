@@ -2,14 +2,16 @@ import { app, ipcMain, shell, type BrowserWindow, type IpcMainEvent, type IpcMai
 import { rm } from 'node:fs/promises'
 import { join } from 'node:path'
 import { CANAUX_COURS as C, FICHIER_CACHE_COURS, type DonneesCours, type EtatCours, type ResultatOuvertureDrive } from '../../shared/cours'
+import type { ReponseListe } from '../../shared/drive'
 import { CANAUX } from '../../shared/ipc'
 import { expediteurValide } from '../ipc'
 import { fenetresCachees } from '../mode'
 import log from '../journal'
 import { etatGoogle, requeteGoogleJson, surChangementGoogle } from '../connecteurs/google'
-import { versErreurGoogle } from '../connecteurs/google/erreurs'
+import { ErreurGoogle, versErreurGoogle } from '../connecteurs/google/erreurs'
 import { OuvertureRemplacee, PdfTropGros, messageEchecPdf, ouvrirFichierDrive } from '../google/pdf'
 import { ecrireCache, lireCache } from './cache'
+import { AccesDossiers, ERREUR_DOSSIER_INCONNU, dossierDe, listerContenuDossier } from './dossiers'
 import { recupererCours } from './recuperation'
 import { idDriveValide, urlSure } from './analyse'
 import { MagasinCours } from './magasin'
@@ -21,7 +23,8 @@ import { MagasinCours } from './magasin'
  * - actualisation en arrière-plan : à l'ouverture de la page si les données ont plus de 2 min, au démarrage
  *   (8 s après), toutes les 20 min, à la connexion de Google, et sur le bouton Actualiser ;
  * - IPC validé (expediteurValide + fenêtre principale seulement) ; seules les adresses et fichiers Drive présents
- *   dans les données visibles peuvent être ouverts depuis le rendu.
+ *   dans les données visibles, et le contenu des dossiers Drive joints (dossiers.ts), peuvent être ouverts depuis le
+ *   rendu. Lecture seule.
  */
 
 const DELAI_DEMARRAGE_MS = 8_000
@@ -62,13 +65,20 @@ export function demarrerCours(principale: BrowserWindow): void {
       const g = etatGoogle()
       return { phase: g.phase, compte: g.compte }
     },
-    recuperer: (precedent) => recupererCours((url) => requeteGoogleJson(url), precedent),
+    recuperer: (precedent) => recupererCours(requeteJson, precedent),
     lireDisque: () => lireCache(cheminCache),
     ecrireDisque: (c) => ecrireCache(cheminCache, c),
     effacerDisque: () => rm(cheminCache, { force: true }),
     erreurAffichee: (e) => versErreurGoogle(e).affichee(),
     journal: { info: (m) => log.info(m), warn: (m) => log.warn(m) },
     changement: diffuser
+  })
+
+  const requeteJson = <T>(url: string): Promise<T> => requeteGoogleJson<T>(url)
+  const dossiers = new AccesDossiers({
+    pieceConnue: (id) => magasin.driveConnu(id),
+    dossierJoint: (id) => magasin.dossierConnu(id),
+    generation: () => magasin.generationCourante
   })
 
   // Cache du disque : chargé tout de suite, avant toute requête (effacé s'il n'est plus au compte connecté).
@@ -102,11 +112,19 @@ export function demarrerCours(principale: BrowserWindow): void {
 
   ipcMain.handle(C.ouvrirDrive, async (e, id: unknown): Promise<ResultatOuvertureDrive | null> => {
     if (!valide(e)) return null
-    if (!idDriveValide(id) || !magasin.driveConnu(id)) {
+    if (!idDriveValide(id) || !(magasin.driveConnu(id) || dossiers.peutOuvrir(id))) {
       return { ok: false, raison: 'inconnu', message: 'Ce fichier ne fait pas partie de tes cours.' }
     }
     try {
       const r = await ouvrirFichierDrive(id, 'classroom')
+      if (r === 'pas-pdf' && magasin.driveConnu(id)) {
+        // Classroom ne signale pas les dossiers : une pièce jointe non lisible en est peut-être un.
+        const dossier = await dossierDe(id, requeteJson).catch(() => null)
+        if (dossier) {
+          dossiers.declarerDossier(id, dossier)
+          if (dossiers.peutLister(dossier)) return { ok: false, raison: 'dossier', dossierId: dossier, message: 'Cette pièce jointe est un dossier.' }
+        }
+      }
       if (r === 'pas-pdf') return { ok: false, raison: 'pas-pdf', message: 'Ce fichier ne s’ouvre pas dans le lecteur de Cartable.' }
       return { ok: true }
     } catch (err) {
@@ -125,6 +143,39 @@ export function demarrerCours(principale: BrowserWindow): void {
       return true
     } catch (err) {
       log.warn(`Cours : lien non ouvert (${String(err)})`)
+      return false
+    }
+  })
+
+  ipcMain.handle(C.listerDossier, async (e, id: unknown): Promise<ReponseListe | null> => {
+    if (!valide(e)) return null
+    if (!dossiers.peutLister(id)) {
+      log.warn('Cours : dossier refusé (identifiant non servi au rendu)')
+      return { ok: false, erreur: ERREUR_DOSSIER_INCONNU }
+    }
+    const generation = magasin.generationCourante
+    try {
+      if (etatGoogle().phase !== 'connecte') throw new ErreurGoogle('non_connecte')
+      const liste = await listerContenuDossier(id, requeteJson)
+      // Déconnecté, autre compte ou dossier retiré de Classroom pendant la requête : rien n'est servi.
+      if (generation !== magasin.generationCourante || !dossiers.peutLister(id)) return { ok: false, erreur: ERREUR_DOSSIER_INCONNU }
+      dossiers.servir(id, liste.fichiers)
+      return { ok: true, liste }
+    } catch (err) {
+      const g = versErreurGoogle(err)
+      log.warn(`Cours : dossier non lu (${g.message})`)
+      return { ok: false, erreur: g.affichee() }
+    }
+  })
+
+  ipcMain.handle(C.ouvrirDriveNavigateur, async (e, id: unknown) => {
+    if (!valide(e) || !idDriveValide(id) || !(magasin.driveConnu(id) || dossiers.peutOuvrir(id))) return false
+    try {
+      // Adresse construite ici (jamais fournie par le rendu) : Drive redirige vers le fichier ou le dossier.
+      await shell.openExternal(`https://drive.google.com/open?id=${encodeURIComponent(id)}`)
+      return true
+    } catch (err) {
+      log.warn(`Cours : fichier Drive non ouvert dans le navigateur (${String(err)})`)
       return false
     }
   })

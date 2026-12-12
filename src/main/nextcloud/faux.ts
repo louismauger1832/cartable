@@ -29,6 +29,9 @@ export interface Panne {
   apres?: number
   /** Action exécutée au moment de la requête (un autre appareil agit « entre-temps »). */
   faire?: () => void
+  /** Action exécutée une fois la requête traitée, avant la réponse (retardée de `delaiMs`). */
+  ensuite?: () => void
+  delaiMs?: number
 }
 
 export const LECTURES = new Set(['GET', 'HEAD', 'OPTIONS', 'PROPFIND'])
@@ -164,9 +167,11 @@ export class FauxNextcloud {
     this.requetes.push({ methode, chemin, entetes: req.headers })
     const panne = this.pannes.find((p) => p.methode === methode && (!p.motif || p.motif.test(decodeURIComponent(chemin))))
     let coupeApres = false
+    let active: Panne | null = null
     if (panne && (panne.apres ?? 0) > 0) {
       panne.apres = (panne.apres ?? 0) - 1
     } else if (panne) {
+      active = panne
       panne.fois = (panne.fois ?? 1) - 1
       if (panne.fois === 0) this.pannes = this.pannes.filter((p) => p !== panne)
       panne.faire?.()
@@ -185,6 +190,8 @@ export class FauxNextcloud {
     for await (const m of req) morceaux.push(m as Buffer)
     const corps = Buffer.concat(morceaux)
     const r = this.repondre(methode, chemin, req.headers, corps)
+    active?.ensuite?.()
+    if (active?.delaiMs) await new Promise((suite) => setTimeout(suite, active?.delaiMs))
     if (coupeApres) {
       req.socket.destroy()
       return
@@ -222,6 +229,11 @@ export class FauxNextcloud {
     return this.dav(methode, decodeURIComponent(chemin.slice(fichiers.length)).replace(/^\/|\/$/g, ''), h, corps)
   }
 
+  private dater(chemin: string, h: IncomingMessage['headers']): void {
+    const n = this.noeud(chemin)
+    if (n && h['x-oc-mtime']) n.date = new Date(Number(h['x-oc-mtime']) * 1000)
+  }
+
   private destination(h: IncomingMessage['headers']): string {
     const u = new URL(String(h.destination))
     return decodeURIComponent(u.pathname.slice(`/cloud/remote.php/dav/files/${UID}/`.length))
@@ -247,6 +259,7 @@ export class FauxNextcloud {
       case 'PUT':
         if (!parent) return { statut: 409 }
         this.poser(chemin, corps)
+        this.dater(chemin, h)
         return { statut: n ? 204 : 201 }
       case 'DELETE':
         if (!n) return { statut: 404 }
@@ -300,7 +313,10 @@ export class FauxNextcloud {
     const octets = Buffer.concat([...t].sort(([a], [b]) => (a < b ? -1 : 1)).map(([, o]) => o))
     if (octets.length !== Number(h['oc-total-length'])) return { statut: 400 }
     const r = this.placer(h, this.neuf(false, octets))
-    if (r.statut < 300) this.transferts.delete(id)
+    if (r.statut < 300) {
+      this.transferts.delete(id)
+      this.dater(this.destination(h), h)
+    }
     return r
   }
 

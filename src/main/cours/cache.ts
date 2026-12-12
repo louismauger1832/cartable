@@ -21,6 +21,7 @@ export function validerCache(brut: unknown): CacheCours | null {
   if (!d || !tableau(d.matieres) || !tableau(d.devoirs) || !tableau(d.supports) || !tableau(d.themes)) return null
   const okId = (x: unknown): boolean => !!x && typeof x === 'object' && typeof (x as { id?: unknown }).id === 'string'
   if (![...d.matieres, ...d.devoirs, ...d.supports, ...d.themes].every(okId)) return null
+  if (!(d.matieres as Array<{ professeurs?: unknown }>).every((m) => tableau(m.professeurs))) return null
   const couleurs: Record<string, number> = {}
   if (c.couleurs && typeof c.couleurs === 'object') {
     for (const [k, v] of Object.entries(c.couleurs)) if (typeof v === 'number' && Number.isInteger(v)) couleurs[k] = v

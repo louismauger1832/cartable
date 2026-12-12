@@ -12,7 +12,7 @@ const AUTRE = 'autre@lycee.example'
 
 function donnees(nom: string): DonneesCours {
   return {
-    matieres: [{ id: 'm1', nom, section: null, couleur: '#6b8fd6', lien: 'https://classroom.google.com/c/AAA' }],
+    matieres: [{ id: 'm1', nom, section: null, couleur: '#6b8fd6', lien: 'https://classroom.google.com/c/AAA', professeurs: [] }],
     devoirs: [
       {
         id: 'd1',

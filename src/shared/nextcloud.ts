@@ -172,12 +172,15 @@ export interface ConflitNom {
   dossier: boolean
   /** « Remplacer » n'est proposé qu'entre deux fichiers. */
   remplacable: boolean
+  /** La corbeille du Nextcloud est activée : l'ancien fichier y irait. */
+  corbeille: boolean
   existant: { dossier: boolean; taille: number | null; modifie: string | null }
   /** Nom qui serait pris avec « Garder les deux ». */
   nomLibre: string
 }
 
-export type ResultatDeplacement = { type: 'fait' } | { type: 'conflit'; conflit: ConflitNom }
+/** `note` : précision à montrer à Louis (ancien fichier resté de côté après un remplacement). */
+export type ResultatDeplacement = { type: 'fait'; note?: string } | { type: 'conflit'; conflit: ConflitNom }
 
 /** Suppression préparée par le principal : le jeton ne vaut qu'une fois, pour cet élément et cette version. */
 export interface DemandeSuppression {
@@ -187,6 +190,8 @@ export interface DemandeSuppression {
   taille: number | null
   /** La corbeille du Nextcloud est activée (annoncée par le serveur). */
   corbeille: boolean
+  /** Partage reçu ou espace monté : le supprimer en retire l'accès. */
+  partage: boolean
 }
 
 // ---------- Envois ----------
@@ -210,12 +215,17 @@ export interface EtatEnvoi {
   /** Nom du dossier de destination. */
   destination: string
   phase: PhaseEnvoi
-  fichiers: { faits: number; total: number; ignores: number }
+  /** `remplaces` : parmi les `faits`, ceux qui ont pris la place d'un fichier du Nextcloud. */
+  fichiers: { faits: number; total: number; ignores: number; remplaces: number }
   octets: { faits: number; total: number }
   enCours: string | null
   question: QuestionConflit | null
   erreur: ErreurNextcloudAffichee | null
-  /** Éléments non envoyés (dix premiers), et leur nombre. */
+  /** Le serveur réunit les morceaux : cette étape ne se coupe pas, « Annuler » attend sa réponse. */
+  finalisation: boolean
+  /** Parmi les échecs : le serveur n'a pas pu être relu, Louis doit vérifier lui-même. */
+  incertains: number
+  /** Éléments non envoyés avec la raison (200 premiers), et leur nombre. */
   echecs: Array<{ nom: string; titre: string }>
   nbEchecs: number
   /** Liens et raccourcis système non suivis. */
@@ -264,6 +274,8 @@ export interface ElementCopie {
   copies: number
   /** Dans le téléchargement en cours. */
   enCours: boolean
+  /** Copie d'un élément supprimé dont un autre élément porte maintenant le nom. */
+  homonyme: boolean
 }
 
 export interface TacheCopies {

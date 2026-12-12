@@ -3,6 +3,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { donneesVides, creerStockageCache } from '../agenda/cache'
+import { VERSION_CACHE_COURS } from '../../shared/cours'
 import { ecrireCache } from '../cours/cache'
 import { CacheDrive } from '../drive/cache'
 import { ChiffrementIndisponible, effacerRestesEnClair, ouvrir, ouvrirPdf, sceller, scellerPdf } from './index'
@@ -28,8 +29,8 @@ describe('copies locales chiffrées', () => {
 
   it('Cours, Agenda et Drive : aucun texte lisible sur le disque', async () => {
     await ecrireCache(join(dossier, 'cours'), {
-      version: 1, compte: 'louis@lycee.fr', misAJour: 1, couleurs: {},
-      donnees: { matieres: [{ id: 'm', nom: SECRET, section: null, couleur: '#fff', lien: null }], devoirs: [], supports: [], themes: [] }
+      version: VERSION_CACHE_COURS, compte: 'louis@lycee.fr', misAJour: 1, couleurs: {},
+      donnees: { matieres: [{ id: 'm', nom: SECRET, section: null, couleur: '#fff', lien: null, professeurs: [] }], devoirs: [], supports: [], themes: [] }
     })
     creerStockageCache(join(dossier, 'agenda')).ecrire({ ...donneesVides('louis@lycee.fr'), matieres: [SECRET] })
     await new CacheDrive(join(dossier, 'drive')).ecrire('louis@lycee.fr', 'mon-drive', {

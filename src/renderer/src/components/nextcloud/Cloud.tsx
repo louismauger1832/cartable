@@ -273,11 +273,15 @@ function LigneEnvoi({ envoi: e, surRepondre }: { envoi: EtatEnvoi; surRepondre?:
         <strong>Envoi vers « {e.destination} »</strong>
         <span>{[phraseEnvoi(e), e.phase === 'envoi' && e.enCours].filter(Boolean).join(' · ')}</span>
         {e.erreur && <span>{[e.erreur.titre, e.erreur.detail].filter(Boolean).join('. ')}</span>}
-        {e.echecs.map((x) => (
-          <span key={x.nom} className="nc-echec">
-            {x.nom} : {x.titre}
-          </span>
-        ))}
+        {e.echecs.length > 0 && (
+          <ul className="nc-echecs">
+            {e.echecs.map((x) => (
+              <li key={x.nom}>
+                {x.nom} : {x.titre}
+              </li>
+            ))}
+          </ul>
+        )}
         {e.nbEchecs > e.echecs.length && <span className="nc-echec">et {e.nbEchecs - e.echecs.length} autres</span>}
         {e.nettoyageImpossible && <span>Des morceaux d’envoi temporaires restent sur le Nextcloud : il les efface lui-même au bout d’un jour environ.</span>}
         {!fini && e.phase !== 'attente' && <Avancement valeur={fraction(e.fichiers.faits, e.fichiers.total, e.octets.faits, e.octets.total)} libelle="Envoi" />}
@@ -297,7 +301,7 @@ function LigneEnvoi({ envoi: e, surRepondre }: { envoi: EtatEnvoi; surRepondre?:
           <X size={14} strokeWidth={1.8} />
         </button>
       ) : (
-        <button className="bouton" onClick={() => void api().annulerEnvoi(e.id)}>
+        <button className="bouton" title={e.finalisation ? 'Le fichier en cours sera terminé, les suivants ne partiront pas' : undefined} onClick={() => void api().annulerEnvoi(e.id)}>
           <X size={14} strokeWidth={1.8} /> Annuler
         </button>
       )}

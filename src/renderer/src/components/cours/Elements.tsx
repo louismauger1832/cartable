@@ -8,8 +8,11 @@ import {
   ExternalLink,
   File,
   FileText,
+  Folder,
   Link2,
+  ListChecks,
   LoaderCircle,
+  MessageCircleQuestionMark,
   NotebookPen,
   Paperclip,
   type LucideIcon
@@ -23,6 +26,7 @@ import {
   type PieceJointe,
   type Support
 } from '../../../../shared/cours'
+import { DossierDrive } from './DossierDrive'
 import { classeEtat, dateCourte, echeanceProche, estPdf, libelleEcheance, ouvrableDansLecteur, segmentsSurlignes } from './logique'
 
 const api = (): typeof window.cartable.cours => window.cartable.cours
@@ -73,6 +77,7 @@ export function Description({ texte, termes }: { texte: string; termes: readonly
 
 const ICONES: Record<PieceJointe['type'], LucideIcon> = {
   drive: File,
+  dossier: Folder,
   youtube: CirclePlay,
   lien: Link2,
   formulaire: ClipboardList
@@ -83,6 +88,8 @@ function genrePiece(p: PieceJointe): string {
   switch (p.type) {
     case 'drive':
       return 'Drive'
+    case 'dossier':
+      return 'Dossier Drive'
     case 'youtube':
       return 'YouTube'
     case 'lien':
@@ -92,10 +99,12 @@ function genrePiece(p: PieceJointe): string {
   }
 }
 
-/** Une pièce jointe : Drive → lecteur PDF de Cartable si possible, sinon navigateur. */
+/** Une pièce jointe : Drive → lecteur PDF de Cartable si possible, dossier → déplié sur place, sinon navigateur. */
 function PieceJointeBouton({ piece }: { piece: PieceJointe }): React.JSX.Element {
   const [ouverture, setOuverture] = useState(false)
   const [refus, setRefus] = useState<string | null>(null)
+  /** Dossier découvert à l'ouverture (Classroom ne le signale pas toujours). */
+  const [dossier, setDossier] = useState<string | null>(null)
   const lecteur = ouvrableDansLecteur(piece)
   const Icone = estPdf(piece) ? FileText : ICONES[piece.type]
 
@@ -109,10 +118,21 @@ function PieceJointeBouton({ piece }: { piece: PieceJointe }): React.JSX.Element
     setRefus(null)
     try {
       const r = await api().ouvrirDrive(piece.driveId)
-      if (r && !r.ok) setRefus(r.message)
+      if (r && !r.ok) {
+        if (r.raison === 'dossier') setDossier(r.dossierId)
+        else setRefus(r.message)
+      }
     } finally {
       setOuverture(false)
     }
+  }
+
+  if (dossier || (piece.type === 'dossier' && piece.driveId)) {
+    return (
+      <li className="cours-pj-zone dossier">
+        <DossierDrive id={dossier ?? (piece.driveId as string)} nom={piece.titre} ouvertAuDepart={dossier !== null} />
+      </li>
+    )
   }
 
   return (
@@ -182,6 +202,13 @@ function BoutonClassroom({ lien }: { lien: string | null }): React.JSX.Element |
   )
 }
 
+/** Questions et QCM : icône et mention propres (un devoir ordinaire n'en a pas besoin). */
+const GENRES: Record<Devoir['genre'], { icone: LucideIcon; libelle: string | null }> = {
+  devoir: { icone: NotebookPen, libelle: null },
+  question: { icone: MessageCircleQuestionMark, libelle: 'Question' },
+  qcm: { icone: ListChecks, libelle: 'QCM' }
+}
+
 interface PropsLigne {
   matiere: Matiere | undefined
   /** Afficher le nom de la matière (vues « Tous les devoirs » et recherche). */
@@ -195,13 +222,14 @@ export const LigneDevoir = memo(function LigneDevoir({ devoir: d, matiere, avecM
   const etat = etatDuRendu(d, maintenant)
   const proche = echeanceProche(d, maintenant)
   const nbPieces = d.piecesJointes.length
+  const { icone: Icone, libelle: genre } = GENRES[d.genre]
   const style = { '--couleur-matiere': matiere?.couleur ?? 'var(--texte-3)' } as React.CSSProperties
 
   return (
     <div className={`cours-ligne${ouvert ? ' ouverte' : ''}`} style={style}>
       <button className="cours-ligne-tete" onClick={() => setOuvert((o) => !o)} aria-expanded={ouvert}>
         <span className="cours-ligne-icone">
-          <NotebookPen size={16} strokeWidth={1.7} />
+          <Icone size={16} strokeWidth={1.7} />
         </span>
         <span className="cours-ligne-textes">
           <span className="cours-ligne-titre">
@@ -209,6 +237,7 @@ export const LigneDevoir = memo(function LigneDevoir({ devoir: d, matiere, avecM
           </span>
           <span className="cours-ligne-meta">
             {avecMatiere && matiere && <span className="cours-ligne-matiere">{matiere.nom}</span>}
+            {genre && <span>{genre}</span>}
             <span className={proche ? 'cours-proche' : undefined}>{libelleEcheance(d, etat, maintenant)}</span>
             {nbPieces > 0 && (
               <span className="cours-ligne-pj">

@@ -55,14 +55,17 @@ export function cleChemin(chemin: Chemin): string {
   return chemin.join('/')
 }
 
+/** Ajoute un suffixe avant l'extension d'un fichier. */
+export function avecSuffixe(nom: string, suffixe: string, dossier = false): string {
+  const point = dossier ? -1 : nom.lastIndexOf('.')
+  return point > 0 ? `${nom.slice(0, point)}${suffixe}${nom.slice(point)}` : `${nom}${suffixe}`
+}
+
 /** « cours.pdf » → « cours (2).pdf », premier numéro libre (casse ignorée, pour ne pas créer deux noms presque égaux). */
 export function nomLibre(nom: string, pris: Iterable<string>, dossier = false): string {
   const occupes = new Set([...pris].map((n) => n.toLowerCase()))
-  const point = dossier ? -1 : nom.lastIndexOf('.')
-  const base = point > 0 ? nom.slice(0, point) : nom
-  const extension = point > 0 ? nom.slice(point) : ''
   for (let i = 2; ; i++) {
-    const essai = `${base} (${i})${extension}`
+    const essai = avecSuffixe(nom, ` (${i})`, dossier)
     if (!occupes.has(essai.toLowerCase())) return essai
   }
 }

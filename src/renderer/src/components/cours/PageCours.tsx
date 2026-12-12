@@ -1,9 +1,14 @@
 import { useDeferredValue, useEffect, useMemo, useRef, useState } from 'react'
 import { AnimatePresence, motion } from 'motion/react'
 import {
+  ChevronRight,
+  ChevronsDownUp,
+  ChevronsUpDown,
   CircleAlert,
   Cloud as IconeCloud,
   ExternalLink,
+  Folder,
+  FolderOpen,
   GraduationCap,
   Inbox,
   ListTodo,
@@ -14,20 +19,40 @@ import {
   WifiOff,
   X
 } from 'lucide-react'
-import type { Devoir, DonneesCours, EtatCours, Matiere, Support } from '../../../../shared/cours'
+import { libelleProfesseurs, type Devoir, type DonneesCours, type EtatCours, type Matiere, type Support } from '../../../../shared/cours'
 import { EclatCarte } from '../EclatCarte'
 import { Cloud } from '../nextcloud/Cloud'
 import { useFermetureCloud } from '../nextcloud/useNextcloud'
-import { LigneDevoir, LigneSupport } from './Elements'
-import { compterAFaire, groupesSupports, ilYa, indexerRecherche, pluriel, rechercher, sectionsDevoirs, termesDe } from './logique'
+import { LigneDevoir, LigneSupport, Surligne } from './Elements'
+import {
+  compterAFaire,
+  grouperResultats,
+  ilYa,
+  indexerRecherche,
+  pluriel,
+  rechercher,
+  rechercherLieux,
+  rubriquesDe,
+  sectionsDevoirs,
+  termesDe,
+  type GroupeResultats,
+  type Rubrique
+} from './logique'
 import { useCours, useMaintenant } from './useCours'
+import { oublierReplies, useReplies } from './useReplies'
 import './cours.css'
 
 type Selection = 'tous' | string
-type Onglet = 'travaux' | 'supports'
+
+/** Résultats d'une recherche : matières trouvées par leur nom ou leur professeur, et éléments rangés par rubrique. */
+interface Trouvailles {
+  matieres: Matiere[]
+  groupes: GroupeResultats[]
+  nombre: number
+}
 
 /** Choix gardés quand on quitte l'onglet puis qu'on y revient. */
-const memoireVue: { selection: Selection; onglet: Onglet; cloud: boolean } = { selection: 'tous', onglet: 'travaux', cloud: false }
+const memoireVue: { selection: Selection; cloud: boolean } = { selection: 'tous', cloud: false }
 
 /** Rendus et notés : les plus récents d'abord, le reste sur demande. */
 const TERMINES_VISIBLES = 15
@@ -36,7 +61,7 @@ const SANS_TERMES: readonly string[] = []
 const apiCours = (): typeof window.cartable.cours => window.cartable.cours
 
 /**
- * Onglet Cours : Classroom dessiné par Cartable (matières, travaux et devoirs, supports de cours, recherche), et la section
+ * Onglet Cours : Classroom dessiné par Cartable (matières, rubriques du professeur, recherche), et la section
  * « Cloud » (Nextcloud, J3c) sous les matières, disponible même sans Google connecté.
  */
 export function PageCours(): React.JSX.Element {
@@ -124,16 +149,20 @@ function Vide({
   )
 }
 
+function NonConnecte(): React.JSX.Element {
+  // La mémoire des rubriques repliées ne survit pas à la déconnexion.
+  useEffect(oublierReplies, [])
+  return (
+    <Vide icone={GraduationCap} titre="Connecte ton compte Google" texte="Paramètres → Connecteurs : connecte le compte du lycée pour voir tes cours Classroom ici.">
+      <button className="bouton principal" onClick={() => apiCours().allerConnecteurs()}>
+        <Plug size={15} strokeWidth={1.8} /> Ouvrir les Connecteurs
+      </button>
+    </Vide>
+  )
+}
+
 function EtatSansDonnees({ etat }: { etat: EtatCours | null }): React.JSX.Element {
-  if (!etat || (!etat.connecte && !etat.reconnexion)) {
-    return (
-      <Vide icone={GraduationCap} titre="Connecte ton compte Google" texte="Paramètres → Connecteurs : connecte le compte du lycée pour voir tes cours Classroom ici.">
-        <button className="bouton principal" onClick={() => apiCours().allerConnecteurs()}>
-          <Plug size={15} strokeWidth={1.8} /> Ouvrir les Connecteurs
-        </button>
-      </Vide>
-    )
-  }
+  if (!etat || (!etat.connecte && !etat.reconnexion)) return <NonConnecte />
   if (etat.reconnexion) {
     return (
       <Vide icone={GraduationCap} titre="Reconnecte Google" texte="L’autorisation de Cartable a expiré. Reconnecte le compte du lycée dans Paramètres → Connecteurs.">
@@ -175,10 +204,13 @@ function Cours({
   setCloud: (c: boolean) => void
 }): React.JSX.Element {
   const [selection, setSelectionBrute] = useState<Selection>(memoireVue.selection)
-  const [onglet, setOngletBrut] = useState<Onglet>(memoireVue.onglet)
+  const { replies, replier } = useReplies()
+  /** Rubrique à montrer dès que la page de sa matière est affichée (clic dans les résultats). */
+  const cible = useRef<string | null>(null)
   const [requete, setRequete] = useState('')
   const requeteDiferee = useDeferredValue(requete)
   const champ = useRef<HTMLInputElement>(null)
+  const defilement = useRef<HTMLDivElement>(null)
 
   const setSelection = (s: Selection): void => {
     memoireVue.selection = s
@@ -186,9 +218,10 @@ function Cours({
     setCloud(false)
     setRequete('')
   }
-  const setOnglet = (o: Onglet): void => {
-    memoireVue.onglet = o
-    setOngletBrut(o)
+  const voirRubrique = (g: GroupeResultats): void => {
+    cible.current = g.cle
+    replier([g.cle], false)
+    setSelection(g.matiere.id)
   }
 
   const matieres = useMemo(() => new Map(donnees.matieres.map((m) => [m.id, m])), [donnees])
@@ -196,12 +229,20 @@ function Cours({
   const matiere = selection === 'tous' ? undefined : matieres.get(selection)
   const vue: Selection = matiere ? selection : 'tous'
 
-  const devoirsMatiere = useMemo(() => (matiere ? donnees.devoirs.filter((d) => d.matiereId === matiere.id) : donnees.devoirs), [donnees, matiere])
-  const supportsMatiere = useMemo(() => (matiere ? donnees.supports.filter((s) => s.matiereId === matiere.id) : []), [donnees, matiere])
+  const rubriques = useMemo(() => (matiere ? rubriquesDe(donnees, matiere.id) : []), [donnees, matiere])
   const compteurs = useMemo(() => compterAFaire(donnees.devoirs, maintenant), [donnees, maintenant])
   const index = useMemo(() => indexerRecherche(donnees), [donnees])
   const termes = useMemo(() => (requeteDiferee.trim() ? termesDe(requeteDiferee) : SANS_TERMES), [requeteDiferee])
-  const resultats = useMemo(() => (termes.length ? rechercher(index, requeteDiferee) : null), [index, termes, requeteDiferee])
+  const resultats = useMemo((): Trouvailles | null => {
+    if (!termes.length) return null
+    const trouves = rechercher(index, requeteDiferee)
+    const lieux = rechercherLieux(donnees, requeteDiferee)
+    return {
+      matieres: lieux.matieres,
+      groupes: grouperResultats(donnees, trouves, lieux.rubriques),
+      nombre: trouves.length + lieux.matieres.length + lieux.rubriques.length
+    }
+  }, [donnees, index, termes, requeteDiferee])
 
   // Ctrl+F : recherche ; Échap dans le champ : l'effacer.
   useEffect(() => {
@@ -226,7 +267,7 @@ function Cours({
 
   // La recherche passe devant, comme pour une matière.
   const dansCloud = cloud && !resultats
-  const cleContenu = resultats ? 'recherche' : `${vue}/${matiere ? onglet : 'travaux'}`
+  const cleContenu = resultats ? 'recherche' : vue
 
   return (
     <div className="cours">
@@ -246,7 +287,7 @@ function Cours({
               onKeyDown={(e) => {
                 if (e.key === 'Escape') setRequete('')
               }}
-              aria-label="Rechercher dans les devoirs et supports"
+              aria-label="Rechercher dans les devoirs, supports, rubriques et professeurs"
             />
             {requete && (
               <button className="cours-recherche-effacer" onClick={() => setRequete('')} aria-label="Effacer la recherche">
@@ -279,7 +320,7 @@ function Cours({
                   <span className="cours-matiere-point" style={{ background: m.couleur }} />
                   <span className="cours-matiere-textes">
                     <span className="cours-matiere-nom">{m.nom}</span>
-                    {m.section && <span className="cours-matiere-section">{m.section}</span>}
+                    <SousMatiere matiere={m} />
                   </span>
                 </BoutonMatiere>
               )
@@ -303,17 +344,16 @@ function Cours({
             <>
               <Bandeau etat={etat} maintenant={maintenant} />
               <Entete
-                resultats={resultats ? resultats.length : null}
+                resultats={resultats ? resultats.nombre : null}
                 requete={requeteDiferee}
                 matiere={matiere}
-                donnees={donnees}
-                onglet={onglet}
-                setOnglet={setOnglet}
                 totalAFaire={totalAFaire}
                 compte={matiere ? compteurs.get(matiere.id) : undefined}
               />
-              <div className="cours-defilement">
-                <AnimatePresence mode="wait" initial={false}>
+              {matiere && !resultats && <BarreRubriques rubriques={rubriques} replies={replies} replier={replier} />}
+              <div className="cours-defilement" ref={defilement}>
+                {/* Nouvelle vue toujours ouverte en haut (avant le saut éventuel vers une rubrique, fait par VueMatiere). */}
+                <AnimatePresence mode="wait" initial={false} onExitComplete={() => defilement.current?.scrollTo(0, 0)}>
                   <motion.div
                     key={cleContenu}
                     className="cours-contenu"
@@ -322,20 +362,17 @@ function Cours({
                     exit={{ opacity: 0, transition: { duration: 0.07 } }}
                   >
                     {resultats ? (
-                      <VueRecherche resultats={resultats.map((r) => r.entree)} termes={termes} maintenant={maintenant} />
+                      <VueRecherche
+                        resultats={resultats}
+                        termes={termes}
+                        maintenant={maintenant}
+                        voirMatiere={setSelection}
+                        voirRubrique={voirRubrique}
+                      />
                     ) : matiere ? (
-                      onglet === 'travaux' ? (
-                        <VueTravaux devoirs={devoirsMatiere} matieres={matieres} avecMatiere={false} maintenant={maintenant} />
-                      ) : (
-                        <VueSupports
-                          supports={supportsMatiere}
-                          donnees={donnees}
-                          matiere={matiere}
-                          maintenant={maintenant}
-                        />
-                      )
+                      <VueMatiere matiere={matiere} rubriques={rubriques} replies={replies} replier={replier} cible={cible} maintenant={maintenant} />
                     ) : (
-                      <VueTravaux devoirs={donnees.devoirs} matieres={matieres} avecMatiere maintenant={maintenant} />
+                      <VueTravaux devoirs={donnees.devoirs} matieres={matieres} maintenant={maintenant} />
                     )}
                   </motion.div>
                 </AnimatePresence>
@@ -345,6 +382,17 @@ function Cours({
         </section>
       </div>
     </div>
+  )
+}
+
+/** Sous le nom de la matière : le professeur, sinon (accès refusé ou bloqué par le lycée) la section. */
+function SousMatiere({ matiere: m }: { matiere: Matiere }): React.JSX.Element | null {
+  const professeurs = libelleProfesseurs(m.professeurs)
+  if (!professeurs && !m.section) return null
+  return (
+    <span className="cours-matiere-section" title={m.professeurs.length > 1 ? m.professeurs.join('\n') : undefined}>
+      {professeurs ?? m.section}
+    </span>
   )
 }
 
@@ -435,18 +483,12 @@ function Entete({
   resultats,
   requete,
   matiere,
-  donnees,
-  onglet,
-  setOnglet,
   totalAFaire,
   compte
 }: {
   resultats: number | null
   requete: string
   matiere: Matiere | undefined
-  donnees: DonneesCours
-  onglet: Onglet
-  setOnglet: (o: Onglet) => void
   totalAFaire: number
   compte: { aFaire: number; enRetard: number } | undefined
 }): React.JSX.Element {
@@ -478,8 +520,6 @@ function Entete({
       </header>
     )
   }
-  const nbTravaux = donnees.devoirs.reduce((n, d) => n + (d.matiereId === matiere.id ? 1 : 0), 0)
-  const nbSupports = donnees.supports.reduce((n, s) => n + (s.matiereId === matiere.id ? 1 : 0), 0)
   const aRendre = compte ? compte.aFaire + compte.enRetard : 0
   return (
     <header className="cours-entete">
@@ -488,6 +528,11 @@ function Entete({
         <div className="cours-entete-textes">
           <h1 className="cours-titre">{matiere.nom}</h1>
           <p className="cours-sous-titre-page">
+            {matiere.professeurs.length > 0 && (
+              <span className="cours-entete-prof" title={matiere.professeurs.length > 1 ? matiere.professeurs.join('\n') : undefined}>
+                {libelleProfesseurs(matiere.professeurs)}
+              </span>
+            )}
             {[matiere.section, aRendre ? `${pluriel(aRendre, 'devoir')} à rendre` : 'Rien à rendre'].filter(Boolean).join(' · ')}
           </p>
         </div>
@@ -497,21 +542,57 @@ function Entete({
           </button>
         )}
       </div>
-      <div className="cours-onglets" role="tablist">
-        <Onglet actif={onglet === 'travaux'} surClic={() => setOnglet('travaux')} libelle="Travaux et devoirs" nombre={nbTravaux} />
-        <Onglet actif={onglet === 'supports'} surClic={() => setOnglet('supports')} libelle="Supports de cours" nombre={nbSupports} />
-      </div>
     </header>
   )
 }
 
-function Onglet({ actif, surClic, libelle, nombre }: { actif: boolean; surClic: () => void; libelle: string; nombre: number }): React.JSX.Element {
+/** Amène la rubrique en haut de la zone de défilement, et signale brièvement son titre. */
+function montrerRubrique(cle: string): void {
+  const el = document.getElementById(`rubrique-${cle}`)
+  if (!el) return
+  el.scrollIntoView({ block: 'start' })
+  // Les lignes hors écran n'ont qu'une hauteur estimée : on recale une fois la zone d'arrivée dessinée.
+  requestAnimationFrame(() => el.scrollIntoView({ block: 'start' }))
+  el.querySelector('.cours-rubrique-eclair')?.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 900, easing: 'ease-out' })
+}
+
+/** Rubriques de la matière : un clic déplie la rubrique et y va. « Tout déplier / Tout replier » au bout. */
+function BarreRubriques({
+  rubriques,
+  replies,
+  replier
+}: {
+  rubriques: Rubrique[]
+  replies: ReadonlySet<string>
+  replier: (cles: readonly string[], replie: boolean) => void
+}): React.JSX.Element | null {
+  const dossiers = rubriques.filter((r) => r.theme)
+  if (dossiers.length === 0) return null
+  const toutReplie = dossiers.every((r) => replies.has(r.cle))
   return (
-    <button className={`cours-onglet${actif ? ' actif' : ''}`} role="tab" aria-selected={actif} onClick={surClic}>
-      {actif && <motion.span layoutId="cours-onglet-actif" className="cours-onglet-fond" transition={{ type: 'spring', stiffness: 520, damping: 42 }} />}
-      <span className="cours-onglet-texte">{libelle}</span>
-      <span className="cours-onglet-nombre">{nombre}</span>
-    </button>
+    <div className="cours-barre">
+      <nav className="cours-barre-liste" aria-label="Rubriques">
+        {dossiers.map((r) => (
+          <button
+            key={r.cle}
+            className="cours-barre-rubrique"
+            title={r.theme?.nom}
+            onClick={() => {
+              replier([r.cle], false)
+              // Après le rendu qui déplie la rubrique.
+              requestAnimationFrame(() => montrerRubrique(r.cle))
+            }}
+          >
+            <span className="cours-barre-nom">{r.theme?.nom}</span>
+            <span className="cours-barre-nombre">{r.elements.length}</span>
+          </button>
+        ))}
+      </nav>
+      <button className="cours-lien-bouton" onClick={() => replier(dossiers.map((r) => r.cle), !toutReplie)}>
+        {toutReplie ? <ChevronsUpDown size={14} strokeWidth={1.8} /> : <ChevronsDownUp size={14} strokeWidth={1.8} />}
+        {toutReplie ? 'Tout déplier' : 'Tout replier'}
+      </button>
+    </div>
   )
 }
 
@@ -533,12 +614,10 @@ function Section({ titre, nombre, accent, children }: { titre: string; nombre: n
 function VueTravaux({
   devoirs,
   matieres,
-  avecMatiere,
   maintenant
 }: {
   devoirs: Devoir[]
   matieres: Map<string, Matiere>
-  avecMatiere: boolean
   maintenant: number
 }): React.JSX.Element {
   const s = useMemo(() => sectionsDevoirs(devoirs, maintenant), [devoirs, maintenant])
@@ -550,7 +629,7 @@ function VueTravaux({
       key={`${d.matiereId}/${d.id}`}
       devoir={d}
       matiere={matieres.get(d.matiereId)}
-      avecMatiere={avecMatiere}
+      avecMatiere
       termes={SANS_TERMES}
       maintenant={maintenant}
     />
@@ -579,76 +658,143 @@ function VueTravaux({
   )
 }
 
-function VueSupports({
-  supports,
-  donnees,
+/** Page d'une matière : éléments sans rubrique, puis toutes les rubriques du professeur en dossiers à déplier. */
+function VueMatiere({
   matiere,
+  rubriques,
+  replies,
+  replier,
+  cible,
   maintenant
 }: {
-  supports: Support[]
-  donnees: DonneesCours
   matiere: Matiere
+  rubriques: Rubrique[]
+  replies: ReadonlySet<string>
+  replier: (cles: readonly string[], replie: boolean) => void
+  cible: React.RefObject<string | null>
   maintenant: number
 }): React.JSX.Element {
-  const groupes = useMemo(
-    () => groupesSupports(supports, donnees.themes.filter((t) => t.matiereId === matiere.id)),
-    [supports, donnees, matiere]
-  )
-  if (supports.length === 0) return <ContenuVide texte="Aucun support de cours dans cette matière." />
+  // Arrivée depuis un résultat de recherche : aller à sa rubrique.
+  useEffect(() => {
+    const cle = cible.current
+    cible.current = null
+    if (cle) montrerRubrique(cle)
+  }, [cible])
+
+  if (rubriques.length === 0) return <ContenuVide texte="Le professeur n’a encore rien publié dans cette matière." />
+  const ligne = (e: Rubrique['elements'][number]): React.JSX.Element =>
+    e.type === 'devoir' ? (
+      <LigneDevoir key={`d/${e.element.id}`} devoir={e.element} matiere={matiere} avecMatiere={false} termes={SANS_TERMES} maintenant={maintenant} />
+    ) : (
+      <LigneSupport key={`s/${e.element.id}`} support={e.element} matiere={matiere} avecMatiere={false} termes={SANS_TERMES} maintenant={maintenant} />
+    )
+  const sans = rubriques.find((r) => !r.theme)
+  const dossiers = rubriques.filter((r) => r.theme)
   return (
     <>
-      {groupes.map((g) => (
-        <Section key={g.theme?.id ?? '-'} titre={g.theme?.nom ?? 'Sans thème'} nombre={g.supports.length}>
-          {g.supports.map((s) => (
-            <LigneSupport key={s.id} support={s} matiere={matiere} avecMatiere={false} termes={SANS_TERMES} maintenant={maintenant} />
-          ))}
-        </Section>
-      ))}
+      {sans && (
+        <div id={`rubrique-${sans.cle}`}>
+          <Section titre="Sans rubrique" nombre={sans.elements.length}>
+            {sans.elements.map(ligne)}
+          </Section>
+        </div>
+      )}
+      {dossiers.length > 0 && (
+        <section className="carte cours-rubriques">
+          <EclatCarte />
+          {dossiers.map((r) => {
+            const replie = replies.has(r.cle)
+            return (
+              <div key={r.cle} id={`rubrique-${r.cle}`} className="cours-rubrique">
+                <h2>
+                  <button className="cours-rubrique-tete" aria-expanded={!replie} onClick={() => replier([r.cle], !replie)}>
+                    <span className="cours-rubrique-eclair" aria-hidden />
+                    <ChevronRight size={16} strokeWidth={1.8} className="cours-rubrique-chevron" />
+                    <span className="cours-rubrique-icone" style={{ color: matiere.couleur }}>
+                      {replie ? <Folder size={18} strokeWidth={1.7} /> : <FolderOpen size={18} strokeWidth={1.7} />}
+                    </span>
+                    <span className="cours-rubrique-nom">{r.theme?.nom}</span>
+                    <span className="cours-section-nombre">{r.elements.length}</span>
+                  </button>
+                </h2>
+                {!replie && (
+                  <motion.div className="cours-rubrique-contenu" initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.14 }}>
+                    {r.elements.length ? r.elements.map(ligne) : <p className="cours-rubrique-vide">Rien dans cette rubrique</p>}
+                  </motion.div>
+                )}
+              </div>
+            )
+          })}
+        </section>
+      )}
     </>
   )
 }
 
+/** Résultats dans leur rubrique, toujours dépliée ; le titre de la rubrique y mène dans la page de la matière. */
 function VueRecherche({
   resultats,
   termes,
-  maintenant
+  maintenant,
+  voirMatiere,
+  voirRubrique
 }: {
-  resultats: ReturnType<typeof indexerRecherche>
+  resultats: Trouvailles
   termes: readonly string[]
   maintenant: number
+  voirMatiere: (id: string) => void
+  voirRubrique: (g: GroupeResultats) => void
 }): React.JSX.Element {
-  if (resultats.length === 0) return <ContenuVide texte="Rien ne correspond. Essaie un autre mot (les accents ne comptent pas)." />
-  const devoirs = resultats.filter((r) => r.type === 'devoir')
-  const supports = resultats.filter((r) => r.type === 'support')
+  if (resultats.nombre === 0) return <ContenuVide texte="Rien ne correspond. Essaie un autre mot (les accents ne comptent pas)." />
   return (
     <>
-      {devoirs.length > 0 && (
-        <Section titre="Travaux et devoirs" nombre={devoirs.length}>
-          {devoirs.map((r) => (
-            <LigneDevoir
-              key={`${r.element.matiereId}/${r.element.id}`}
-              devoir={r.element as Devoir}
-              matiere={r.matiere}
-              avecMatiere
-              termes={termes}
-              maintenant={maintenant}
-            />
+      {resultats.matieres.length > 0 && (
+        <Section titre="Matières" nombre={resultats.matieres.length}>
+          {resultats.matieres.map((m) => (
+            <button key={m.id} className="cours-trouvee" onClick={() => voirMatiere(m.id)}>
+              <span className="cours-matiere-point" style={{ background: m.couleur }} />
+              <span className="cours-trouvee-nom">
+                <Surligne texte={m.nom} termes={termes} />
+              </span>
+              <span className="cours-trouvee-prof">
+                <Surligne texte={m.professeurs.join(', ') || (m.section ?? '')} termes={termes} />
+              </span>
+              <ChevronRight size={15} strokeWidth={1.8} className="cours-trouvee-fleche" />
+            </button>
           ))}
         </Section>
       )}
-      {supports.length > 0 && (
-        <Section titre="Supports de cours" nombre={supports.length}>
-          {supports.map((r) => (
-            <LigneSupport
-              key={`${r.element.matiereId}/${r.element.id}`}
-              support={r.element as Support}
-              matiere={r.matiere}
-              avecMatiere
-              termes={termes}
-              maintenant={maintenant}
-            />
+      {resultats.groupes.length > 0 && (
+        <section className="carte cours-rubriques">
+          <EclatCarte />
+          {resultats.groupes.map((g) => (
+            <div key={g.cle} className="cours-rubrique">
+              <h2>
+                <button className="cours-rubrique-tete" onClick={() => voirRubrique(g)} title="Voir dans la matière">
+                  <span className="cours-rubrique-icone" style={{ color: g.matiere.couleur }}>
+                    <FolderOpen size={18} strokeWidth={1.7} />
+                  </span>
+                  <span className="cours-rubrique-nom">
+                    <span className="cours-rubrique-matiere">{g.matiere.nom}</span>
+                    {g.theme ? <Surligne texte={g.theme.nom} termes={termes} /> : 'Sans rubrique'}
+                  </span>
+                  <span className="cours-section-nombre">{g.entrees.length}</span>
+                  <ChevronRight size={15} strokeWidth={1.8} className="cours-trouvee-fleche" />
+                </button>
+              </h2>
+              <div className="cours-rubrique-contenu">
+                {g.entrees.length === 0 && <p className="cours-rubrique-vide">Rien dans cette rubrique</p>}
+                {g.entrees.map((r) =>
+                  r.type === 'devoir' ? (
+                    <LigneDevoir key={`d/${r.element.id}`} devoir={r.element as Devoir} matiere={g.matiere} avecMatiere={false} termes={termes} maintenant={maintenant} />
+                  ) : (
+                    <LigneSupport key={`s/${r.element.id}`} support={r.element as Support} matiere={g.matiere} avecMatiere={false} termes={termes} maintenant={maintenant} />
+                  )
+                )}
+              </div>
+            </div>
           ))}
-        </Section>
+        </section>
       )}
     </>
   )

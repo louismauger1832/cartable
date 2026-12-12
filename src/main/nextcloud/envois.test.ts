@@ -151,11 +151,20 @@ it('coupure en plein envoi : échec affiché, « Réessayer » repart proprement
   expect(faux.transferts.size).toBe(0)
 })
 
-it('réponse perdue après un envoi réussi : « Réessayer » pose la question, sans doublon ni écrasement', async () => {
+it('réponse perdue après un envoi réussi : relu sur le serveur, compté comme envoyé', async () => {
   banc.faux.pannes.push({ methode: 'PUT', couper: 'apres' })
   await envoyer('a.txt')
   await fin()
-  expect(dernier().phase).toBe('echec')
+  expect(dernier()).toMatchObject({ phase: 'termine', fichiers: { faits: 1 } })
+  expect(banc.faux.modifications()).toHaveLength(1)
+})
+
+it('réponse perdue et relecture impossible : « à vérifier », puis « Réessayer » pose la question', async () => {
+  const { faux } = banc
+  faux.pannes.push({ methode: 'PUT', couper: 'apres', ensuite: () => void faux.pannes.push({ methode: 'PROPFIND', couper: 'avant' }) })
+  await envoyer('a.txt')
+  await fin()
+  expect(dernier()).toMatchObject({ phase: 'echec', incertains: 1 })
   banc.s.envois.reessayer(dernier().id)
   await repondre('ignorer')
   await fin()

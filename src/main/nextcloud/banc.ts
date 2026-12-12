@@ -39,7 +39,7 @@ export const banc = {
       surCopies: () => undefined,
       surEnvois: () => undefined,
       tests: {
-        connexion: { adresse: { httpLocalPourTests: true }, intervalleMs: 5, delaiConnexionMs: 2000, silenceMaxMs: 300 },
+        connexion: { adresse: { httpLocalPourTests: true }, intervalleMs: 5, delaiConnexionMs: 2000, silenceMaxMs: 300, attenteRelectureMs: 30 },
         copies: { seuilAvertissement: 5000, limite: 20_000 },
         envois: { seuilMorceaux: 1000, tailleMorceau: 400 }
       }

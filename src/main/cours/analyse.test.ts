@@ -7,14 +7,16 @@ import {
   analyserDevoirs,
   analyserMateriels,
   analyserPiecesRendu,
+  analyserProfesseurs,
   analyserSupports,
   analyserThemes,
   echeanceMs,
+  idDossierDepuisUrl,
   idDriveValide,
   indexerRendus,
   urlSure
 } from './analyse'
-import { CLASSES, DEVOIRS_MATHS, DEVOIRS_MATHS_PAGE2, RENDUS_MATHS, SUPPORTS_MATHS, THEMES_MATHS } from './fixtures'
+import { CLASSES, DEVOIRS_MATHS, DEVOIRS_MATHS_PAGE2, PROFESSEURS_MATHS, RENDUS_MATHS, SUPPORTS_MATHS, THEMES_MATHS } from './fixtures'
 
 const MATHS = '612345678901'
 
@@ -27,7 +29,8 @@ describe('classes', () => {
       nom: 'Maths',
       section: 'Terminale 2',
       couleur: '#612',
-      lien: 'https://classroom.google.com/c/NjEyMzQ1Njc4OTAx'
+      lien: 'https://classroom.google.com/c/NjEyMzQ1Njc4OTAx',
+      professeurs: []
     })
     expect(m[1].section).toBeNull()
   })
@@ -35,8 +38,20 @@ describe('classes', () => {
   it('ignore les entrées invalides et les doublons sans lever', () => {
     expect(analyserClasses(undefined, () => '')).toEqual([])
     expect(analyserClasses([null, {}, { id: '' }, { id: 'a', name: '  ' }, { id: 'a' }], () => '#000')).toEqual([
-      { id: 'a', nom: 'Classe sans nom', section: null, couleur: '#000', lien: null }
+      { id: 'a', nom: 'Classe sans nom', section: null, couleur: '#000', lien: null, professeurs: [] }
     ])
+  })
+})
+
+describe('professeurs', () => {
+  it('propriétaire du cours d’abord, puis l’ordre de l’API', () => {
+    expect(analyserProfesseurs(PROFESSEURS_MATHS.teachers, '100000000000000000001')).toEqual(['Claire Exemple', 'Paul Modèle'])
+    expect(analyserProfesseurs(PROFESSEURS_MATHS.teachers, undefined)).toEqual(['Paul Modèle', 'Claire Exemple'])
+  })
+
+  it('noms manquants, doublons et réponses illisibles ignorés', () => {
+    expect(analyserProfesseurs([null, {}, { userId: '1', profile: { name: { givenName: 'Ana', familyName: 'Test' } } }, { userId: '2', profile: { name: { fullName: 'Ana Test' } } }], '9')).toEqual(['Ana Test'])
+    expect(analyserProfesseurs(undefined, '1')).toEqual([])
   })
 })
 
@@ -98,6 +113,19 @@ describe('pièces jointes', () => {
     ])
     expect(p.map((x) => x.type)).toEqual(['drive', 'youtube'])
     expect(p[1].url).toBe('https://www.youtube.com/watch?v=abcdefghijk')
+  })
+
+  it('dossier Drive reconnu à son adresse (joint, ou lien collé)', () => {
+    expect(idDossierDepuisUrl('https://drive.google.com/drive/folders/1DossierJoint0000')).toBe('1DossierJoint0000')
+    expect(idDossierDepuisUrl('https://drive.google.com/drive/u/1/folders/1DossierJoint0000?usp=sharing')).toBe('1DossierJoint0000')
+    for (const u of ['https://drive.google.com/open?id=1DossierJoint0000', 'https://drive.google.com.pirate.example/drive/folders/1DossierJoint0000', 'http://drive.google.com/drive/folders/1DossierJoint0000', 'nimporte']) {
+      expect(idDossierDepuisUrl(u)).toBeNull()
+    }
+    const url = 'https://drive.google.com/drive/folders/1DossierJoint0000'
+    expect(analyserMateriels([{ driveFile: { driveFile: { id: '1DossierJoint0000', title: 'TP', alternateLink: url } } }, { link: { url } }])).toEqual([
+      { type: 'dossier', titre: 'TP', url, driveId: '1DossierJoint0000' },
+      { type: 'dossier', titre: 'Dossier Drive', url, driveId: '1DossierJoint0000' }
+    ])
   })
 
   it('urlSure et idDriveValide', () => {
