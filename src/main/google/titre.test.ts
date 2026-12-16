@@ -11,9 +11,9 @@ describe('lireTitreGmail', () => {
     expect(lireTitreGmail('Boîte de réception (1 234) - louis@exemple.fr - Gmail').nonLus).toBe(1234)
   })
   it('anglais', () => {
-    expect(lireTitreGmail('Inbox (12) - louis@gmail.com - Gmail')).toEqual({ nonLus: 12, compte: 'louis@gmail.com' })
-    expect(lireTitreGmail('Inbox (1,234) - louis@gmail.com - Gmail').nonLus).toBe(1234)
-    expect(lireTitreGmail('Inbox - louis@gmail.com - Gmail').nonLus).toBe(0)
+    expect(lireTitreGmail('Inbox (12) - eleve@exemple.fr - Gmail')).toEqual({ nonLus: 12, compte: 'eleve@exemple.fr' })
+    expect(lireTitreGmail('Inbox (1,234) - eleve@exemple.fr - Gmail').nonLus).toBe(1234)
+    expect(lireTitreGmail('Inbox - eleve@exemple.fr - Gmail').nonLus).toBe(0)
   })
   it('autres vues : nombre inconnu, compte lu quand même', () => {
     expect(lireTitreGmail('Re: Devoir de maths - louis@exemple.fr - Gmail')).toEqual({ nonLus: null, compte: 'louis@exemple.fr' })

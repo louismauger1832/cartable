@@ -2,6 +2,30 @@
 
 Toutes les versions de Cartable, de la plus récente à la plus ancienne.
 
+## 0.3.0 · 16/12/2026
+
+Google, Nextcloud et données chiffrées.
+
+### Nouveautés
+
+- **Connecteurs** (Paramètres) : tous tes comptes au même endroit. Google se connecte par ton navigateur, Cartable garde
+  sa propre connexion, chiffrée sur ce PC.
+- **Accueil** : cadre « À suivre » avec tes évaluations et tes devoirs des 14 prochains jours.
+- **Cours** dessiné par Cartable : tes matières avec le nom du professeur, chaque matière rangée par rubrique comme
+  Classroom (devoirs et supports mélangés, rubriques vides comprises), dossiers Drive joints dépliables, recherche.
+- **Gmail** dans le style de Cartable : boîte de réception, libellés des professeurs en dossiers et sous-dossiers,
+  mails affichés de façon sécurisée, pièces jointes PDF dans le lecteur.
+- **Agenda** : « Nouvelle évaluation » (matière, date, intitulé) ajoutée dans un agenda Google dédié.
+- **Drive** : Mon Drive, Partagés avec moi, Récents ; PDF et documents Google dans le lecteur.
+- **Cloud** (Nextcloud) sous tes matières : copies hors ligne, envoi de fichiers et de dossiers, gestion complète.
+  Rien ne se fait sans ton clic ; confirmation avant chaque suppression ou remplacement.
+- **Lecteur PDF** commun à toutes les pages.
+
+### Sécurité
+
+- Tout ce que Cartable garde de Google et du Nextcloud sur ce PC est chiffré avec ta session Windows.
+- Les anciennes vues web de Google ne se chargent plus ; leur session est effacée.
+
 ## 0.2.0 · 11/12/2026
 
 Encart serveur en direct, Classroom et Gmail dans l'appli, lecteur PDF, calculatrice (jalons J2, J3 et J4).
