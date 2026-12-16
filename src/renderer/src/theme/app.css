@@ -76,6 +76,21 @@
   flex: 1;
   min-height: 0;
 }
+/* Aube de la rubrique : lueur douce en haut du contenu, sous les pages (translucide : le halo du curseur passe à
+   travers). Repeinte au changement de page seulement. */
+.corps::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: var(--barre-repliee);
+  right: 0;
+  height: 340px;
+  z-index: 0;
+  pointer-events: none;
+  background:
+    radial-gradient(110% 100% at 0% 0%, rgba(var(--rubrique-rgb), 0.11), transparent 62%),
+    linear-gradient(180deg, rgba(var(--rubrique-rgb), 0.045), transparent);
+}
 .contenu {
   position: absolute;
   inset: 0 0 0 var(--barre-repliee);
@@ -95,7 +110,7 @@
   flex-direction: column;
   /* Zone de survol : 64 px repliée, 220 px dépliée (bascule nette, jamais animée). */
   width: var(--barre-repliee);
-  padding: 10px 0 12px;
+  padding: 8px 0 10px;
   isolation: isolate;
 }
 .barre-laterale.deplie {
@@ -106,7 +121,9 @@
 .barre-laterale:not(.deplie) :is(.nav-libelle, .nav-item-externe, .serveur-textes, .nav-titre-texte, .nav-titre-trait-long, .nav-separateur-long) {
   pointer-events: none;
 }
-/* Fond de la barre : toujours 220 px, il glisse (transform) de -156 px à 0. Aucune largeur animée. */
+/* Fond de la barre : toujours 220 px, il glisse (transform) de -156 px à 0. Aucune largeur animée.
+   Verre léger : fond translucide en dégradé, reflet sur le bord et lueur de la rubrique en haut. Aucun
+   backdrop-filter : le calque est peint une fois (et au changement de page), puis seulement déplacé. */
 .barre-fond {
   position: absolute;
   top: 0;
@@ -114,8 +131,11 @@
   left: 0;
   width: var(--barre-depliee);
   z-index: -1;
-  background: var(--fond-barre);
-  border-right: 1px solid var(--bordure);
+  background:
+    radial-gradient(90% 38% at 100% 0%, rgba(var(--rubrique-rgb), 0.1), transparent 70%),
+    var(--verre-fond);
+  border-right: 1px solid var(--verre-bord);
+  box-shadow: inset -1px 0 0 rgba(255, 255, 255, 0.025);
   will-change: transform;
   pointer-events: none;
 }
@@ -129,7 +149,7 @@
 .nav-groupe {
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: 3px;
   padding: 0 10px;
 }
 .nav-espace {
@@ -137,8 +157,8 @@
 }
 .nav-titre {
   position: relative;
-  height: 28px;
-  margin: 6px 10px 2px;
+  height: 22px;
+  margin: 4px 10px 3px;
   display: flex;
   align-items: center;
 }
@@ -151,8 +171,11 @@
   height: 1px;
   background: var(--bordure);
 }
+/* Dépliée : le trait court s'efface et le long commence après « Outils » (pas de masque opaque sous le texte,
+   le fond de la barre est translucide). */
 .nav-titre-trait-long {
-  width: 184px;
+  left: 74px;
+  width: 122px;
 }
 .nav-titre-texte {
   position: relative;
@@ -163,14 +186,12 @@
   text-transform: uppercase;
   color: var(--texte-3);
   white-space: nowrap;
-  background: var(--fond-barre);
-  padding-right: 8px;
 }
 /* Séparateur : trait court toujours visible + trait long qui apparaît en fondu quand la barre est dépliée. */
 .nav-separateur {
   position: relative;
   height: 1px;
-  margin: 10px 18px;
+  margin: 8px 18px;
 }
 .nav-separateur::before,
 .nav-separateur-long {
@@ -191,9 +212,9 @@
   display: flex;
   align-items: center;
   flex: none;
-  height: 40px;
+  height: 42px;
   width: 44px;
-  border-radius: var(--rayon-petit);
+  border-radius: 12px;
   color: var(--texte-2);
   text-align: left;
   white-space: nowrap;
@@ -201,9 +222,7 @@
 .barre-laterale.deplie .nav-item {
   width: 100%;
 }
-.nav-item:hover {
-  color: var(--texte);
-}
+.nav-item:hover,
 .nav-item.actif {
   color: var(--texte);
 }
@@ -211,30 +230,31 @@
   position: absolute;
   inset: 0;
   border-radius: inherit;
-  background: rgba(255, 255, 255, 0.04);
+  background: rgba(255, 255, 255, 0.035);
   opacity: 0;
   transition: opacity 160ms ease;
   will-change: transform, opacity;
 }
-.nav-item:hover .nav-item-survol {
+/* Repliée, la pastille suffit au survol ; dépliée, toute la ligne s'éclaire. */
+.barre-laterale.deplie .nav-item:hover .nav-item-survol {
   opacity: 1;
 }
 .nav-actif-fond {
   position: absolute;
   inset: 0;
   border-radius: inherit;
-  background: linear-gradient(90deg, rgba(var(--accent-rgb), 0.26), rgba(var(--accent-rgb), 0.1));
-  box-shadow: inset 0 0 0 1px rgba(var(--accent-rgb), 0.35);
+  background: linear-gradient(90deg, rgba(var(--rubrique-rgb), 0.2), rgba(var(--rubrique-rgb), 0.05));
+  box-shadow: inset 0 0 0 1px rgba(var(--rubrique-rgb), 0.28);
 }
 .nav-actif-fond::before {
   content: '';
   position: absolute;
   left: -10px;
-  top: 10px;
-  bottom: 10px;
+  top: 11px;
+  bottom: 11px;
   width: 3px;
   border-radius: 0 3px 3px 0;
-  background: var(--accent-clair);
+  background: var(--rubrique-clair);
 }
 .nav-icone {
   position: relative;
@@ -242,16 +262,71 @@
   height: 100%;
   display: grid;
   place-items: center;
+  color: color-mix(in srgb, var(--rubrique-clair) 78%, var(--texte-2));
   will-change: transform;
 }
+.nav-icone > svg {
+  position: relative;
+}
+/* Pastille colorée de la rubrique (40 px) : un fond calme et un fond vif superposé, qui n'apparaît qu'au survol et
+   pour la page active (opacité seulement). */
+.nav-tuile,
+.nav-tuile::after {
+  position: absolute;
+  inset: 1px 2px;
+  border-radius: 12px;
+}
+.nav-tuile {
+  background: linear-gradient(150deg, rgba(var(--rubrique-rgb), 0.22), rgba(var(--rubrique-rgb), 0.08));
+  box-shadow: inset 0 0 0 1px rgba(var(--rubrique-rgb), 0.22);
+}
+.nav-tuile::after {
+  content: '';
+  inset: 0;
+  background: linear-gradient(150deg, rgba(var(--rubrique-rgb), 0.5), rgba(var(--rubrique-rgb), 0.26));
+  box-shadow:
+    inset 0 0 0 1px rgba(var(--rubrique-rgb), 0.6),
+    inset 0 1px 0 rgba(255, 255, 255, 0.12);
+  opacity: 0;
+  transition: opacity 160ms ease;
+}
+.nav-item:hover .nav-tuile::after {
+  opacity: 0.45;
+}
+.nav-item.actif .nav-tuile::after {
+  opacity: 1;
+}
+.nav-item:hover .nav-icone {
+  color: var(--rubrique-clair);
+}
 .nav-item.actif .nav-icone {
-  color: var(--accent-clair);
+  color: color-mix(in srgb, var(--rubrique-clair) 30%, #fff);
+}
+/* Non-lus (Gmail) : pastille franche au coin de la tuile, détourée du fond de la barre. */
+.nav-pastille {
+  position: absolute;
+  top: -3px;
+  right: -1px;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: 9px;
+  background: var(--notification);
+  color: #fff;
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 18px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+  box-shadow: 0 0 0 2px var(--fond-barre);
+  pointer-events: none;
 }
 .nav-libelle {
   position: relative;
   flex: none;
-  font-size: 14px;
-  font-weight: 400;
+  margin-left: 4px;
+  font-size: 13.5px;
+  font-weight: 500;
   overflow: hidden;
   text-overflow: ellipsis;
 }
@@ -266,9 +341,9 @@
   position: relative;
   display: flex;
   align-items: center;
-  height: 48px;
-  margin: 0 10px 6px;
-  border-radius: var(--rayon-petit);
+  height: 44px;
+  margin: 0 10px 2px;
+  border-radius: 12px;
   white-space: nowrap;
 }
 .serveur-pastille-zone {
@@ -308,6 +383,7 @@
   height: 20px;
 }
 .serveur-textes {
+  margin-left: 4px;
   display: flex;
   flex-direction: column;
   line-height: 1.25;
@@ -326,23 +402,42 @@
 /* ---------- Pages ---------- */
 .page {
   min-height: 100%;
-  padding: 40px 48px 56px;
+  padding: 28px 32px 40px;
 }
 .page-centree {
   display: grid;
   place-items: center;
 }
 .page-entete {
-  margin-bottom: 28px;
+  margin-bottom: 20px;
 }
 .page-titre {
-  font-size: 26px;
+  font-size: 24px;
   font-weight: 600;
   letter-spacing: -0.01em;
 }
+/* Trait de la rubrique devant le titre de chaque page. */
+.page-titre::before {
+  content: '';
+  display: inline-block;
+  width: 4px;
+  height: 0.8em;
+  margin-right: 12px;
+  border-radius: 2px;
+  vertical-align: -0.02em;
+  background: linear-gradient(180deg, var(--rubrique-clair), var(--rubrique));
+}
 .page-sous-titre {
-  margin-top: 4px;
+  margin-top: 2px;
   color: var(--texte-2);
+}
+/* En-tête en bandeau (Paramètres) : lueur de la rubrique en dégradé doux vers la droite, comme l'en-tête de Cours. */
+.page-entete-bande {
+  max-width: 1120px;
+  padding: 14px 18px;
+  border-radius: var(--rayon);
+  background: linear-gradient(100deg, rgba(var(--rubrique-rgb), 0.16), rgba(var(--rubrique-rgb), 0.03) 70%);
+  box-shadow: inset 0 0 0 1px rgba(var(--rubrique-rgb), 0.18);
 }
 
 /* Page d'attente */
@@ -366,7 +461,7 @@
   width: 420px;
   height: 260px;
   translate: -50% 0;
-  background: radial-gradient(closest-side, rgba(var(--accent-rgb), 0.3), rgba(var(--accent-rgb), 0.08) 60%, transparent);
+  background: radial-gradient(closest-side, rgba(var(--rubrique-rgb), 0.3), rgba(var(--rubrique-rgb), 0.08) 60%, transparent);
   pointer-events: none;
   z-index: -1;
 }
@@ -377,11 +472,11 @@
   display: grid;
   place-items: center;
   border-radius: 22px;
-  color: var(--accent-clair);
-  background: linear-gradient(160deg, rgba(var(--accent-rgb), 0.28), rgba(var(--accent-rgb), 0.08));
+  color: var(--rubrique-clair);
+  background: linear-gradient(160deg, rgba(var(--rubrique-rgb), 0.28), rgba(var(--rubrique-rgb), 0.08));
   box-shadow:
-    inset 0 0 0 1px rgba(var(--accent-rgb), 0.4),
-    0 12px 40px rgba(var(--accent-rgb), 0.25);
+    inset 0 0 0 1px rgba(var(--rubrique-rgb), 0.4),
+    0 12px 40px rgba(var(--rubrique-rgb), 0.25);
 }
 .attente-titre {
   font-size: 28px;
@@ -396,15 +491,15 @@
   padding: 5px 12px;
   border-radius: 999px;
   font-size: 13px;
-  color: var(--accent-clair);
-  background: rgba(var(--accent-rgb), 0.12);
-  border: 1px solid rgba(var(--accent-rgb), 0.3);
+  color: var(--rubrique-clair);
+  background: rgba(var(--rubrique-rgb), 0.12);
+  border: 1px solid rgba(var(--rubrique-rgb), 0.3);
 }
 .attente-jalon-point {
   width: 6px;
   height: 6px;
   border-radius: 50%;
-  background: var(--accent-clair);
+  background: var(--rubrique-clair);
 }
 .attente-description {
   margin: 18px auto 0;
@@ -443,20 +538,20 @@
 .parametres-grille {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 18px;
-  max-width: 1040px;
+  gap: 14px;
+  max-width: 1120px;
 }
 .parametres-pleine {
   grid-column: 1 / -1;
 }
 .bloc {
-  padding: 22px 24px;
+  padding: 18px 20px;
 }
 .bloc-entete {
   display: flex;
   align-items: center;
   gap: 12px;
-  margin-bottom: 16px;
+  margin-bottom: 12px;
 }
 .bloc-icone {
   width: 34px;
@@ -464,9 +559,9 @@
   display: grid;
   place-items: center;
   border-radius: 10px;
-  color: var(--accent-clair);
-  background: rgba(var(--accent-rgb), 0.14);
-  border: 1px solid rgba(var(--accent-rgb), 0.28);
+  color: var(--rubrique-clair);
+  background: linear-gradient(150deg, rgba(var(--rubrique-rgb), 0.3), rgba(var(--rubrique-rgb), 0.12));
+  border: 1px solid rgba(var(--rubrique-rgb), 0.34);
   flex: none;
 }
 .bloc-titre {
@@ -486,7 +581,7 @@
   align-items: center;
   justify-content: space-between;
   gap: 16px;
-  padding: 9px 0;
+  padding: 7px 0;
   border-top: 1px solid rgba(38, 42, 49, 0.6);
 }
 .ligne:first-child {

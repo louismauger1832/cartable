@@ -132,7 +132,7 @@ export function Boite({ titre, children, surFermer }: { titre: string; children:
       <motion.div
         ref={boite}
         tabIndex={-1}
-        className="carte nc-boite"
+        className="carte nc-boite rub-cloud"
         role="dialog"
         aria-modal="true"
         aria-label={titre}
@@ -217,7 +217,7 @@ export function Menu({ x, y, actions, surFermer }: PlaceMenu & { surFermer: () =
   }, [])
 
   return createPortal(
-    <motion.div ref={menu} className="nc-menu" role="menu" style={place} initial={{ opacity: 0, y: -4 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.12, ease: DOUX }}>
+    <motion.div ref={menu} className="nc-menu rub-cloud" role="menu" style={place} initial={{ opacity: 0, y: -4 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.12, ease: DOUX }}>
       {actions.map(({ libelle, icone: Icone, faire, danger }) => (
         <button
           key={libelle}

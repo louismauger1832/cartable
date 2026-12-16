@@ -34,6 +34,7 @@ import {
   type TaillePage,
   type TextePage
 } from './calculs'
+import { decalageRendu, zoneEnPdf, type PlacePage, type Rect } from './captureZone'
 
 const ECART = 12
 const MARGE = 16
@@ -179,6 +180,45 @@ export class MoteurPdf {
 
   taillePage(i: number): TaillePage | undefined {
     return this.tailles[i]
+  }
+
+  // -------------------------------------------------------------------------------------------- Capture de zone (P1)
+
+  /** Emplacement affiché de la page i dans la feuille (px CSS), ou null. */
+  placePage(i: number): PlacePage | null {
+    if (this.disp.hauts[i] === undefined || this.gauches[i] === undefined) return null
+    return { gauche: this.gauches[i], haut: this.disp.hauts[i], largeur: this.disp.largeurs[i], hauteur: this.disp.hauteurs[i] }
+  }
+
+  /** Page sous l'ordonnée y de la feuille (la plus proche dans une marge ou un écart). */
+  pageEn(y: number): number {
+    return pageALaPosition(this.disp.hauts, this.disp.hauteurs, y)
+  }
+
+  /**
+   * Rend une zone de la page i (points de la vue : page tournée, échelle 1) dans un canvas NEUF, à `echelle` pixels par
+   * point : nouveau rendu par pdf.js (pas une copie de l'écran), donc sans couche de texte, sélection, surlignage ni
+   * interface. Renvoie aussi la zone dans l'espace PDF de la page (rotation défaite).
+   */
+  async rendreZone(
+    i: number,
+    zone: Rect,
+    echelle: number,
+    largeur: number,
+    hauteur: number
+  ): Promise<{ canvas: HTMLCanvasElement; zonePdf: [number, number, number, number] }> {
+    const page = await this.page(i)
+    if (this.detruit) throw new Error('lecteur fermé')
+    const vp = page.getViewport({ scale: echelle }).clone(decalageRendu(zone, echelle))
+    const canvas = document.createElement('canvas')
+    canvas.width = largeur
+    canvas.height = hauteur
+    try {
+      await page.render({ canvas, viewport: vp }).promise
+    } finally {
+      this.nettoyerPage(i)
+    }
+    return { canvas, zonePdf: zoneEnPdf(zone, page.view, page.rotate, page.userUnit) }
   }
 
   // -------------------------------------------------------------------------------------------- Navigation et zoom

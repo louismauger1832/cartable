@@ -8,8 +8,8 @@ export function cheminIcone(): string {
     : join(app.getAppPath(), 'resources', 'icon.png')
 }
 
-export function cheminPreload(): string {
-  return join(__dirname, '../preload/index.js')
+export function cheminPreload(nom: 'index' | 'capture' = 'index'): string {
+  return join(__dirname, `../preload/${nom}.js`)
 }
 
 export function cheminRendu(): string {

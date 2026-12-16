@@ -1,10 +1,10 @@
-/* Onglet Drive (J3b-2 D). Animations en opacity / transform uniquement (240 Hz) ; survols en couleur seulement. */
+/* Onglet Drive (J3b-2 D). Animations en opacity / transform uniquement (240 Hz) ; survols en couleur seulement.
+   T1 : couleur de la rubrique Drive (ciel) via --rubrique*, pastilles d'icônes, colonne en verre léger (sans flou). */
 
 .drive-page {
   flex: 1;
   min-height: 0;
   display: flex;
-  background: var(--fond);
 }
 .drive-page .tourne,
 .drive-non-connecte .tourne {
@@ -17,25 +17,38 @@
   display: flex;
   flex-direction: column;
   gap: 2px;
-  padding: 16px 10px;
-  border-right: 1px solid var(--bordure);
-  background: var(--fond-barre);
+  padding: 14px 8px;
+  border-right: 1px solid color-mix(in srgb, var(--rubrique) 18%, var(--bordure));
+  /* Verre léger : translucide (l'aube et le halo passent dessous), lueur de la rubrique en haut. Aucun flou. */
+  background:
+    linear-gradient(180deg, rgba(var(--rubrique-rgb), 0.1), transparent 240px),
+    rgba(18, 20, 24, 0.72);
   overflow-y: auto;
 }
+/* Titre de la page : trait de la rubrique devant, comme .page-titre. */
 .drive-colonne-titre {
-  padding: 0 10px 10px;
-  font-size: 12px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 0 10px 12px;
+  font-size: 19px;
   font-weight: 600;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  color: var(--texte-3);
+  letter-spacing: -0.01em;
+  color: var(--texte);
+}
+.drive-colonne-titre::before {
+  content: '';
+  width: 4px;
+  height: 0.8em;
+  border-radius: 2px;
+  background: linear-gradient(180deg, var(--rubrique-clair), var(--rubrique));
 }
 .drive-espace {
   display: flex;
   align-items: center;
   gap: 10px;
   height: 36px;
-  padding: 0 10px;
+  padding: 0 8px 0 5px;
   border-radius: var(--rayon-petit);
   color: var(--texte-2);
   font-size: 13.5px;
@@ -64,11 +77,9 @@
   color: var(--texte);
 }
 .drive-espace.actif {
-  background: var(--accent-doux);
+  background: linear-gradient(90deg, rgba(var(--rubrique-rgb), 0.22), rgba(var(--rubrique-rgb), 0.06));
+  box-shadow: inset 0 0 0 1px rgba(var(--rubrique-rgb), 0.3);
   color: var(--texte);
-}
-.drive-espace.actif svg {
-  color: var(--accent-clair);
 }
 .drive-colonne-note {
   margin-top: auto;
@@ -91,7 +102,9 @@
   align-items: center;
   gap: 8px;
   padding: 0 12px 0 16px;
-  border-bottom: 1px solid var(--bordure);
+  border-bottom: 1px solid color-mix(in srgb, var(--rubrique) 18%, var(--bordure));
+  /* Lueur d'en-tête de la rubrique, dégradé doux vers la droite. */
+  background: linear-gradient(100deg, rgba(var(--rubrique-rgb), 0.12), transparent 65%);
   min-width: 0;
 }
 .drive-barre-espace {
@@ -158,7 +171,7 @@ button.drive-fil-etape:hover {
 .drive-fil-effacer:hover,
 .drive-bouton:hover:not(:disabled),
 .drive-recherche-effacer:hover {
-  background: var(--accent-doux);
+  background: rgba(var(--rubrique-rgb), 0.14);
   color: var(--texte);
 }
 .drive-bouton:disabled {
@@ -179,7 +192,7 @@ button.drive-fil-etape:hover {
   color: var(--texte-3);
 }
 .drive-recherche:focus-within {
-  border-color: var(--accent);
+  border-color: var(--rubrique);
 }
 .drive-recherche input {
   flex: 1;
@@ -220,7 +233,7 @@ button.drive-fil-etape:hover {
 }
 .drive-bandeau > svg {
   flex: none;
-  color: var(--accent-clair);
+  color: var(--rubrique-clair);
 }
 
 /* ---------- Tableau des fichiers ---------- */
@@ -282,17 +295,17 @@ button.drive-entete-colonne:hover,
   border-radius: var(--rayon-petit);
   /* Listes longues : les lignes hors écran ne sont ni mises en page ni peintes. */
   content-visibility: auto;
-  contain-intrinsic-size: auto 40px;
+  contain-intrinsic-size: auto 38px;
   isolation: isolate;
 }
 .drive-ligne.ouvert {
-  background: var(--accent-doux);
+  background: rgba(var(--rubrique-rgb), 0.14);
 }
 .drive-ligne-principal {
   flex: 1;
   min-width: 0;
-  height: 40px;
-  padding: 0 0 0 10px;
+  height: 38px;
+  padding: 0 0 0 8px;
   text-align: left;
   font-size: 13.5px;
   color: var(--texte);
@@ -300,7 +313,7 @@ button.drive-entete-colonne:hover,
 }
 .drive-ligne-principal:focus-visible,
 .drive-ligne-externe:focus-visible {
-  outline: 2px solid var(--accent);
+  outline: 2px solid var(--rubrique-clair);
   outline-offset: -2px;
 }
 .drive-ligne-nom {
@@ -339,21 +352,29 @@ button.drive-entete-colonne:hover,
   opacity: 1;
 }
 .drive-ligne-externe:hover {
-  background: var(--accent-doux);
+  background: rgba(var(--rubrique-rgb), 0.14);
   color: var(--texte);
 }
 
-/* Icônes : teintes discrètes par famille (pas de rouge vif : graphite d'abord) */
+/* Icônes : teintes discrètes par famille (pas de rouge vif : graphite d'abord), posées sur une pastille de leur
+   propre teinte (T1). */
 .drive-icone {
   position: relative;
   display: grid;
   place-items: center;
   width: 26px;
   height: 26px;
+  border-radius: 7px;
   color: var(--texte-2);
+  background: color-mix(in srgb, currentColor 14%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, currentColor 22%, transparent);
+}
+.drive-icone > svg {
+  width: 16px;
+  height: 16px;
 }
 .drive-icone-dossier {
-  color: var(--accent-clair);
+  color: var(--rubrique-clair);
 }
 .drive-icone-pdf {
   color: #c98a86;
@@ -436,8 +457,9 @@ button.drive-entete-colonne:hover,
   height: 56px;
   margin-bottom: 6px;
   border-radius: var(--rayon);
-  background: var(--accent-doux);
-  color: var(--accent-clair);
+  color: var(--rubrique-clair);
+  background: linear-gradient(160deg, rgba(var(--rubrique-rgb), 0.3), rgba(var(--rubrique-rgb), 0.08));
+  box-shadow: inset 0 0 0 1px rgba(var(--rubrique-rgb), 0.42);
 }
 .drive-non-connecte h2 {
   font-size: 19px;

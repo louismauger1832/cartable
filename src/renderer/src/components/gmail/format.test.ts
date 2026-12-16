@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Dossier } from '../../../../shared/gmail'
-import { cheminsParents, formaterDateComplete, formaterDateListe, formaterTaille, ilYA, initiale, listePersonnes, trouverDossier } from './format'
+import { cheminsParents, formaterDateComplete, formaterDateListe, formaterTaille, ilYA, initiale, listePersonnes, TEINTES_PERSONNES, teinteDe, trouverDossier } from './format'
 
 // Dates construites en heure locale : les tests ne dépendent pas du fuseau de la machine.
 const MAINTENANT = new Date(2026, 11, 11, 16, 30).getTime() // vendredi 11 décembre 2026
@@ -60,5 +60,10 @@ describe('divers', () => {
     expect(trouverDossier(arbre, 'Label_9')).toBeNull()
     expect(cheminsParents('A/B/C')).toEqual(['A', 'A/B'])
     expect(cheminsParents('A')).toEqual([])
+  })
+  it('teinte stable par personne, prise dans la palette', () => {
+    expect(teinteDe('Mme Martin')).toBe(teinteDe('  mme martin '))
+    expect(TEINTES_PERSONNES).toContain(teinteDe('Vie scolaire'))
+    expect(TEINTES_PERSONNES).toContain(teinteDe(''))
   })
 })

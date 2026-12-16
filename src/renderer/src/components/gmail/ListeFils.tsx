@@ -1,7 +1,12 @@
 import { useState } from 'react'
 import { Inbox, LoaderCircle, Paperclip } from 'lucide-react'
 import type { ListeFils as Liste } from '../../../../shared/gmail'
-import { formaterDateComplete, formaterDateListe } from './format'
+import { formaterDateComplete, formaterDateListe, initiale, teinteDe } from './format'
+
+/** Premier expéditeur (« Mme Martin, moi » → « Mme Martin ») : pastille et couleur de la ligne. */
+function premier(expediteurs: string): string {
+  return expediteurs.split(',')[0] ?? expediteurs
+}
 
 interface Props {
   liste: Liste | null
@@ -46,20 +51,30 @@ export function ListeFils({ liste, filId, surChoix }: Props): React.JSX.Element 
     <ul className="gm-fils" role="listbox" aria-label="Mails">
       {liste.fils.map((f) => (
         <li key={f.id} role="option" aria-selected={f.id === filId}>
-          <button type="button" className={`gm-fil${f.id === filId ? ' actif' : ''}${f.nonLu ? ' non-lu' : ''}`} onClick={() => surChoix(f.id)}>
-            <span className="gm-fil-ligne">
-              <span className="gm-fil-de">
-                {f.nonLu && <span className="gm-point" aria-label="Non lu" />}
-                {f.expediteurs}
-                {f.nbMessages > 1 && <span className="gm-fil-nombre">{f.nbMessages}</span>}
-              </span>
-              <span className="gm-fil-date" title={formaterDateComplete(f.date)}>
-                {f.pieceJointe && <Paperclip size={12} aria-label="Pièce jointe" />}
-                {formaterDateListe(f.date, maintenant)}
-              </span>
+          <button
+            type="button"
+            className={`gm-fil${f.id === filId ? ' actif' : ''}${f.nonLu ? ' non-lu' : ''}`}
+            onClick={() => surChoix(f.id)}
+            style={{ ['--teinte' as string]: teinteDe(premier(f.expediteurs)) }}
+          >
+            <span className="pastille gm-fil-avatar" aria-hidden>
+              {initiale(premier(f.expediteurs))}
             </span>
-            <span className="gm-fil-objet">{f.objet}</span>
-            {f.extrait && <span className="gm-fil-extrait">{f.extrait}</span>}
+            <span className="gm-fil-corps">
+              <span className="gm-fil-ligne">
+                <span className="gm-fil-de">
+                  {f.nonLu && <span className="gm-point" aria-label="Non lu" />}
+                  {f.expediteurs}
+                  {f.nbMessages > 1 && <span className="gm-fil-nombre">{f.nbMessages}</span>}
+                </span>
+                <span className="gm-fil-date" title={formaterDateComplete(f.date)}>
+                  {f.pieceJointe && <Paperclip size={12} aria-label="Pièce jointe" />}
+                  {formaterDateListe(f.date, maintenant)}
+                </span>
+              </span>
+              <span className="gm-fil-objet">{f.objet}</span>
+              {f.extrait && <span className="gm-fil-extrait">{f.extrait}</span>}
+            </span>
           </button>
         </li>
       ))}

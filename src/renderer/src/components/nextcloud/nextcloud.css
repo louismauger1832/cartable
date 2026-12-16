@@ -1,3 +1,5 @@
+/* T1 : couleurs de la rubrique (Cloud = orchidée, posée par .rub-cloud sur le panneau, les boîtes et la carte des
+   Connecteurs) via --rubrique*. */
 /* Cloud (Nextcloud, J3c). Animations : transform et opacity seulement (240 Hz). Réutilise cours.css et drive.css. */
 
 .nc {
@@ -55,7 +57,7 @@
 }
 .nc-bandeau > svg {
   flex: none;
-  color: var(--accent-clair);
+  color: var(--rubrique-clair);
 }
 .nc-bandeau.alerte {
   background: rgba(210, 153, 34, 0.08);
@@ -105,7 +107,7 @@
   display: block;
   height: 100%;
   border-radius: inherit;
-  background: var(--accent);
+  background: var(--rubrique);
   transform-origin: left;
   transition: transform 200ms linear;
 }
@@ -136,7 +138,7 @@
   flex: 0 1 auto;
 }
 .nc-occupe {
-  color: var(--accent-clair);
+  color: var(--rubrique-clair);
 }
 .nc-zone {
   position: relative;
@@ -168,7 +170,7 @@
 }
 .nc-ligne-principal:focus-visible,
 .nc-ligne-menu:focus-visible {
-  outline: 2px solid var(--accent);
+  outline: 2px solid var(--rubrique-clair);
   outline-offset: -2px;
 }
 .nc-ligne-menu,
@@ -191,8 +193,8 @@
   background: rgba(255, 255, 255, 0.05);
 }
 .nc-etiquette.attente {
-  color: var(--accent-clair);
-  background: rgba(var(--accent-rgb), 0.16);
+  color: var(--rubrique-clair);
+  background: rgba(var(--rubrique-rgb), 0.16);
 }
 .nc-etiquette.alerte {
   color: #e3b341;
@@ -212,7 +214,7 @@
   justify-content: center;
   gap: 10px;
   border-radius: var(--rayon-moyen);
-  border: 2px dashed rgba(var(--accent-rgb), 0.7);
+  border: 2px dashed rgba(var(--rubrique-rgb), 0.7);
   background: rgba(22, 24, 28, 0.94);
   color: var(--texte);
   font-weight: 500;
@@ -224,7 +226,7 @@
   opacity: 1;
 }
 .nc-depot svg {
-  color: var(--accent-clair);
+  color: var(--rubrique-clair);
 }
 
 /* ---------- Menu d'une ligne ---------- */
@@ -234,9 +236,12 @@
   min-width: 230px;
   padding: 5px;
   border-radius: var(--rayon-moyen);
-  background: var(--carte-haute);
-  border: 1px solid var(--bordure-forte);
-  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
+  /* Verre léger (T1), sans flou : le menu apparaît en fondu + translation. */
+  background: var(--verre-fond);
+  border: 1px solid var(--verre-bord);
+  box-shadow:
+    var(--verre-reflet),
+    0 12px 32px rgba(0, 0, 0, 0.45);
 }
 .nc-menu-action {
   width: 100%;
@@ -251,7 +256,7 @@
 }
 .nc-menu-action:hover,
 .nc-menu-action:focus-visible {
-  background: var(--accent-doux);
+  background: rgba(var(--rubrique-rgb), 0.14);
   outline: none;
 }
 .nc-menu-action svg {
@@ -358,7 +363,7 @@
   user-select: text;
 }
 .nc-champ:focus {
-  border-color: rgba(var(--accent-rgb), 0.7);
+  border-color: rgba(var(--rubrique-rgb), 0.7);
 }
 .nc-champ::placeholder {
   color: var(--texte-3);
@@ -426,7 +431,7 @@
   color: var(--texte-2);
 }
 .nc-case input {
-  accent-color: var(--accent);
+  accent-color: var(--rubrique);
 }
 
 /* Page étroite (lecteur PDF côte à côte) */

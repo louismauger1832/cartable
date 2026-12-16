@@ -32,6 +32,11 @@ export function App(): React.JSX.Element {
   const mouvementReduit = useMouvementReduit()
   const compteurFps = useCompteurFps()
 
+  // Couleur de la rubrique (theme/variables.css) pour toute la fenêtre : une écriture par changement de page.
+  useEffect(() => {
+    document.documentElement.dataset.rubrique = page
+  }, [page])
+
   // Navigation demandée par le principal (clic sur la notification de mise à jour, mode capture).
   useEffect(
     () =>

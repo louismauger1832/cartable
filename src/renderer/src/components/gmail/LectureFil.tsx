@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type RefObject } from 'react'
 import { ChevronDown, Download, ExternalLink, FileText, ImageOff, LoaderCircle, Mail, MailOpen, Paperclip, RotateCw, WifiOff } from 'lucide-react'
 import type { MessageLu, PieceJointe, ResultatLecture } from '../../../../shared/gmail'
 import { CorpsMail } from './CorpsMail'
-import { formaterDateComplete, formaterDateListe, formaterTaille, initiale, listePersonnes } from './format'
+import { formaterDateComplete, formaterDateListe, formaterTaille, initiale, listePersonnes, teinteDe } from './format'
 
 function PieceJointeVue({ messageId, piece }: { messageId: string; piece: PieceJointe }): React.JSX.Element {
   const [occupe, setOccupe] = useState<'ouvrir' | 'enregistrer' | null>(null)
@@ -68,7 +68,7 @@ function MessageVue({
   return (
     <article className={`gm-message${ouvert ? ' ouvert' : ''}`}>
       <button type="button" className="gm-message-entete" onClick={() => setOuvert((o) => !o)} aria-expanded={ouvert}>
-        <span className="gm-avatar" aria-hidden>
+        <span className="pastille gm-avatar" aria-hidden style={{ ['--teinte' as string]: teinteDe(de.nom) }}>
           {initiale(de.nom)}
         </span>
         <span className="gm-message-qui">

@@ -35,6 +35,87 @@ select {
   word-spacing: 1px;
 }
 
+/* ---------- Rubriques (T1) ----------
+   La barre latérale pose data-rubrique sur <html> à chaque changement de page (jamais par image) ; une carte ou une
+   pastille peut prendre la couleur d'une autre rubrique avec la classe .rub-x (tuiles de l'Accueil, entrée Cloud). */
+html[data-rubrique='accueil'],
+.rub-accueil {
+  --rubrique: var(--rub-accueil);
+  --rubrique-clair: var(--rub-accueil-clair);
+  --rubrique-rgb: var(--rub-accueil-rgb);
+}
+html[data-rubrique='cours'],
+.rub-cours {
+  --rubrique: var(--rub-cours);
+  --rubrique-clair: var(--rub-cours-clair);
+  --rubrique-rgb: var(--rub-cours-rgb);
+}
+html[data-rubrique='gmail'],
+.rub-gmail {
+  --rubrique: var(--rub-gmail);
+  --rubrique-clair: var(--rub-gmail-clair);
+  --rubrique-rgb: var(--rub-gmail-rgb);
+}
+html[data-rubrique='agenda'],
+.rub-agenda {
+  --rubrique: var(--rub-agenda);
+  --rubrique-clair: var(--rub-agenda-clair);
+  --rubrique-rgb: var(--rub-agenda-rgb);
+}
+html[data-rubrique='drive'],
+.rub-drive {
+  --rubrique: var(--rub-drive);
+  --rubrique-clair: var(--rub-drive-clair);
+  --rubrique-rgb: var(--rub-drive-rgb);
+}
+html[data-rubrique='cloud'],
+.rub-cloud {
+  --rubrique: var(--rub-cloud);
+  --rubrique-clair: var(--rub-cloud-clair);
+  --rubrique-rgb: var(--rub-cloud-rgb);
+}
+html[data-rubrique='parametres'],
+.rub-parametres {
+  --rubrique: var(--rub-parametres);
+  --rubrique-clair: var(--rub-parametres-clair);
+  --rubrique-rgb: var(--rub-parametres-rgb);
+}
+.rub-outils {
+  --rubrique: var(--rub-outils);
+  --rubrique-clair: var(--rub-outils-clair);
+  --rubrique-rgb: var(--rub-outils-rgb);
+}
+
+/* Pastille d'icône colorée (lignes, tuiles, en-têtes) : couleur de la rubrique, ou --teinte si elle est posée
+   (couleur d'une matière, d'un professeur). Taille : --tuile par défaut. */
+.pastille {
+  --teinte-pastille: var(--teinte, var(--rubrique));
+  flex: none;
+  width: var(--tuile);
+  height: var(--tuile);
+  display: grid;
+  place-items: center;
+  border-radius: 9px;
+  color: color-mix(in srgb, var(--teinte-pastille) 58%, #fff);
+  background: linear-gradient(150deg, color-mix(in srgb, var(--teinte-pastille) 30%, transparent), color-mix(in srgb, var(--teinte-pastille) 14%, transparent));
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--teinte-pastille) 34%, transparent);
+  font-size: 12.5px;
+  font-weight: 600;
+  line-height: 1;
+}
+.pastille.petite {
+  width: var(--tuile-petite);
+  height: var(--tuile-petite);
+  border-radius: 8px;
+  font-size: 11.5px;
+}
+.pastille.grande {
+  width: 40px;
+  height: 40px;
+  border-radius: 12px;
+  font-size: 16px;
+}
+
 ::selection {
   background: rgba(var(--accent-rgb), 0.45);
   color: #fff;
@@ -160,7 +241,8 @@ button {
   height: 560px;
   margin: -280px 0 0 -280px;
   border-radius: 50%;
-  background: radial-gradient(circle, rgba(var(--accent-rgb), 0.14) 0%, rgba(var(--accent-rgb), 0.05) 38%, transparent 68%);
+  /* Teinte de la rubrique courante (changée au changement de page seulement : un seul nouveau dessin). */
+  background: radial-gradient(circle, rgba(var(--rubrique-rgb), 0.15) 0%, rgba(var(--rubrique-rgb), 0.05) 38%, transparent 68%);
   transition: opacity 300ms ease;
 }
 .curseur-halo-calque.cache .curseur-halo,
@@ -178,6 +260,20 @@ button {
   border: 1px solid var(--bordure);
   border-radius: var(--rayon);
   isolation: isolate;
+}
+/* Liseré de la rubrique : bord légèrement teinté et reflet en haut (peints une fois, rien d'animé). */
+.contenu .carte,
+.carte[class*='rub-'] {
+  border-color: color-mix(in srgb, var(--rubrique) 20%, var(--bordure));
+  box-shadow: inset 0 1px 0 rgba(var(--rubrique-rgb), 0.16);
+}
+/* Boîtes de dialogue (toute .carte role="dialog") : verre léger, sans flou. */
+.carte[role='dialog'] {
+  background: var(--verre-fond);
+  border-color: var(--verre-bord);
+  box-shadow:
+    var(--verre-reflet),
+    0 24px 60px rgba(0, 0, 0, 0.5);
 }
 .carte-eclat,
 .carte-reflet {
@@ -219,13 +315,18 @@ html.curseur-anime .carte-reflet {
   width: 560px;
   height: 560px;
   margin: -280px 0 0 -280px;
-  background: radial-gradient(closest-side, rgba(158, 180, 222, 0.95), rgba(var(--accent-rgb), 0.45) 35%, transparent 70%);
+  background: radial-gradient(
+    closest-side,
+    color-mix(in srgb, var(--rubrique-clair) 95%, transparent),
+    rgba(var(--rubrique-rgb), 0.45) 35%,
+    transparent 70%
+  );
 }
 .carte-reflet-lueur {
   width: 840px;
   height: 840px;
   margin: -420px 0 0 -420px;
-  background: radial-gradient(closest-side, rgba(var(--accent-rgb), 0.07), transparent 60%);
+  background: radial-gradient(closest-side, rgba(var(--rubrique-rgb), 0.07), transparent 60%);
 }
 
 /* Goutte liquide : seulement quand le curseur est DANS la carte (.allumee). Limitée à la carte (overflow hidden),
@@ -255,8 +356,8 @@ html.curseur-anime .carte.allumee > .carte-liquide {
   transform: translate3d(-9999px, -9999px, 0);
   background: radial-gradient(
     closest-side,
-    rgba(var(--accent-rgb), 0.24),
-    rgba(var(--accent-rgb), 0.1) 45%,
+    rgba(var(--rubrique-rgb), 0.24),
+    rgba(var(--rubrique-rgb), 0.1) 45%,
     transparent 74%
   );
 }

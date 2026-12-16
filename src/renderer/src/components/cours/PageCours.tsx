@@ -60,6 +60,22 @@ const SANS_TERMES: readonly string[] = []
 
 const apiCours = (): typeof window.cartable.cours => window.cartable.cours
 
+/** Tuile « Cloud » de l'Accueil : la page Cours s'ouvrira sur la section Cloud. */
+export function montrerCloud(): void {
+  memoireVue.cloud = true
+}
+
+/** Lettre affichée dans la pastille d'une matière (première lettre ou chiffre du nom). */
+function initiale(nom: string): string {
+  const c = nom.match(/[\p{L}\p{N}]/u)
+  return c ? c[0].toLocaleUpperCase('fr-FR') : '·'
+}
+
+/** Couleur d'une matière pour les pastilles et les teintes (variables CSS --teinte et --couleur-matiere). */
+function teinte(couleur: string): React.CSSProperties {
+  return { ['--teinte' as string]: couleur, ['--couleur-matiere' as string]: couleur }
+}
+
 /**
  * Onglet Cours : Classroom dessiné par Cartable (matières, rubriques du professeur, recherche), et la section
  * « Cloud » (Nextcloud, J3c) sous les matières, disponible même sans Google connecté.
@@ -82,8 +98,8 @@ export function PageCours(): React.JSX.Element {
           <EclatCarte />
           <nav className="cours-matieres" aria-label="Matières">
             <BoutonMatiere actif={!cloud} surClic={() => setCloud(false)} compte={0} enRetard={0}>
-              <span className="cours-matiere-icone">
-                <GraduationCap size={15} strokeWidth={1.8} />
+              <span className="pastille petite">
+                <GraduationCap size={15} strokeWidth={2} />
               </span>
               <span className="cours-matiere-textes">
                 <span className="cours-matiere-nom">Google Classroom</span>
@@ -92,7 +108,7 @@ export function PageCours(): React.JSX.Element {
           </nav>
           <EntreeCloud actif={cloud} surClic={() => setCloud(true)} />
         </aside>
-        <section className="cours-panneau">
+        <section className={`cours-panneau${cloud ? ' rub-cloud' : ''}`}>
           {cloud ? <Cloud maintenant={maintenant} /> : etat && <EtatSansDonnees etat={etat} />}
         </section>
       </div>
@@ -103,10 +119,10 @@ export function PageCours(): React.JSX.Element {
 /** Section « Cloud », sous la liste des matières et séparée d'elle par un trait. */
 function EntreeCloud({ actif, surClic }: { actif: boolean; surClic: () => void }): React.JSX.Element {
   return (
-    <div className="nc-entree">
+    <div className="nc-entree rub-cloud">
       <BoutonMatiere actif={actif} surClic={surClic} compte={0} enRetard={0}>
-        <span className="cours-matiere-icone">
-          <IconeCloud size={15} strokeWidth={1.8} />
+        <span className="pastille petite">
+          <IconeCloud size={15} strokeWidth={2} />
         </span>
         <span className="cours-matiere-textes">
           <span className="cours-matiere-nom">Cloud</span>
@@ -298,8 +314,8 @@ function Cours({
 
           <nav className="cours-matieres" aria-label="Matières">
             <BoutonMatiere actif={vue === 'tous' && !resultats && !cloud} surClic={() => setSelection('tous')} compte={totalAFaire} enRetard={0}>
-              <span className="cours-matiere-icone">
-                <ListTodo size={15} strokeWidth={1.8} />
+              <span className="pastille petite">
+                <ListTodo size={15} strokeWidth={2} />
               </span>
               <span className="cours-matiere-textes">
                 <span className="cours-matiere-nom">Tous les devoirs</span>
@@ -316,8 +332,11 @@ function Cours({
                   surClic={() => setSelection(m.id)}
                   compte={c ? c.aFaire + c.enRetard : 0}
                   enRetard={c?.enRetard ?? 0}
+                  couleur={m.couleur}
                 >
-                  <span className="cours-matiere-point" style={{ background: m.couleur }} />
+                  <span className="pastille petite" aria-hidden>
+                    {initiale(m.nom)}
+                  </span>
                   <span className="cours-matiere-textes">
                     <span className="cours-matiere-nom">{m.nom}</span>
                     <SousMatiere matiere={m} />
@@ -337,7 +356,7 @@ function Cours({
           <PiedColonne etat={etat} maintenant={maintenant} />
         </aside>
 
-        <section className="cours-panneau">
+        <section className={`cours-panneau${dansCloud ? ' rub-cloud' : ''}`}>
           {dansCloud ? (
             <Cloud maintenant={maintenant} />
           ) : (
@@ -401,16 +420,24 @@ function BoutonMatiere({
   surClic,
   compte,
   enRetard,
+  couleur,
   children
 }: {
   actif: boolean
   surClic: () => void
   compte: number
   enRetard: number
+  /** Couleur de la matière (pastille, professeur, fond actif). */
+  couleur?: string
   children: React.ReactNode
 }): React.JSX.Element {
   return (
-    <button className={`cours-matiere${actif ? ' actif' : ''}`} onClick={surClic} aria-current={actif ? 'page' : undefined}>
+    <button
+      className={`cours-matiere${actif ? ' actif' : ''}`}
+      onClick={surClic}
+      aria-current={actif ? 'page' : undefined}
+      style={couleur ? teinte(couleur) : undefined}
+    >
       {actif && <motion.span layoutId="cours-matiere-actif" className="cours-matiere-fond" transition={{ type: 'spring', stiffness: 520, damping: 42 }} />}
       {children}
       {compte > 0 && (
@@ -496,7 +523,10 @@ function Entete({
     return (
       <header className="cours-entete">
         <div className="cours-entete-ligne">
-          <div>
+          <span className="pastille grande" aria-hidden>
+            <Search size={19} strokeWidth={2} />
+          </span>
+          <div className="cours-entete-textes">
             <h1 className="cours-titre">Recherche</h1>
             <p className="cours-sous-titre-page">
               {resultats === 0 ? 'Aucun résultat' : pluriel(resultats, 'résultat')} pour « {requete.trim()} » dans toutes les matières
@@ -510,7 +540,10 @@ function Entete({
     return (
       <header className="cours-entete">
         <div className="cours-entete-ligne">
-          <div>
+          <span className="pastille grande" aria-hidden>
+            <ListTodo size={19} strokeWidth={2} />
+          </span>
+          <div className="cours-entete-textes">
             <h1 className="cours-titre">Tous les devoirs</h1>
             <p className="cours-sous-titre-page">
               {totalAFaire === 0 ? 'Rien à rendre pour l’instant' : `${pluriel(totalAFaire, 'devoir')} à rendre`} · toutes matières, triés par échéance
@@ -522,9 +555,11 @@ function Entete({
   }
   const aRendre = compte ? compte.aFaire + compte.enRetard : 0
   return (
-    <header className="cours-entete">
+    <header className="cours-entete" style={teinte(matiere.couleur)}>
       <div className="cours-entete-ligne">
-        <span className="cours-entete-point" style={{ background: matiere.couleur }} />
+        <span className="pastille grande" aria-hidden>
+          {initiale(matiere.nom)}
+        </span>
         <div className="cours-entete-textes">
           <h1 className="cours-titre">{matiere.nom}</h1>
           <p className="cours-sous-titre-page">
@@ -751,8 +786,10 @@ function VueRecherche({
       {resultats.matieres.length > 0 && (
         <Section titre="Matières" nombre={resultats.matieres.length}>
           {resultats.matieres.map((m) => (
-            <button key={m.id} className="cours-trouvee" onClick={() => voirMatiere(m.id)}>
-              <span className="cours-matiere-point" style={{ background: m.couleur }} />
+            <button key={m.id} className="cours-trouvee" onClick={() => voirMatiere(m.id)} style={teinte(m.couleur)}>
+              <span className="pastille petite" aria-hidden>
+                {initiale(m.nom)}
+              </span>
               <span className="cours-trouvee-nom">
                 <Surligne texte={m.nom} termes={termes} />
               </span>

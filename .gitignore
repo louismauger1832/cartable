@@ -16,3 +16,6 @@ CAHIER_DES_CHARGES.md
 client_secret*.json
 google-client*.json
 google-connexion*.json
+
+# Dossiers temporaires laissés par Chromium (téléchargements), jamais publiés.
+scoped_dir*/

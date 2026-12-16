@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { ChevronRight, Folder, FolderOpen, Inbox } from 'lucide-react'
 import { BOITE_RECEPTION, type ArbreGmail, type Dossier } from '../../../../shared/gmail'
-import { cheminsParents, empreinteChemin, trouverDossier } from './format'
+import { cheminsParents, empreinteChemin, teinteDe, trouverDossier } from './format'
 
 /** Seulement des empreintes : le stockage des pages n'est pas chiffré, les noms des professeurs n'y vont pas. */
 const CLE_DEPLIES = 'cartable.gmail.deplies'
@@ -32,6 +32,7 @@ function Compteur({ dossier, deplie }: { dossier: Dossier; deplie: boolean }): R
 
 function Noeud({
   dossier,
+  teinte,
   niveau,
   choisi,
   deplies,
@@ -39,6 +40,8 @@ function Noeud({
   surChoix
 }: {
   dossier: Dossier
+  /** Couleur du professeur (dossier de premier niveau), reprise par ses sous-dossiers. */
+  teinte: string
   niveau: number
   choisi: string
   deplies: Set<string>
@@ -51,7 +54,7 @@ function Noeud({
   const Icone = deplie && aEnfants ? FolderOpen : Folder
   return (
     <li>
-      <div className={`gm-dossier${actif ? ' actif' : ''}`} style={{ paddingLeft: 6 + niveau * 14 }}>
+      <div className={`gm-dossier${actif ? ' actif' : ''}`} style={{ paddingLeft: 4 + niveau * 14, ['--teinte' as string]: teinte }}>
         {aEnfants ? (
           <button type="button" className={`gm-chevron${deplie ? ' deplie' : ''}`} onClick={() => basculer(dossier.chemin)} aria-label={deplie ? 'Replier' : 'Déplier'} aria-expanded={deplie}>
             <ChevronRight size={14} />
@@ -65,7 +68,13 @@ function Noeud({
           onClick={() => (dossier.id ? surChoix(dossier.id) : basculer(dossier.chemin))}
           title={dossier.chemin}
         >
-          <Icone size={15} className="gm-dossier-icone" />
+          {niveau === 0 ? (
+            <span className="pastille petite gm-dossier-pastille" aria-hidden>
+              <Icone size={14} strokeWidth={2} />
+            </span>
+          ) : (
+            <Icone size={15} className="gm-dossier-icone" />
+          )}
           <span className="gm-dossier-nom">{dossier.nom}</span>
           <Compteur dossier={dossier} deplie={deplie} />
         </button>
@@ -73,7 +82,7 @@ function Noeud({
       {aEnfants && deplie && (
         <ul className="gm-sous-dossiers">
           {dossier.enfants.map((e) => (
-            <Noeud key={e.chemin} dossier={e} niveau={niveau + 1} choisi={choisi} deplies={deplies} basculer={basculer} surChoix={surChoix} />
+            <Noeud key={e.chemin} dossier={e} teinte={teinte} niveau={niveau + 1} choisi={choisi} deplies={deplies} basculer={basculer} surChoix={surChoix} />
           ))}
         </ul>
       )}
@@ -118,7 +127,9 @@ export function ColonneDossiers({ arbre, choisi, surChoix }: { arbre: ArbreGmail
     <nav className="gm-defilement gm-dossiers" aria-label="Dossiers Gmail">
       <div className={`gm-dossier boite${boiteActive ? ' actif' : ''}`}>
         <button type="button" className={`gm-dossier-bouton${boiteNonLus > 0 ? ' non-lu' : ''}`} onClick={() => surChoix(BOITE_RECEPTION)}>
-          <Inbox size={16} className="gm-dossier-icone" />
+          <span className="pastille petite gm-dossier-pastille" aria-hidden>
+            <Inbox size={15} strokeWidth={2} />
+          </span>
           <span className="gm-dossier-nom">Boîte de réception</span>
           {boiteNonLus > 0 && <span className="gm-compteur">{boiteNonLus}</span>}
         </button>
@@ -127,7 +138,7 @@ export function ColonneDossiers({ arbre, choisi, surChoix }: { arbre: ArbreGmail
       {arbre && arbre.libelles.length === 0 && <p className="gm-section-vide">Aucun libellé dans ton Gmail.</p>}
       <ul className="gm-arbre">
         {arbre?.libelles.map((d) => (
-          <Noeud key={d.chemin} dossier={d} niveau={0} choisi={choisi} deplies={deplies} basculer={basculer} surChoix={surChoix} />
+          <Noeud key={d.chemin} dossier={d} teinte={teinteDe(d.nom)} niveau={0} choisi={choisi} deplies={deplies} basculer={basculer} surChoix={surChoix} />
         ))}
       </ul>
     </nav>

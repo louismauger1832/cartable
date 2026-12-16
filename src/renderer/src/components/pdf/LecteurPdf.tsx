@@ -14,6 +14,7 @@ import {
   PanelLeft,
   RectangleVertical,
   Search,
+  SquareDashedMousePointer,
   X,
   ZoomIn,
   ZoomOut
@@ -24,6 +25,8 @@ import { changerMode, changerPleinEcran, fermerPdf } from './magasin'
 import { MoteurPdf, type MemoireLecteur } from './moteur'
 import { chargerDocument } from './pdfjs'
 import { Miniatures } from './Miniatures'
+import { SelecteurZone } from './selectionZone'
+import { capturerZone } from './capture'
 
 /** Position et zoom de chaque PDF ouvert, retrouvés quand le lecteur revient (changement de page, plein écran). */
 const memoires = new Map<string, MemoireLecteur>()
@@ -72,6 +75,8 @@ export default function LecteurPdf({ vue, pdf, mode, replie, pleinEcran }: Props
   const ecouteursPage = useRef(new Set<(i: number) => void>())
   const pageActuelle = useRef(0)
   const minuterieRecherche = useRef<number | undefined>(undefined)
+  const calqueCapture = useRef<HTMLDivElement>(null)
+  const minuterieMessage = useRef<number | undefined>(undefined)
 
   const [moteur, setMoteur] = useState<MoteurPdf | null>(null)
   const [nbPages, setNbPages] = useState(0)
@@ -86,6 +91,9 @@ export default function LecteurPdf({ vue, pdf, mode, replie, pleinEcran }: Props
   const [recherche, setRecherche] = useState(false)
   const [resultats, setResultats] = useState({ total: 0, actif: -1, enCours: false, requete: '' })
   const [selection, setSelection] = useState({ surligner: false, retirer: false })
+  /** Capture de zone (P1) : outil actif (tracé), rendu en cours, message bref après un échec. */
+  const [capture, setCapture] = useState<'inactive' | 'trace' | 'rendu'>('inactive')
+  const [messageCapture, setMessageCapture] = useState<string | null>(null)
 
   // Chargement du document et du moteur ; à la fermeture, la position est retenue et les surlignages écrits.
   useEffect(() => {
@@ -139,8 +147,56 @@ export default function LecteurPdf({ vue, pdf, mode, replie, pleinEcran }: Props
       setMoteur(null)
       setSelection({ surligner: false, retirer: false })
       setResultats({ total: 0, actif: -1, enCours: false, requete: '' })
+      setCapture('inactive')
     }
   }, [pdf.id, pdf.cle])
+
+  // Outil « Capturer une zone » : le tracé est géré hors de React (aucun rendu pendant le mouvement de la souris).
+  useEffect(() => {
+    if (capture !== 'trace' || !moteur || !conteneur.current || !feuille.current || !calqueCapture.current) return
+    const selecteur = new SelecteurZone({
+      conteneur: conteneur.current,
+      feuille: feuille.current,
+      calque: calqueCapture.current,
+      moteur,
+      surAnnuler: () => setCapture('inactive'),
+      surZone: (page, zone) => {
+        setCapture('rendu')
+        const c = conteneur.current
+        const r = c?.getBoundingClientRect()
+        capturerZone({
+          moteur,
+          page,
+          zone,
+          nomPdf: pdf.nom,
+          google: !pdf.cle.startsWith('nextcloud:'),
+          lecteur: r ? { x: r.left, y: r.top, width: r.width, height: r.height } : { x: 0, y: 0, width: 0, height: 0 }
+        })
+          .then((message) => {
+            if (message) montrerMessageCapture(message)
+          })
+          .finally(() => {
+            setCapture('inactive')
+            conteneur.current?.focus({ preventScroll: true })
+          })
+      }
+    })
+    selecteur.demarrer()
+    return () => selecteur.arreter()
+  }, [capture, moteur, pdf.nom, pdf.cle])
+
+  useEffect(() => () => window.clearTimeout(minuterieMessage.current), [])
+
+  const montrerMessageCapture = (message: string): void => {
+    setMessageCapture(message)
+    window.clearTimeout(minuterieMessage.current)
+    minuterieMessage.current = window.setTimeout(() => setMessageCapture(null), 5000)
+  }
+
+  const basculerCapture = (): void => {
+    setCapture((c) => (c === 'trace' ? 'inactive' : c === 'inactive' ? 'trace' : c))
+    conteneur.current?.focus({ preventScroll: true })
+  }
 
   const abonnerPage = useCallback((rappel: (i: number) => void) => {
     ecouteursPage.current.add(rappel)
@@ -193,7 +249,13 @@ export default function LecteurPdf({ vue, pdf, mode, replie, pleinEcran }: Props
     if (!moteur) return
     const dansChamp = e.target instanceof HTMLInputElement
     const ctrl = e.ctrlKey || e.metaKey
-    if (ctrl && e.key.toLowerCase() === 'f') {
+    if (ctrl && e.shiftKey && e.key.toLowerCase() === 's') {
+      e.preventDefault()
+      basculerCapture()
+    } else if (capture === 'trace' && e.key === 'Escape') {
+      e.preventDefault()
+      setCapture('inactive')
+    } else if (ctrl && e.key.toLowerCase() === 'f') {
       e.preventDefault()
       ouvrirRecherche()
     } else if (ctrl && (e.key === '+' || e.key === '=')) {
@@ -269,6 +331,14 @@ export default function LecteurPdf({ vue, pdf, mode, replie, pleinEcran }: Props
           </BoutonOutil>
         </span>
         <span className="pdf-espace" />
+        <BoutonOutil
+          titre={capture === 'trace' ? 'Annuler la capture (Échap)' : 'Capturer une zone (Ctrl Maj S)'}
+          actif={capture !== 'inactive'}
+          onClick={basculerCapture}
+          disabled={!pret || capture === 'rendu'}
+        >
+          <SquareDashedMousePointer size={16} strokeWidth={1.7} />
+        </BoutonOutil>
         <BoutonOutil titre="Rechercher (Ctrl F)" actif={recherche} onClick={() => (recherche ? fermerRecherche() : ouvrirRecherche())} disabled={!pret}>
           <Search size={16} strokeWidth={1.7} />
         </BoutonOutil>
@@ -326,9 +396,30 @@ export default function LecteurPdf({ vue, pdf, mode, replie, pleinEcran }: Props
 
       <div className="pdf-corps">
         {miniatures && moteur && <Miniatures moteur={moteur} abonnerPage={abonnerPage} />}
-        <div className="pdf-defilement" ref={conteneur} tabIndex={0} aria-label={`Document ${pdf.nom}`}>
+        <div
+          className={`pdf-defilement${capture === 'trace' ? ' pdf-capture-active' : ''}`}
+          ref={conteneur}
+          tabIndex={0}
+          aria-label={`Document ${pdf.nom}`}
+        >
           <div className="pdf-feuille" ref={feuille} />
+          <div className="pdf-capture-calque" ref={calqueCapture} aria-hidden />
         </div>
+        {capture === 'trace' && (
+          <div className="pdf-capture-aide" role="status">
+            Trace un rectangle sur une page · <kbd>Échap</kbd> pour annuler
+          </div>
+        )}
+        {capture === 'rendu' && (
+          <div className="pdf-capture-aide" role="status">
+            <LoaderCircle size={14} className="tourne" /> Capture en cours…
+          </div>
+        )}
+        {messageCapture && capture === 'inactive' && (
+          <div className="pdf-capture-aide alerte" role="alert">
+            {messageCapture}
+          </div>
+        )}
         {!pret && !erreur && (
           <div className="pdf-attente">
             <LoaderCircle size={18} className="tourne" /> Ouverture du PDF…

@@ -5,8 +5,11 @@ import { cheminIcone, cheminPreload, cheminRendu } from '../chemins'
 import log from '../journal'
 import { fenetresCachees } from '../mode'
 
-/** Crée une fenêtre Cartable : sans cadre, sécurisée, au thème graphite. */
-export function creerFenetre(nom: string, options: BrowserWindowConstructorOptions): BrowserWindow {
+/**
+ * Crée une fenêtre Cartable : sans cadre, sécurisée, au thème graphite.
+ * `preload` : « capture » pour les fenêtres de capture (P1), qui ont leur propre preload restreint.
+ */
+export function creerFenetre(nom: string, options: BrowserWindowConstructorOptions, preload: 'index' | 'capture' = 'index'): BrowserWindow {
   const fenetre = new BrowserWindow({
     frame: false,
     show: false,
@@ -16,7 +19,7 @@ export function creerFenetre(nom: string, options: BrowserWindowConstructorOptio
     paintWhenInitiallyHidden: true,
     ...options,
     webPreferences: {
-      preload: cheminPreload(),
+      preload: cheminPreload(preload),
       contextIsolation: true,
       nodeIntegration: false,
       sandbox: true,

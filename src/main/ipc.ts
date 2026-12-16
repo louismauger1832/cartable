@@ -1,4 +1,4 @@
-import { app, BrowserWindow, ipcMain, type IpcMainEvent, type IpcMainInvokeEvent } from 'electron'
+import { app, BrowserWindow, ipcMain, type IpcMainEvent, type IpcMainInvokeEvent, type WebContents } from 'electron'
 import { CANAUX } from '../shared/ipc'
 import { estOutilId } from '../shared/outils'
 import type { InfosApp } from '../shared/types'
@@ -8,12 +8,31 @@ import { ecrireReglages, lireReglages } from './reglages'
 import log from './journal'
 
 /** N'accepte que les messages venant de nos propres pages (fichier local ou serveur de dev). */
-export function expediteurValide(e: IpcMainEvent | IpcMainInvokeEvent): boolean {
+/** Fenêtres de capture (P1) : elles n'ont droit qu'aux canaux des captures, jamais aux autres. */
+const fenetresCapture = new WeakSet<WebContents>()
+export function marquerFenetreCapture(wc: WebContents): void {
+  fenetresCapture.add(wc)
+}
+
+function pageCartable(e: IpcMainEvent | IpcMainInvokeEvent): boolean {
   const url = e.senderFrame?.url ?? ''
   const urlDev = app.isPackaged ? undefined : process.env['ELECTRON_RENDERER_URL']
   const ok = url.startsWith('file://') || (urlDev !== undefined && url.startsWith(urlDev))
   if (!ok) log.warn(`IPC refusé depuis ${url}`)
   return ok
+}
+
+export function expediteurValide(e: IpcMainEvent | IpcMainInvokeEvent): boolean {
+  if (fenetresCapture.has(e.sender)) {
+    log.warn('IPC refusé depuis une fenêtre de capture')
+    return false
+  }
+  return pageCartable(e)
+}
+
+/** Canaux des captures seulement : un message d'une fenêtre de capture, depuis une page de Cartable. */
+export function expediteurCaptureValide(e: IpcMainEvent | IpcMainInvokeEvent): boolean {
+  return fenetresCapture.has(e.sender) && pageCartable(e)
 }
 
 function fenetreDe(e: IpcMainEvent | IpcMainInvokeEvent): BrowserWindow | null {

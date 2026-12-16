@@ -731,3 +731,81 @@
     transform: none;
   }
 }
+
+/* ---------- Capture d'une zone (P1) : rectangle dessiné en transform seulement (240 Hz) ---------- */
+.pdf-defilement.pdf-capture-active {
+  cursor: crosshair;
+}
+.pdf-capture-active .pdf-feuille {
+  user-select: none;
+}
+.pdf-capture-active .textLayer,
+.pdf-capture-active .textLayer :is(span, br),
+.pdf-capture-active .textLayer .endOfContent {
+  pointer-events: none;
+  cursor: crosshair;
+}
+.pdf-capture-calque {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 0;
+  height: 0;
+  pointer-events: none;
+  z-index: 3;
+  opacity: 0;
+}
+.pdf-capture-remplissage,
+.pdf-capture-bord {
+  position: absolute;
+  top: 0;
+  left: 0;
+  transform-origin: 0 0;
+  will-change: transform;
+}
+.pdf-capture-remplissage {
+  width: 1px;
+  height: 1px;
+  background: rgba(88, 116, 168, 0.16);
+}
+.pdf-capture-bord {
+  background: var(--accent-clair);
+}
+.pdf-capture-bord.h {
+  width: 1px;
+  height: 1px;
+}
+.pdf-capture-bord.v {
+  width: 1px;
+  height: 1px;
+}
+.pdf-capture-aide {
+  position: absolute;
+  left: 50%;
+  top: 12px;
+  z-index: 5;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 6px 12px;
+  border-radius: 10px;
+  background: var(--carte-haute);
+  border: 1px solid var(--bordure-forte);
+  color: var(--texte-2);
+  font-size: 12.5px;
+  white-space: nowrap;
+  pointer-events: none;
+  transform: translateX(-50%);
+  animation: google-apparition 120ms var(--courbe);
+}
+.pdf-capture-aide.alerte {
+  color: var(--texte);
+}
+.pdf-capture-aide kbd {
+  font: inherit;
+  font-size: 11px;
+  padding: 0 5px;
+  border-radius: 4px;
+  border: 1px solid var(--bordure-forte);
+  color: var(--texte-2);
+}

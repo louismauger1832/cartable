@@ -8,10 +8,10 @@
   --bordure: #262a31;
   --bordure-forte: #323844;
 
-  /* Texte */
+  /* Texte (contraste sur --carte : texte 14,9:1 ; texte-2 5,7:1 ; texte-3 4,97:1 ; 4,67:1 sur --carte-haute et le verre : tous AA) */
   --texte: #e6e8eb;
   --texte-2: #8b93a1;
-  --texte-3: #5c6370;
+  --texte-3: #808895;
 
   /* Accent */
   --accent: #5874a8;
@@ -19,7 +19,7 @@
   --accent-rgb: 88, 116, 168;
   --accent-doux: rgba(88, 116, 168, 0.14);
 
-  /* États : réservés à l'encart serveur */
+  /* États : réservés à l'état (serveur, retards, réussites) */
   --etat-ok: #3fb950;
   --etat-alerte: #d29922;
   --etat-hors-tension: #f85149;
@@ -28,14 +28,62 @@
   /* Bouton fermer de la barre de titre (convention Windows, distinct du rouge d'état) */
   --fermer-survol: #c42b1c;
 
+  /* ---------- Couleurs par rubrique (T1) ----------
+     Teintes posées autour de l'accent, saturation et clarté proches pour rester harmonieuses sur le graphite ; aucune
+     dans le rouge, l'orange ou le vert (réservés à l'état). Pour chaque rubrique :
+     - base : pastilles, liserés, dégradés (contraste ≥ 3,7:1 sur --carte, suffisant pour un élément graphique) ;
+     - clair : icônes et petits textes colorés (≥ 7,6:1 sur --carte, AA et AAA) ;
+     - rgb : la base en triplet, pour les teintes translucides rgba(var(--rub-x-rgb), a). */
+  --rub-accueil: #5874a8;
+  --rub-accueil-clair: #93abd9;
+  --rub-accueil-rgb: 88, 116, 168;
+  --rub-cours: #7566c4;
+  --rub-cours-clair: #b1a6f2;
+  --rub-cours-rgb: 117, 102, 196;
+  --rub-gmail: #bf5d8c;
+  --rub-gmail-clair: #f0a3c6;
+  --rub-gmail-rgb: 191, 93, 140;
+  --rub-agenda: #36958c;
+  --rub-agenda-clair: #7ed4c9;
+  --rub-agenda-rgb: 54, 149, 140;
+  --rub-drive: #3a8cbd;
+  --rub-drive-clair: #89c8ec;
+  --rub-drive-rgb: 58, 140, 189;
+  --rub-cloud: #9b62bd;
+  --rub-cloud-clair: #d4a9ee;
+  --rub-cloud-rgb: 155, 98, 189;
+  --rub-parametres: #6d7b94;
+  --rub-parametres-clair: #b6c2d8;
+  --rub-parametres-rgb: 109, 123, 148;
+  --rub-outils: #65808a;
+  --rub-outils-clair: #acc3cb;
+  --rub-outils-rgb: 101, 128, 138;
+  /* Pastille de notification (non-lus Gmail) : texte blanc 4,9:1. */
+  --notification: #c2417a;
+
+  /* Rubrique courante : posée par la barre latérale sur <html data-rubrique="…"> (voir global.css).
+     Par défaut (fenêtres outils) : l'accent. */
+  --rubrique: var(--accent);
+  --rubrique-clair: var(--accent-clair);
+  --rubrique-rgb: var(--accent-rgb);
+
+  /* Verre léger : fond translucide + dégradé + reflet, SANS backdrop-filter (rien n'est flouté à chaque image). */
+  --verre-fond: linear-gradient(180deg, rgba(27, 30, 37, 0.97), rgba(17, 19, 23, 0.95));
+  --verre-bord: rgba(255, 255, 255, 0.07);
+  --verre-reflet: inset 0 1px 0 rgba(255, 255, 255, 0.06);
+
   /* Mesures */
   --police: 'Outfit', 'Segoe UI', system-ui, sans-serif;
   --barre-titre: 40px;
   --barre-repliee: 64px;
   --barre-depliee: 220px;
-  --rayon: 16px;
-  --rayon-moyen: 12px;
-  --rayon-petit: 10px;
+  --rayon: 14px;
+  --rayon-moyen: 11px;
+  --rayon-petit: 9px;
+  /* Pastilles d'icônes : barre latérale, tuiles, lignes */
+  --tuile-nav: 40px;
+  --tuile: 30px;
+  --tuile-petite: 26px;
 
   /* Mouvement */
   --courbe: cubic-bezier(0.22, 1, 0.36, 1);

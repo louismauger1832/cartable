@@ -1,5 +1,6 @@
 /* Gmail natif (J3b-2 B). Animations en transform / opacity uniquement (240 Hz) ; aucun re-rendu au mouvement de la
-   souris (survol en CSS). Variables : theme/variables.css (lecture seule). */
+   souris (survol en CSS). Variables : theme/variables.css (lecture seule).
+   T1 : plus dense ; pastilles colorées pour les expéditeurs et les dossiers de professeurs (format.ts : teinteDe). */
 
 /* La page remplit le contenu du lecteur intégré (colonne flex absolue, à côté du PDF ou pleine largeur). */
 .gm-page {
@@ -8,8 +9,8 @@
   min-height: 0;
   display: flex;
   flex-direction: column;
-  gap: 14px;
-  padding: 26px 28px 24px;
+  gap: 10px;
+  padding: 20px 22px 18px;
   container-type: inline-size;
 }
 
@@ -43,8 +44,8 @@
 }
 .gm-icone-bouton {
   position: relative;
-  width: 34px;
-  height: 34px;
+  width: 32px;
+  height: 32px;
   display: grid;
   place-items: center;
   border-radius: var(--rayon-petit);
@@ -118,8 +119,8 @@
   flex: 1;
   min-height: 0;
   display: grid;
-  grid-template-columns: minmax(190px, 240px) minmax(280px, 380px) minmax(0, 1fr);
-  gap: 14px;
+  grid-template-columns: minmax(190px, 232px) minmax(300px, 400px) minmax(0, 1fr);
+  gap: 10px;
 }
 /* Page étroite (PDF ouvert à côté) : colonnes resserrées. */
 @container (max-width: 900px) {
@@ -136,8 +137,10 @@
 }
 .gm-colonne-titre {
   flex: none;
-  padding: 14px 16px 10px;
-  font-size: 14px;
+  padding: 11px 14px 9px;
+  border-radius: var(--rayon) var(--rayon) 0 0;
+  background: linear-gradient(180deg, rgba(var(--rubrique-rgb), 0.09), transparent);
+  font-size: 13.5px;
   font-weight: 600;
   white-space: nowrap;
   overflow: hidden;
@@ -154,10 +157,10 @@
 
 /* ---------- Dossiers ---------- */
 .gm-dossiers {
-  padding: 10px 8px 14px;
+  padding: 8px 6px 12px;
 }
 .gm-section {
-  margin: 16px 10px 6px;
+  margin: 12px 10px 4px;
   font-size: 11.5px;
   font-weight: 600;
   letter-spacing: 0.06em;
@@ -183,7 +186,7 @@
   display: flex;
   align-items: center;
   gap: 2px;
-  min-height: 32px;
+  min-height: 30px;
   border-radius: 9px;
 }
 .gm-dossier::before {
@@ -199,15 +202,22 @@
 .gm-dossier:hover::before {
   opacity: 1;
 }
+/* Dossier choisi : teinte du professeur (ou de la rubrique Gmail pour la boîte de réception). */
 .gm-dossier.actif {
-  background: var(--accent-doux);
+  background: color-mix(in srgb, var(--teinte, var(--rubrique)) 17%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--teinte, var(--rubrique)) 30%, transparent);
 }
 .gm-dossier.actif .gm-dossier-bouton,
 .gm-dossier.actif .gm-dossier-icone {
-  color: var(--accent-clair);
+  color: color-mix(in srgb, var(--teinte, var(--rubrique)) 40%, #fff);
 }
 .gm-dossier.boite {
-  padding-left: 6px;
+  padding-left: 4px;
+}
+.gm-dossier-pastille {
+  width: 24px;
+  height: 24px;
+  border-radius: 7px;
 }
 .gm-chevron,
 .gm-chevron-vide {
@@ -235,9 +245,9 @@
   display: flex;
   align-items: center;
   gap: 8px;
-  height: 32px;
-  padding-right: 8px;
-  font-size: 13.5px;
+  height: 30px;
+  padding-right: 6px;
+  font-size: 13px;
   color: var(--texte-2);
   text-align: left;
 }
@@ -251,7 +261,7 @@
 }
 .gm-dossier-icone {
   flex: none;
-  color: var(--texte-3);
+  color: color-mix(in srgb, var(--teinte, var(--texte-3)) 60%, var(--texte-3));
 }
 .gm-dossier-nom {
   flex: 1;
@@ -272,7 +282,7 @@
   font-weight: 600;
   font-variant-numeric: tabular-nums;
   color: #fff;
-  background: var(--accent);
+  background: var(--notification);
 }
 .gm-compteur.discret {
   color: var(--texte-2);
@@ -284,21 +294,34 @@
 .gm-fils {
   list-style: none;
   margin: 0;
-  padding: 6px;
+  padding: 5px;
 }
 .gm-fils > li {
   content-visibility: auto;
-  contain-intrinsic-size: auto 74px;
+  contain-intrinsic-size: auto 64px;
 }
 .gm-fil {
   position: relative;
   width: 100%;
-  display: grid;
-  gap: 2px;
-  padding: 10px 12px;
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 7px 9px;
   border-radius: var(--rayon-petit);
   text-align: left;
   color: var(--texte-2);
+}
+/* Pastille de l'expéditeur : ronde, couleur stable par personne. */
+.gm-fil-avatar {
+  position: relative;
+  margin-top: 2px;
+  border-radius: 50%;
+}
+.gm-fil-corps {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  gap: 1px;
 }
 .gm-fil::before {
   content: '';
@@ -314,11 +337,8 @@
   opacity: 1;
 }
 .gm-fil.actif {
-  background: var(--accent-doux);
-  box-shadow: inset 0 0 0 1px rgba(var(--accent-rgb), 0.3);
-}
-.gm-fil + .gm-fil {
-  margin-top: 2px;
+  background: rgba(var(--rubrique-rgb), 0.14);
+  box-shadow: inset 0 0 0 1px rgba(var(--rubrique-rgb), 0.32);
 }
 .gm-fil-ligne {
   display: flex;
@@ -331,7 +351,7 @@
   display: flex;
   align-items: center;
   gap: 7px;
-  font-size: 13.5px;
+  font-size: 13px;
   color: var(--texte);
   overflow: hidden;
   text-overflow: ellipsis;
@@ -347,7 +367,7 @@
   width: 7px;
   height: 7px;
   border-radius: 50%;
-  background: var(--accent-clair);
+  background: var(--rubrique-clair);
 }
 .gm-fil-nombre {
   flex: none;
@@ -365,11 +385,11 @@
   font-variant-numeric: tabular-nums;
 }
 .gm-fil.non-lu .gm-fil-date {
-  color: var(--accent-clair);
+  color: var(--rubrique-clair);
 }
 .gm-fil-objet,
 .gm-fil-extrait {
-  font-size: 13px;
+  font-size: 12px;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -396,7 +416,7 @@
   flex-direction: column;
 }
 .gm-lecture-defilement {
-  padding: 20px 22px 26px;
+  padding: 16px 18px 22px;
   /* Largeur du mail constante : l'apparition de la barre ne doit pas changer sa hauteur. */
   scrollbar-gutter: stable;
   animation: gm-apparaitre 180ms var(--courbe) both;
@@ -444,8 +464,8 @@
   width: 100%;
   display: flex;
   align-items: center;
-  gap: 12px;
-  padding: 11px 14px;
+  gap: 11px;
+  padding: 9px 12px;
   text-align: left;
 }
 .gm-message-entete::before {
@@ -460,18 +480,12 @@
 .gm-message-entete:hover::before {
   opacity: 1;
 }
+/* Avatar de l'expéditeur : pastille ronde (.pastille, couleur par personne). */
 .gm-avatar {
-  flex: none;
   width: 32px;
   height: 32px;
-  display: grid;
-  place-items: center;
   border-radius: 50%;
-  font-size: 14px;
-  font-weight: 600;
-  color: var(--accent-clair);
-  background: rgba(var(--accent-rgb), 0.16);
-  border: 1px solid rgba(var(--accent-rgb), 0.3);
+  font-size: 13.5px;
 }
 .gm-message-qui {
   flex: 1;
@@ -509,7 +523,7 @@
   color: var(--texte-3);
 }
 .gm-message-contenu {
-  padding: 0 14px 14px;
+  padding: 0 12px 12px;
   animation: gm-apparaitre 160ms var(--courbe) both;
 }
 .gm-images {

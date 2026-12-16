@@ -50,6 +50,7 @@
   border-radius: 50%;
   background: var(--texte-3);
 }
+/* Statut « connecté » : signal d'état, garde l'accent quelle que soit la rubrique (T1). */
 .cx-statut.connecte {
   color: var(--accent-clair);
   border-color: rgba(var(--accent-rgb), 0.35);
@@ -97,7 +98,7 @@
 .cx-attente .cx-tourne {
   flex: none;
   margin-top: 2px;
-  color: var(--accent-clair);
+  color: var(--rubrique-clair);
 }
 
 /* Aide « Comment obtenir ce fichier ? » */
@@ -111,7 +112,7 @@
 }
 .cx-aide summary {
   cursor: pointer;
-  color: var(--accent-clair);
+  color: var(--rubrique-clair);
   font-weight: 500;
 }
 .cx-aide ol {
@@ -142,7 +143,7 @@
   margin-top: 2px;
 }
 .cx-message.ok .cx-message-icone {
-  color: var(--accent-clair);
+  color: var(--rubrique-clair);
 }
 .cx-message.erreur .cx-message-icone {
   color: var(--etat-alerte);

@@ -2,6 +2,23 @@
 
 Toutes les versions de Cartable, de la plus récente à la plus ancienne.
 
+## 0.4.0 · 16/12/2026
+
+Nouveau thème et capture dans le lecteur PDF.
+
+### Nouveautés
+
+- **Nouveau thème** : une couleur par rubrique (Accueil, Cours, Gmail, Agenda, Drive, Cloud), icônes de la barre dans
+  des pastilles colorées plus serrées, listes plus denses, léger effet verre sur la barre et les panneaux.
+- **Accueil en tableau de bord** : Aujourd'hui, À suivre, Gmail, Drive, Cloud et Serveur, chaque tuile mène à sa page.
+- **Cours et Gmail** : pastilles colorées pour les matières, les professeurs et les expéditeurs.
+- **Capture dans le lecteur PDF** (bouton ou Ctrl+Maj+S) : trace un rectangle, la zone s'ouvre nette dans une petite
+  fenêtre toujours au premier plan, à déplacer où tu veux ; zoom à la molette, copier, enregistrer en PNG, punaise.
+
+### Sécurité
+
+- Les fenêtres de capture n'ont accès qu'à leur image : rien d'autre de Cartable.
+
 ## 0.3.0 · 16/12/2026
 
 Google, Nextcloud et données chiffrées.

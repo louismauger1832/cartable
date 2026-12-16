@@ -86,7 +86,7 @@ export function CarteNextcloud(): React.JSX.Element {
   const sansChiffrement = etat !== null && !etat.chiffrementDisponible
 
   return (
-    <section className="carte bloc cx-carte">
+    <section className="carte bloc cx-carte rub-cloud">
       <EclatCarte />
       <div className="bloc-entete">
         <div className="bloc-icone">

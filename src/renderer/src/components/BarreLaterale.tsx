@@ -7,8 +7,12 @@ import { ServerBadge } from './ServerBadge'
 import { PanneauServeur } from './serveur/PanneauServeur'
 import { useServeur } from './serveur/useServeur'
 import { useNonLusGmail } from './gmail/useGmail'
+import { surAller } from './agenda/aller'
 
 type Icone = ComponentType<LucideProps>
+
+/** Couleur de rubrique (theme/variables.css) : classe .rub-<id> sur l'item, et data-rubrique sur <html> pour la page active. */
+type Rubrique = PageId | 'outils'
 
 const ONGLETS: Array<{ id: PageId; libelle: string; icone: Icone }> = [
   { id: 'accueil', libelle: 'Accueil', icone: House },
@@ -28,10 +32,11 @@ const OUTILS_NAV: Array<{ id: OutilId; libelle: string; icone: Icone }> = [
 const RESSORT_BARRE = { type: 'spring', stiffness: 420, damping: 36, mass: 0.8 } as const
 const RESSORT_INDICATEUR = { type: 'spring', stiffness: 500, damping: 38 } as const
 const DECALAGE_REPLIE = -156 // 64 − 220 : le fond (220 px) est décalé pour n'en montrer que 64 px
-const RAYON_ITEM = 10
+const RAYON_ITEM = 12
 
 interface ItemProps {
   libelle: string
+  rubrique: Rubrique
   icone: Icone
   deplie: boolean
   actif?: boolean
@@ -41,23 +46,25 @@ interface ItemProps {
   onClick: () => void
 }
 
-function Item({ libelle, icone: IconeItem, deplie, actif = false, externe = false, pastille = null, onClick }: ItemProps): React.JSX.Element {
+function Item({ libelle, rubrique, icone: IconeItem, deplie, actif = false, externe = false, pastille = null, onClick }: ItemProps): React.JSX.Element {
   const aimant = useMagnetique<HTMLSpanElement>()
   return (
     <button
-      className={`nav-item${actif ? ' actif' : ''}`}
+      className={`nav-item rub-${rubrique}${actif ? ' actif' : ''}`}
       onClick={onClick}
       title={deplie ? undefined : libelle}
       aria-label={libelle}
       aria-current={actif ? 'page' : undefined}
     >
-      {/* Fonds animés en « layout » motion (FLIP : transform uniquement) quand l'item passe de 44 à 200 px. */}
+      {/* Fonds animés en « layout » motion (FLIP : transform uniquement) quand l'item passe de 44 à 200 px.
+          La pastille colorée (.nav-tuile, 40 px) est dans l'icône : elle suit l'effet magnétique avec elle. */}
       <motion.span layout className="nav-item-survol" style={{ borderRadius: RAYON_ITEM }} transition={RESSORT_BARRE} />
       {actif && (
         <motion.span layoutId="nav-actif" className="nav-actif-fond" style={{ borderRadius: RAYON_ITEM }} transition={RESSORT_INDICATEUR} />
       )}
       <motion.span ref={aimant.ref} className="nav-icone" style={aimant.style}>
-        <IconeItem size={20} strokeWidth={1.7} />
+        <span className="nav-tuile" aria-hidden />
+        <IconeItem size={20} strokeWidth={2.1} />
         {pastille ? <span className="nav-pastille">{pastille > 99 ? '99+' : pastille}</span> : null}
       </motion.span>
       <motion.span
@@ -133,6 +140,20 @@ export function BarreLaterale({ page, surPage }: Props): React.JSX.Element {
     setPanneauServeur((o) => !o)
   }
 
+  // Tuiles de l'Accueil : aller à une page, ou ouvrir le panneau du serveur.
+  const serveurInconnu = serveur.etat === 'inconnu'
+  useEffect(
+    () =>
+      surAller((d) => {
+        if (d !== 'serveur') return surPage(d)
+        if (serveurInconnu) return surPage('parametres')
+        window.clearTimeout(minuterie.current)
+        setDeplie(false)
+        setPanneauServeur(true)
+      }),
+    [surPage, serveurInconnu]
+  )
+
   const ouvrirOutil = (id: OutilId): void => {
     void window.cartable.outils.ouvrir(id)
   }
@@ -158,14 +179,14 @@ export function BarreLaterale({ page, surPage }: Props): React.JSX.Element {
 
         <div className="nav-groupe">
           {ONGLETS.map((o) => (
-            <Item key={o.id} libelle={o.libelle} icone={o.icone} deplie={deplie} actif={page === o.id} pastille={o.id === 'gmail' ? nonLus : null} onClick={() => surPage(o.id)} />
+            <Item key={o.id} libelle={o.libelle} rubrique={o.id} icone={o.icone} deplie={deplie} actif={page === o.id} pastille={o.id === 'gmail' ? nonLus : null} onClick={() => surPage(o.id)} />
           ))}
         </div>
 
         <div className="nav-espace" />
 
         <div className="nav-titre">
-          <span className="nav-titre-trait" />
+          <motion.span className="nav-titre-trait" initial={false} animate={{ opacity: deplie ? 0 : 1 }} transition={{ duration: 0.12 }} />
           <motion.span
             className="nav-titre-trait-long"
             initial={false}
@@ -183,14 +204,14 @@ export function BarreLaterale({ page, surPage }: Props): React.JSX.Element {
         </div>
         <div className="nav-groupe">
           {OUTILS_NAV.map((o) => (
-            <Item key={o.id} libelle={o.libelle} icone={o.icone} deplie={deplie} externe onClick={() => ouvrirOutil(o.id)} />
+            <Item key={o.id} libelle={o.libelle} rubrique="outils" icone={o.icone} deplie={deplie} externe onClick={() => ouvrirOutil(o.id)} />
           ))}
         </div>
 
         <Separateur deplie={deplie} />
 
         <div className="nav-groupe">
-          <Item libelle="Paramètres" icone={Settings} deplie={deplie} actif={page === 'parametres'} onClick={() => surPage('parametres')} />
+          <Item libelle="Paramètres" rubrique="parametres" icone={Settings} deplie={deplie} actif={page === 'parametres'} onClick={() => surPage('parametres')} />
         </div>
       </nav>
       {/* Hors de <nav> dans l'arbre React : survoler le panneau ne déplie pas la barre. */}

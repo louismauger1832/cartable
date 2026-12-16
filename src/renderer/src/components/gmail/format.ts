@@ -60,6 +60,22 @@ export function initiale(nom: string): string {
   return m ? m[0].toLocaleUpperCase('fr-FR') : '?'
 }
 
+/**
+ * Couleur stable d'une personne ou d'un dossier (T1 : pastilles des expéditeurs et des dossiers de professeurs).
+ * Teintes du thème, sans rouge, orange ni vert (réservés à l'état). Empreinte FNV-1a du texte normalisé.
+ */
+export const TEINTES_PERSONNES: readonly string[] = ['#6b8fd6', '#4fa3a5', '#a070c8', '#5aa0d0', '#b5799e', '#8a96a8', '#7566c4', '#bf5d8c']
+
+export function teinteDe(texte: string): string {
+  const t = texte.trim().toLocaleLowerCase('fr-FR')
+  let h = 0x811c9dc5
+  for (let i = 0; i < t.length; i++) {
+    h ^= t.charCodeAt(i)
+    h = Math.imul(h, 0x01000193)
+  }
+  return TEINTES_PERSONNES[(h >>> 0) % TEINTES_PERSONNES.length]
+}
+
 /** « Louis, Parents et 2 autres ». */
 export function listePersonnes(personnes: Personne[], max = 3): string {
   const noms = personnes.map((p) => p.nom || p.adresse)

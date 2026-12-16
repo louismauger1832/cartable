@@ -54,7 +54,9 @@ function Colonne({ espace, surEspace }: { espace: EspaceDrive; surEspace: (e: Es
         const Icone = ICONES_ESPACES[e]
         return (
           <button key={e} className={`drive-espace${e === espace ? ' actif' : ''}`} aria-current={e === espace ? 'page' : undefined} onClick={() => surEspace(e)}>
-            <Icone size={17} strokeWidth={1.7} />
+            <span className="pastille petite" aria-hidden>
+              <Icone size={15} strokeWidth={2} />
+            </span>
             <span>{NOMS_ESPACES[e]}</span>
           </button>
         )

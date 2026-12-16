@@ -1,14 +1,16 @@
 import { useMemo } from 'react'
 import { BookOpenCheck, CalendarClock, ClipboardCheck, Plus } from 'lucide-react'
 import { construireASuivre, dateCourte, dateLongue, JOURS_A_SUIVRE, salutation } from '../../../shared/agenda'
-import { EclatCarte } from '../components/EclatCarte'
 import { BadgeEcheance, EtatConnexion, IndicateurMaj } from '../components/agenda/Commun'
 import { useAgenda, useHorloge } from '../components/agenda/useAgenda'
+import { aller } from '../components/agenda/aller'
+import { Tuile, TuileAujourdhui, TuileCloud, TuileDrive, TuileGmail, TuileServeur } from '../components/agenda/TuilesAccueil'
 import '../components/agenda/agenda.css'
 
 /**
- * Accueil (page affichée au lancement, J3b-2 C) : bonjour, date du jour, cadre « À suivre » = évaluations des
- * 14 prochains jours + devoirs Classroom à rendre (si le cache du module Cours est disponible).
+ * Accueil (page affichée au lancement) en tableau de bord (T1) : bonjour et date, puis des tuiles qui mènent chacune
+ * à sa page : la journée (cours, évaluations, devoirs du jour), « À suivre » (évaluations des 14 prochains jours +
+ * devoirs Classroom à rendre), Gmail, Drive, Cloud et serveur.
  */
 export function Accueil(): React.JSX.Element {
   const etat = useAgenda()
@@ -21,25 +23,27 @@ export function Accueil(): React.JSX.Element {
   const api = window.cartable.agenda
 
   return (
-    <div className="page">
-      <div className="ag-accueil">
-        <header className="ag-entete">
-          <div>
-            <h1 className="ag-bonjour">{salutation(maintenant)}</h1>
-            <p className="ag-date-jour">{dateLongue(aujourdhui)}</p>
-          </div>
-          {etat && <IndicateurMaj etat={etat} maintenant={maintenant} />}
-        </header>
+    <div className="page ac-page">
+      <header className="ac-entete">
+        <div>
+          <h1 className="ag-bonjour">{salutation(maintenant)}</h1>
+          <p className="ag-date-jour">{dateLongue(aujourdhui)}</p>
+        </div>
+        {etat && <IndicateurMaj etat={etat} maintenant={maintenant} />}
+      </header>
 
-        <section className="carte ag-carte ag-a-suivre">
-          <EclatCarte />
-          <h2 className="ag-carte-titre">
-            <CalendarClock size={18} />À suivre
-            <span className="ag-compte">
-              {avecDevoirs ? 'Évaluations et devoirs' : 'Évaluations'} des {JOURS_A_SUIVRE} prochains jours
-            </span>
-          </h2>
+      <div className="ac-grille">
+        <TuileAujourdhui etat={etat} maintenant={maintenant} aujourdhui={aujourdhui} />
 
+        <Tuile
+          rubrique="accueil"
+          icone={CalendarClock}
+          titre="À suivre"
+          note={`${avecDevoirs ? 'Évaluations et devoirs' : 'Évaluations'} · ${JOURS_A_SUIVRE} jours`}
+          destination="agenda"
+          ouvrir="Ouvrir l’Agenda"
+          className="ac-a-suivre ag-a-suivre"
+        >
           {etat && etat.connexion !== 'connecte' ? (
             <EtatConnexion connexion={etat.connexion} />
           ) : (
@@ -59,14 +63,17 @@ export function Accueil(): React.JSX.Element {
                         type="button"
                         className="ag-ligne"
                         title={e.type === 'evaluation' ? 'Voir dans l’Agenda' : 'Voir dans Cours'}
-                        onClick={() => void api.ouvrirPage(e.type === 'evaluation' ? 'agenda' : 'cours')}
+                        onClick={() => aller(e.type === 'evaluation' ? 'agenda' : 'cours')}
                       >
                         <span className="ag-ligne-date">
                           {dateCourte(e.date)}
                           {e.type === 'devoir' && e.heure ? ` · ${e.heure}` : ''}
                         </span>
-                        <span className={`ag-type ${e.type}`} aria-label={e.type === 'evaluation' ? 'Évaluation' : 'Devoir'}>
-                          {e.type === 'evaluation' ? <ClipboardCheck size={16} /> : <BookOpenCheck size={16} />}
+                        <span
+                          className={`pastille petite ag-type ${e.type} ${e.type === 'evaluation' ? 'rub-agenda' : 'rub-cours'}`}
+                          aria-label={e.type === 'evaluation' ? 'Évaluation' : 'Devoir'}
+                        >
+                          {e.type === 'evaluation' ? <ClipboardCheck size={14} strokeWidth={2} /> : <BookOpenCheck size={14} strokeWidth={2} />}
                         </span>
                         <span className="ag-ligne-texte">
                           {e.matiere && <span className="ag-ligne-matiere">{e.matiere}</span>}
@@ -86,7 +93,12 @@ export function Accueil(): React.JSX.Element {
               </div>
             </>
           )}
-        </section>
+        </Tuile>
+
+        <TuileGmail />
+        <TuileDrive />
+        <TuileCloud />
+        <TuileServeur />
       </div>
     </div>
   )

@@ -1,4 +1,5 @@
-/* Onglet Cours (Classroom natif, J3b-2 A). Animations : transform et opacity seulement (240 Hz). */
+/* Onglet Cours (Classroom natif, J3b-2 A). Animations : transform et opacity seulement (240 Hz).
+   T1 : plus dense, pastilles colorées (matières, rubrique Cours, Cloud) ; couleurs : theme/variables.css. */
 
 .cours {
   position: absolute;
@@ -9,9 +10,9 @@
 .cours-grille {
   height: 100%;
   display: grid;
-  grid-template-columns: 252px minmax(0, 1fr);
-  gap: 18px;
-  padding: 20px 24px 20px 20px;
+  grid-template-columns: 248px minmax(0, 1fr);
+  gap: 14px;
+  padding: 16px 18px 16px 16px;
 }
 .cours-centre {
   display: grid;
@@ -32,13 +33,13 @@
   display: flex;
   flex-direction: column;
   min-height: 0;
-  padding: 12px 10px 8px;
+  padding: 10px 8px 6px;
 }
 .cours-recherche {
   position: relative;
   display: flex;
   align-items: center;
-  margin: 0 2px 10px;
+  margin: 0 2px 8px;
 }
 .cours-recherche-icone {
   position: absolute;
@@ -48,7 +49,7 @@
 }
 .cours-recherche-champ {
   width: 100%;
-  height: 36px;
+  height: 34px;
   padding: 0 32px 0 34px;
   border-radius: var(--rayon-petit);
   border: 1px solid var(--bordure);
@@ -87,11 +88,11 @@
   overflow-y: auto;
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: 1px;
   padding: 0 2px;
 }
 .cours-colonne-titre {
-  margin: 14px 10px 6px;
+  margin: 12px 10px 4px;
   font-size: 11px;
   font-weight: 500;
   letter-spacing: 0.08em;
@@ -108,8 +109,8 @@
   display: flex;
   align-items: center;
   gap: 10px;
-  min-height: 42px;
-  padding: 6px 10px;
+  min-height: 38px;
+  padding: 5px 8px 5px 6px;
   border-radius: var(--rayon-petit);
   color: var(--texte-2);
   text-align: left;
@@ -132,27 +133,15 @@
 .cours-matiere.actif {
   color: var(--texte);
 }
+/* Fond de l'entrée active : couleur de la matière (sinon de la rubrique : Cours, Cloud). */
 .cours-matiere-fond {
+  --teinte-fond: var(--couleur-matiere, var(--rubrique));
   position: absolute;
   inset: 0;
   border-radius: inherit;
-  background: linear-gradient(90deg, rgba(var(--accent-rgb), 0.24), rgba(var(--accent-rgb), 0.08));
-  box-shadow: inset 0 0 0 1px rgba(var(--accent-rgb), 0.32);
+  background: linear-gradient(90deg, color-mix(in srgb, var(--teinte-fond) 26%, transparent), color-mix(in srgb, var(--teinte-fond) 7%, transparent));
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--teinte-fond) 38%, transparent);
   z-index: -1;
-}
-.cours-matiere-icone {
-  flex: none;
-  width: 20px;
-  display: grid;
-  place-items: center;
-  color: var(--accent-clair);
-}
-.cours-matiere-point {
-  flex: none;
-  width: 10px;
-  height: 10px;
-  margin: 0 5px;
-  border-radius: 50%;
 }
 .cours-matiere-textes {
   flex: 1;
@@ -168,9 +157,10 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+/* Professeur : teinté de la couleur de sa matière (≥ 4,5:1 sur la carte pour toute la palette des matières). */
 .cours-matiere-section {
   font-size: 11.5px;
-  color: var(--texte-3);
+  color: color-mix(in srgb, var(--couleur-matiere, var(--texte-3)) 42%, var(--texte-2));
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -186,8 +176,8 @@
   font-size: 11.5px;
   font-weight: 600;
   font-variant-numeric: tabular-nums;
-  color: var(--accent-clair);
-  background: rgba(var(--accent-rgb), 0.16);
+  color: var(--rubrique-clair);
+  background: rgba(var(--rubrique-rgb), 0.2);
 }
 .cours-compteur.retard {
   color: #f0a2a2;
@@ -266,28 +256,27 @@
   color: var(--texte-3);
 }
 
+/* En-tête : bandeau teinté (couleur de la matière, sinon de la rubrique), dégradé doux vers la droite. */
 .cours-entete {
+  --teinte-entete: var(--teinte, var(--rubrique));
   flex: none;
-  padding: 4px 4px 14px;
+  margin-bottom: 10px;
+  padding: 10px 14px 10px 10px;
+  border-radius: var(--rayon);
+  background: linear-gradient(100deg, color-mix(in srgb, var(--teinte-entete) 17%, transparent), color-mix(in srgb, var(--teinte-entete) 3%, transparent) 70%);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--teinte-entete) 18%, transparent);
 }
 .cours-entete-ligne {
   display: flex;
   align-items: center;
-  gap: 14px;
-}
-.cours-entete-point {
-  flex: none;
-  width: 14px;
-  height: 14px;
-  border-radius: 50%;
-  box-shadow: 0 0 0 4px rgba(255, 255, 255, 0.04);
+  gap: 12px;
 }
 .cours-entete-textes {
   flex: 1;
   min-width: 0;
 }
 .cours-titre {
-  font-size: 24px;
+  font-size: 21px;
   font-weight: 600;
   letter-spacing: -0.01em;
   overflow: hidden;
@@ -295,8 +284,8 @@
   white-space: nowrap;
 }
 .cours-sous-titre-page {
-  margin-top: 2px;
-  font-size: 13px;
+  margin-top: 1px;
+  font-size: 12.5px;
   color: var(--texte-2);
 }
 .cours-onglets {
@@ -328,8 +317,8 @@
   position: absolute;
   inset: 0;
   border-radius: inherit;
-  background: rgba(var(--accent-rgb), 0.22);
-  box-shadow: inset 0 0 0 1px rgba(var(--accent-rgb), 0.35);
+  background: rgba(var(--rubrique-rgb), 0.24);
+  box-shadow: inset 0 0 0 1px rgba(var(--rubrique-rgb), 0.38);
   z-index: -1;
 }
 .cours-onglet-nombre {
@@ -338,19 +327,19 @@
   font-variant-numeric: tabular-nums;
 }
 .cours-onglet.actif .cours-onglet-nombre {
-  color: var(--accent-clair);
+  color: var(--rubrique-clair);
 }
 
 .cours-defilement {
   flex: 1;
   min-height: 0;
   overflow-y: auto;
-  padding: 2px 6px 24px 2px;
+  padding: 2px 4px 20px 2px;
 }
 .cours-contenu {
   display: flex;
   flex-direction: column;
-  gap: 16px;
+  gap: 12px;
 }
 .cours-chargement {
   display: flex;
@@ -372,20 +361,30 @@
 
 /* ---------- Sections (cartes) et lignes ---------- */
 .cours-section {
-  padding: 14px 8px 8px;
+  padding: 10px 6px 6px;
 }
 .cours-section-titre {
   display: flex;
   align-items: center;
-  gap: 10px;
-  margin: 0 12px 8px;
+  gap: 8px;
+  margin: 0 10px 6px;
   font-size: 13px;
   font-weight: 600;
   letter-spacing: 0.02em;
   color: var(--texte-2);
 }
+.cours-section-titre::before {
+  content: '';
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--rubrique-clair);
+}
 .cours-section.retard .cours-section-titre {
   color: #f0a2a2;
+}
+.cours-section.retard .cours-section-titre::before {
+  background: var(--etat-hors-tension);
 }
 .cours-section-nombre {
   font-size: 11.5px;
@@ -402,13 +401,13 @@
   border-radius: var(--rayon-moyen);
   /* Lignes hors écran non dessinées (listes longues). */
   content-visibility: auto;
-  contain-intrinsic-size: auto 58px;
+  contain-intrinsic-size: auto 48px;
 }
 .cours-ligne + .cours-ligne::after {
   content: '';
   position: absolute;
-  left: 58px;
-  right: 12px;
+  left: 50px;
+  right: 10px;
   top: 0;
   height: 1px;
   background: rgba(38, 42, 49, 0.7);
@@ -420,10 +419,10 @@
   position: relative;
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: 10px;
   width: 100%;
-  min-height: 58px;
-  padding: 8px 12px;
+  min-height: 48px;
+  padding: 6px 10px;
   border-radius: inherit;
   text-align: left;
   color: var(--texte);
@@ -444,24 +443,29 @@
 }
 .cours-ligne-icone {
   flex: none;
-  width: 34px;
-  height: 34px;
+  width: var(--tuile);
+  height: var(--tuile);
   display: grid;
   place-items: center;
-  border-radius: 10px;
-  color: var(--couleur-matiere);
-  background: color-mix(in srgb, var(--couleur-matiere) 15%, transparent);
-  border: 1px solid color-mix(in srgb, var(--couleur-matiere) 30%, transparent);
+  border-radius: 9px;
+  color: color-mix(in srgb, var(--couleur-matiere) 62%, #fff);
+  background: linear-gradient(150deg, color-mix(in srgb, var(--couleur-matiere) 30%, transparent), color-mix(in srgb, var(--couleur-matiere) 12%, transparent));
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--couleur-matiere) 34%, transparent);
+}
+/* Supports (cours, documents) : pastille plus calme que les devoirs. */
+.cours-ligne-icone.support {
+  color: color-mix(in srgb, var(--couleur-matiere) 50%, var(--texte));
+  background: color-mix(in srgb, var(--couleur-matiere) 12%, transparent);
 }
 .cours-ligne-textes {
   flex: 1;
   min-width: 0;
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: 1px;
 }
 .cours-ligne-titre {
-  font-size: 14px;
+  font-size: 13.5px;
   font-weight: 500;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -471,15 +475,16 @@
   display: flex;
   align-items: center;
   flex-wrap: wrap;
-  gap: 4px 12px;
-  font-size: 12.5px;
+  gap: 2px 10px;
+  font-size: 12px;
   color: var(--texte-2);
 }
 .cours-ligne-matiere {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  color: var(--texte);
+  font-weight: 500;
+  color: color-mix(in srgb, var(--couleur-matiere) 45%, var(--texte));
 }
 .cours-ligne-matiere::before {
   content: '';
@@ -495,7 +500,7 @@
   color: var(--texte-3);
 }
 .cours-proche {
-  color: var(--accent-clair);
+  color: var(--rubrique-clair);
   font-weight: 500;
 }
 .cours-chevron {
@@ -510,16 +515,16 @@
 /* États */
 .cours-etat {
   flex: none;
-  padding: 3px 10px;
+  padding: 2px 9px;
   border-radius: 999px;
-  font-size: 12px;
+  font-size: 11.5px;
   font-weight: 500;
   white-space: nowrap;
   font-variant-numeric: tabular-nums;
 }
 .cours-etat.etat-a-faire {
-  color: var(--accent-clair);
-  background: rgba(var(--accent-rgb), 0.14);
+  color: var(--rubrique-clair);
+  background: rgba(var(--rubrique-rgb), 0.16);
 }
 .cours-etat.etat-en-retard {
   color: #f0a2a2;
@@ -537,7 +542,7 @@
 
 /* Détail d'une ligne */
 .cours-ligne-detail {
-  padding: 2px 14px 14px 58px;
+  padding: 2px 12px 12px 50px;
 }
 .cours-description {
   margin: 4px 0 12px;
@@ -611,7 +616,7 @@
 }
 .cours-plus {
   align-self: flex-start;
-  margin: 6px 0 4px 58px;
+  margin: 4px 0 2px 50px;
   height: 30px;
   padding: 0 12px;
   border-radius: 8px;
@@ -651,8 +656,8 @@
   min-width: 0;
   display: flex;
   align-items: center;
-  gap: 10px;
-  padding: 8px 10px;
+  gap: 9px;
+  padding: 6px 9px;
   text-align: left;
   color: var(--texte);
   isolation: isolate;
@@ -671,15 +676,17 @@
 .cours-pj-dehors:hover::before {
   opacity: 1;
 }
+/* Fichiers Drive et PDF : couleur de la rubrique Drive. */
 .cours-pj-icone {
   flex: none;
-  width: 30px;
-  height: 30px;
+  width: 28px;
+  height: 28px;
   display: grid;
   place-items: center;
   border-radius: 8px;
-  color: var(--accent-clair);
-  background: rgba(var(--accent-rgb), 0.14);
+  color: var(--rub-drive-clair);
+  background: rgba(var(--rub-drive-rgb), 0.18);
+  box-shadow: inset 0 0 0 1px rgba(var(--rub-drive-rgb), 0.26);
 }
 .cours-pj-icone.type-youtube {
   color: #f0a2a2;
@@ -754,9 +761,9 @@
   display: grid;
   place-items: center;
   border-radius: 20px;
-  color: var(--accent-clair);
-  background: linear-gradient(160deg, rgba(var(--accent-rgb), 0.28), rgba(var(--accent-rgb), 0.08));
-  box-shadow: inset 0 0 0 1px rgba(var(--accent-rgb), 0.4);
+  color: var(--rubrique-clair);
+  background: linear-gradient(160deg, rgba(var(--rubrique-rgb), 0.3), rgba(var(--rubrique-rgb), 0.08));
+  box-shadow: inset 0 0 0 1px rgba(var(--rubrique-rgb), 0.42);
 }
 .cours-vide-titre {
   font-size: 22px;
@@ -790,7 +797,7 @@
   display: flex;
   align-items: flex-start;
   gap: 10px;
-  padding: 0 4px 12px;
+  padding: 0 4px 10px;
 }
 /* Deux rangées au plus, puis défilement à la molette. */
 .cours-barre-liste {
@@ -807,17 +814,17 @@
   align-items: center;
   gap: 7px;
   max-width: 240px;
-  height: 28px;
-  padding: 0 11px;
+  height: 26px;
+  padding: 0 10px;
   border-radius: 999px;
   font-size: 12.5px;
   color: var(--texte-2);
-  background: var(--carte);
-  border: 1px solid var(--bordure);
+  background: rgba(var(--rubrique-rgb), 0.07);
+  border: 1px solid rgba(var(--rubrique-rgb), 0.2);
 }
 .cours-barre-rubrique:hover {
   color: var(--texte);
-  border-color: var(--bordure-forte);
+  border-color: rgba(var(--rubrique-rgb), 0.4);
 }
 .cours-barre-nom {
   min-width: 0;
@@ -845,10 +852,10 @@
   position: relative;
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 9px;
   width: 100%;
-  min-height: 44px;
-  padding: 8px 12px;
+  min-height: 40px;
+  padding: 6px 10px;
   border-radius: var(--rayon-moyen);
   text-align: left;
   isolation: isolate;
@@ -891,15 +898,21 @@
 .cours-dossier-tete[aria-expanded='true'] .cours-dossier-chevron {
   transform: rotate(90deg);
 }
+/* Dossier de rubrique : pastille dans la couleur de la matière (posée en color sur l'élément). */
 .cours-rubrique-icone {
   flex: none;
+  width: 28px;
+  height: 28px;
   display: grid;
   place-items: center;
+  border-radius: 8px;
+  background: color-mix(in srgb, currentColor 15%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, currentColor 26%, transparent);
 }
 .cours-rubrique-nom {
   flex: 1;
   min-width: 0;
-  font-size: 15px;
+  font-size: 14px;
   font-weight: 600;
   overflow-wrap: anywhere;
 }
@@ -910,7 +923,7 @@
   color: var(--texte-3);
 }
 .cours-rubrique-contenu {
-  margin: 0 0 8px 19px;
+  margin: 0 0 6px 17px;
   padding-left: 8px;
   border-left: 1px solid var(--bordure);
 }
@@ -928,8 +941,8 @@
   align-items: center;
   gap: 10px;
   width: 100%;
-  min-height: 42px;
-  padding: 6px 12px;
+  min-height: 38px;
+  padding: 5px 10px;
   border-radius: var(--rayon-moyen);
   text-align: left;
   isolation: isolate;
@@ -982,7 +995,7 @@
   width: 26px;
   display: grid;
   place-items: center;
-  color: var(--accent-clair);
+  color: var(--rub-drive-clair);
 }
 .cours-dossier-nom {
   flex: 1;

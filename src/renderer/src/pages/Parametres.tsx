@@ -90,7 +90,7 @@ export function Parametres({ reglages, ecrireReglages, mouvementReduit }: Props)
 
   return (
     <div className="page">
-      <header className="page-entete">
+      <header className="page-entete page-entete-bande">
         <h1 className="page-titre">Paramètres</h1>
         <p className="page-sous-titre">Comptes connectés, version, mises à jour et apparence de Cartable.</p>
       </header>
