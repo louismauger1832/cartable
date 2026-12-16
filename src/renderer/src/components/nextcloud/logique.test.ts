@@ -12,6 +12,8 @@ describe('ce que devient l’ancien fichier, dit avant l’action', () => {
     for (const voie of ['corbeille', 'ecrase'] as const) expect(sortAncien({ corbeille: false, versions: false }, voie)).toEqual({ definitif: true, texte: DEFINITIF })
   })
   it('chaque voie dépend de son filet', () => {
+    expect(sortAncien({ corbeille: true, versions: true }, 'corbeille')).toEqual({ definitif: false, texte: 'Récupérable depuis la corbeille du Nextcloud (au moins 30 jours).' })
+    expect(sortAncien({ corbeille: true, versions: true }, 'ecrase').definitif).toBe(false)
     expect(sortAncien({ corbeille: true, versions: false }, 'corbeille').definitif).toBe(false)
     expect(sortAncien({ corbeille: false, versions: true }, 'corbeille').definitif).toBe(true)
     expect(sortAncien({ corbeille: true, versions: false }, 'ecrase').definitif).toBe(true)

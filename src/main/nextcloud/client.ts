@@ -423,11 +423,6 @@ export class ClientNextcloud {
     if (incertaine(e)) await new Promise((suite) => setTimeout(suite, this.d.attenteRelectureMs ?? ATTENTE_RELECTURE_MS))
   }
 
-  /** Remplacer par la réunion des morceaux : seulement si la destination est toujours la version vue (en-tête du client officiel). */
-  private gardeDestination(vers: Chemin, etag: string): Record<string, string> {
-    return { Overwrite: 'T', If: `<${new URL(this.url(vers)).pathname}> ([${etag}])` }
-  }
-
   async supprimer(vu: { chemin: Chemin; dossier: boolean; etag: string | null }): Promise<void> {
     await this.exigerInchange(vu)
     await this.sansCorps({
@@ -479,8 +474,13 @@ export class ClientNextcloud {
     })
   }
 
-  /** Réunit les morceaux à leur place définitive : c'est seulement ici que le fichier apparaît dans le Nextcloud. */
-  async assembler(transfert: string, vers: Chemin, mode: ModeEcriture, total: number, modifieS: number, signal?: AbortSignal): Promise<void> {
+  /**
+   * Réunit les morceaux à leur place définitive : c'est seulement ici que le fichier apparaît dans le Nextcloud. Toujours sur une
+   * place libre (`Overwrite: F`). Essayé sur le vrai serveur : `If-Match` et `If-None-Match` y portent sur la SOURCE (`.file`), pas
+   * sur la destination ; un `If-Match` égal à l'étiquette de `.file` écraserait la cible. Aucun des deux n'est donc envoyé, et
+   * « Remplacer » passe par la mise de côté (remplacement.ts). Après un refus, le dossier d'envoi reste : à effacer.
+   */
+  async assembler(transfert: string, vers: Chemin, total: number, modifieS: number, signal?: AbortSignal): Promise<void> {
     exigerPasRacine(vers)
     await this.sansCorps({
       methode: 'MOVE',
@@ -490,7 +490,7 @@ export class ClientNextcloud {
         Destination: this.url(vers),
         'OC-Total-Length': String(total),
         ...dater(modifieS),
-        ...(mode.type === 'remplacer' ? this.gardeDestination(vers, mode.etag) : { Overwrite: 'F' })
+        Overwrite: 'F'
       },
       signal,
       delaiMs: DELAI_ASSEMBLAGE_MS

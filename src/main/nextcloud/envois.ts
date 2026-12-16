@@ -395,9 +395,12 @@ export class Envois {
   }
 
   private demander(e: Envoi, x: Element, nom: string, existant: Infos, pris: string[], surprise: boolean): Promise<ChoixConflit> {
+    // Un gros fichier ne peut remplacer qu'en mettant l'ancien de côté (voir client.assembler).
+    const gros = x.taille > (this.d.seuilMorceaux ?? SEUIL_MORCEAUX)
+    const remplacable = !existant.dossier && existant.etag !== null && (!gros || miseDeCotePossible(existant))
     const choix: ChoixConflit[] = x.dossier
       ? existant.dossier ? ['fusionner', 'garder', 'ignorer'] : ['garder', 'ignorer']
-      : existant.dossier || !existant.etag ? ['garder', 'ignorer'] : ['garder', 'remplacer', 'ignorer']
+      : remplacable ? ['garder', 'remplacer', 'ignorer'] : ['garder', 'ignorer']
     const genre = x.dossier ? 'dossier' : 'fichier'
     const miseDeCote = choix.includes('remplacer') && miseDeCotePossible(existant)
     const memorise = e.pareil[genre]
@@ -463,6 +466,8 @@ export class Envois {
           await faire(() => client.envoyer(chemin, octets, mode, modifieS, e.controle.signal))
           return
         }
+        // Un gros fichier ne remplace jamais rien directement : la réunion se fait toujours sur une place libre.
+        if (mode.type !== 'nouveau') throw new ErreurNextcloud('interdit')
         const morceaux = (transfert ??= await this.envoyerMorceaux(e, client, fichier, avant, chemin))
         if (e.controle.signal.aborted) throw new ErreurNextcloud('annule')
         // Point de non-retour : le serveur finit ce travail même si la connexion se coupe. « Annuler » attend donc sa réponse.
@@ -470,11 +475,14 @@ export class Envois {
         e.transferts.set(morceaux, 'reunion')
         this.emettre()
         try {
-          await faire(() => client.assembler(morceaux, chemin, mode, avant.size, modifieS, e.force.signal))
+          await faire(() => client.assembler(morceaux, chemin, avant.size, modifieS, e.force.signal))
           e.transferts.delete(morceaux)
         } catch (err) {
-          // Refus net : le serveur ne travaille plus dessus, les morceaux peuvent servir encore ou être effacés.
-          if (!incertaine(versErreur(err))) e.transferts.set(morceaux, 'morceaux')
+          // Refus ou échec (après relecture) : Nextcloud garde le dossier d'envoi, Cartable l'efface tout de suite. Un nouvel
+          // essai (question du nom reposée, « Réessayer ») renverra les morceaux.
+          e.transferts.set(morceaux, 'morceaux')
+          transfert = null
+          await this.nettoyer(e)
           throw err
         } finally {
           e.public.finalisation = false

@@ -20,11 +20,11 @@ export function sortAncien(filets: Filets, voie: 'corbeille' | 'ecrase'): { defi
   if (!filets.corbeille && !filets.versions) return { definitif: true, texte: DEFINITIF }
   if (voie === 'corbeille') {
     return filets.corbeille
-      ? { definitif: false, texte: 'L’ancien ira normalement dans la corbeille de ton Nextcloud, qui ne le garde qu’un temps limité (et pas s’il est trop gros pour elle).' }
+      ? { definitif: false, texte: 'Récupérable depuis la corbeille du Nextcloud (au moins 30 jours).' }
       : { definitif: true, texte: 'Définitif : ton Nextcloud n’a pas de corbeille, et il n’existe aucune sauvegarde.' }
   }
   return filets.versions
-    ? { definitif: false, texte: 'L’ancienne version restera normalement dans les versions du fichier, pour un temps limité.' }
+    ? { definitif: false, texte: 'L’ancienne version restera récupérable dans les versions du fichier, sur le Nextcloud.' }
     : { definitif: true, texte: 'Définitif : l’ancienne version est écrasée sans passer par la corbeille, ton Nextcloud n’a pas de versions, et il n’existe aucune sauvegarde.' }
 }
 

@@ -194,15 +194,16 @@ describe('2. annuler à la toute fin dit la vérité', () => {
     faux.pannes = []
   })
 
-  it('réunion coupée sans réponse : les morceaux ne sont pas effacés pendant que le serveur travaille', async () => {
+  it('réunion en échec (504) : relue, puis le dossier d’envoi est effacé (le vrai Nextcloud le garde)', async () => {
     const { faux, s } = banc
     await connecter()
     faux.pannes.push({ methode: 'MOVE', statut: 504 })
     await envoyer(local('gros.bin', randomBytes(1500)))
     await s.envois.attendre()
-    expect(dernier().phase).toBe('echec')
-    await s.envois.fermer(dernier().id)
-    expect(faux.modifications().some((m) => m.startsWith('DELETE'))).toBe(false)
+    expect(dernier()).toMatchObject({ phase: 'echec', nettoyageImpossible: false })
+    expect(faux.transferts.size).toBe(0)
+    expect(faux.modifications().filter((m) => m.startsWith('DELETE'))).toEqual([expect.stringMatching(/\/uploads\/louis-interne\/cartable-/)])
+    expect(faux.arbre()).toEqual([])
   })
 })
 
