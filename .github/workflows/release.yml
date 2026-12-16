@@ -44,3 +44,16 @@ jobs:
         run: npx electron-builder --win --x64 --publish always
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      # Le brouillon créé plus haut n'est pas publié par electron-builder (vu sur la v0.3.0) : on le publie ici, avec
+      # les notes de cette version tirées du journal des changements. Sans cette étape, les applis installées ne voient
+      # pas la mise à jour.
+      - name: Publier la Release
+        shell: bash
+        run: |
+          V="${GITHUB_REF_NAME#v}"
+          awk -v v="$V" 'index($0, "## " v " ") == 1 {f=1; next} f && /^## / {exit} f' CHANGELOG.md > notes.md
+          test -s notes.md || echo "Voir le journal des changements dans l'appli." > notes.md
+          gh release edit "$GITHUB_REF_NAME" --draft=false --latest --title "$V" --notes-file notes.md
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
