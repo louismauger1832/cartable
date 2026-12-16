@@ -195,11 +195,24 @@ export function nomDepuisContentDisposition(entete: string | null | undefined): 
   return null
 }
 
-/** Nom de fichier sûr pour Windows (sans dossier ni caractères interdits), 120 caractères au plus. */
+const LONGUEUR_NOM_MAX = 120
+/** Noms réservés par Windows, avec ou sans extension, toute casse (« nul.txt » ouvre le périphérique NUL, pas un fichier). */
+const RESERVES = /^(?:con|prn|aux|nul|com[0-9¹²³]|lpt[0-9¹²³]|conin\$|conout\$)(?:\s*\..*)?$/i
+
+/**
+ * Nom de fichier sûr pour Windows : sans dossier ni caractère interdit, sans point ni espace final, jamais un nom réservé (CON,
+ * NUL, COM1…, préfixé par « _ »), 120 caractères au plus en gardant l'extension.
+ */
 export function nettoyerNomFichier(nom: string): string | null {
   const base = nom.split(/[\\/]/).pop() ?? ''
+  const sansFin = (t: string): string => t.replace(/[. ]+$/, '')
   // eslint-disable-next-line no-control-regex
-  const propre = base.replace(/[<>:"|?*\u0000-\u001f]/g, '_').replace(/^\.+/, '').trim().slice(0, 120)
+  let propre = sansFin(base.replace(/[<>:"|?*\u0000-\u001f]/g, '_').replace(/^\.+/, '').trim())
+  if (propre.length > LONGUEUR_NOM_MAX) {
+    const extension = /\.[^.\s]{1,16}$/.exec(propre)?.[0] ?? ''
+    propre = sansFin(propre.slice(0, LONGUEUR_NOM_MAX - extension.length)) + extension
+  }
+  if (RESERVES.test(propre)) propre = `_${propre}`
   return propre || null
 }
 

@@ -1,10 +1,22 @@
 import { describe, expect, it } from 'vitest'
 import { BILAN_VIDE, type Bilan, type EtatEnvoi } from '../../../../shared/nextcloud'
-import { actionMiseAJour, etiquette, fraction, phraseATelecharger, phraseEnvoi, trier } from './logique'
+import { DEFINITIF, sortAncien, actionMiseAJour, etiquette, fraction, phraseATelecharger, phraseEnvoi, trier } from './logique'
 
 const envoi = (p: Partial<EtatEnvoi>): EtatEnvoi => ({
   id: 'e', destination: 'Cours', phase: 'envoi', fichiers: { faits: 0, total: 0, ignores: 0, remplaces: 0 }, octets: { faits: 0, total: 0 }, enCours: null,
-  question: null, erreur: null, echecs: [], nbEchecs: 0, liensIgnores: 0, nettoyageImpossible: false, finalisation: false, incertains: 0, ...p
+  question: null, erreur: null, echecs: [], nbEchecs: 0, liensIgnores: 0, nettoyageImpossible: false, finalisation: false, incertains: 0, remarques: [], ...p
+})
+
+describe('ce que devient l’ancien fichier, dit avant l’action', () => {
+  it('sans corbeille ni versions : définitif, avec le texte imposé', () => {
+    for (const voie of ['corbeille', 'ecrase'] as const) expect(sortAncien({ corbeille: false, versions: false }, voie)).toEqual({ definitif: true, texte: DEFINITIF })
+  })
+  it('chaque voie dépend de son filet', () => {
+    expect(sortAncien({ corbeille: true, versions: false }, 'corbeille').definitif).toBe(false)
+    expect(sortAncien({ corbeille: false, versions: true }, 'corbeille').definitif).toBe(true)
+    expect(sortAncien({ corbeille: true, versions: false }, 'ecrase').definitif).toBe(true)
+    expect(sortAncien({ corbeille: false, versions: true }, 'ecrase').definitif).toBe(false)
+  })
 })
 
 describe('Cloud, phrases et tri', () => {

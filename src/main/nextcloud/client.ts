@@ -10,6 +10,8 @@
 import { lireFluxBorne } from '../google/flux'
 import { ErreurNextcloud, depuisStatut, incertaine, nomRefuse, versErreur } from './erreurs'
 import { cleChemin, dansOuEgal, encoderChemin, encoderSegment, memeChemin, segmentValide, type Chemin } from './chemins'
+import type { Filets } from '../../shared/nextcloud'
+import { type Limiteur, type Priorite } from './limiteur'
 import { NS_DAV, NS_OC, TAILLE_MAX_XML, enfant, lireMultistatus, type Noeud, type ReponseDav } from './xml'
 
 export type Recuperateur = (url: string, init: RequestInit) => Promise<Response>
@@ -165,6 +167,10 @@ export interface DependancesClient {
   surIssue?: (erreur: ErreurNextcloud | null) => void
   silenceMaxMs?: number
   attenteRelectureMs?: number
+  /** File commune du compte (3 requêtes à la fois au plus). Absente : pas de limite (début de connexion). */
+  limiteur?: Limiteur
+  /** `fond` : envois, téléchargements, vérifications ; ils laissent toujours une place aux demandes de Louis. */
+  priorite?: Priorite
 }
 
 /** Un compte sur un serveur : ce à quoi une opération reste liée. */
@@ -181,6 +187,21 @@ export class ClientNextcloud {
     this.d = d
     this.compte = d.compte
     this.prefixe = [...new URL(d.compte.base).pathname.split('/').filter(Boolean).map(decodeURIComponent), 'remote.php', 'dav', 'files', d.compte.uid]
+  }
+
+  /** Même compte, même file, pour le travail de fond. */
+  fond(): ClientNextcloud {
+    return this.d.priorite === 'fond' ? this : new ClientNextcloud({ ...this.d, priorite: 'fond' })
+  }
+
+  /** Garde une place de la file pendant toute la requête, réponse lue comprise (le serveur reste occupé jusque-là). */
+  private async enFile<T>(signal: AbortSignal | undefined, f: () => Promise<T>): Promise<T> {
+    const rendre = await this.d.limiteur?.prendre(this.d.priorite ?? 'louis', signal)
+    try {
+      return await f()
+    } finally {
+      rendre?.()
+    }
   }
 
   private async appel(r: Requete): Promise<Response> {
@@ -230,16 +251,18 @@ export class ClientNextcloud {
   }
 
   private async propfind(chemin: Chemin, profondeur: 0 | 1, signal?: AbortSignal): Promise<Infos[]> {
-    const r = await this.appel({
+    const texte = await this.enFile(signal, async () => {
+      const r = await this.appel({
       methode: 'PROPFIND',
       url: this.url(chemin),
       attendus: [207],
       entetes: { Depth: String(profondeur), 'Content-Type': 'application/xml; charset=utf-8' },
       corps: CORPS_PROPFIND,
-      signal,
-      delaiMs: 2 * DELAI_MS
+        signal,
+        delaiMs: 2 * DELAI_MS
+      })
+      return lireTexte(r, TAILLE_MAX_XML, signal)
     })
-    const texte = await lireTexte(r, TAILLE_MAX_XML, signal)
     let reponses: ReponseDav[]
     try {
       reponses = lireMultistatus(texte)
@@ -285,6 +308,8 @@ export class ClientNextcloud {
 
   /** Contenu d'un fichier, en flux. S'arrête si le serveur se tait trop longtemps ou si Louis annule. */
   async *telecharger(chemin: Chemin, signal?: AbortSignal): AsyncGenerator<Uint8Array, void, undefined> {
+    // La place est gardée jusqu'au dernier octet ; le délai de silence ne court qu'une fois parti.
+    const rendre = await this.d.limiteur?.prendre(this.d.priorite ?? 'louis', signal)
     const silence = new AbortController()
     const coupure = signal ? AbortSignal.any([signal, silence.signal]) : silence.signal
     const abandon = new Promise<never>((_, rejeter) => coupure.addEventListener('abort', () => rejeter(new Error('abandon')), { once: true }))
@@ -313,29 +338,33 @@ export class ClientNextcloud {
     } finally {
       clearTimeout(minuterie)
       void lecteur?.cancel().catch(() => undefined)
+      rendre?.()
     }
   }
 
   /** API OCS de Nextcloud (compte, capacités). */
   async ocs(chemin: 'cloud/user' | 'cloud/capabilities', signal?: AbortSignal): Promise<Record<string, unknown>> {
-    const r = await this.appel({
-      methode: 'GET',
-      url: `${this.compte.base}/ocs/v2.php/${chemin}?format=json`,
-      attendus: [200],
-      entetes: { 'OCS-APIRequest': 'true', Accept: 'application/json' },
-      signal
+    const json = await this.enFile(signal, async () => {
+      const r = await this.appel({
+        methode: 'GET',
+        url: `${this.compte.base}/ocs/v2.php/${chemin}?format=json`,
+        attendus: [200],
+        entetes: { 'OCS-APIRequest': 'true', Accept: 'application/json' },
+        signal
+      })
+      return lireJson(r, signal)
     })
-    const donnees = ((await lireJson(r, signal)) as { ocs?: { data?: unknown } } | null)?.ocs?.data
+    const donnees = ((json) as { ocs?: { data?: unknown } } | null)?.ocs?.data
     if (!donnees || typeof donnees !== 'object') throw new ErreurNextcloud('reponse')
     return donnees as Record<string, unknown>
   }
 
-  /** Version du Nextcloud, et corbeille activée (`files.undelete`) : faux dans le doute. */
-  async capacites(signal?: AbortSignal): Promise<{ version: string | null; corbeille: boolean }> {
+  /** Version du Nextcloud, corbeille (`files.undelete`) et versions (`files.versioning`) : faux dans le doute. */
+  async capacites(signal?: AbortSignal): Promise<{ version: string | null } & Filets> {
     const d = await this.ocs('cloud/capabilities', signal)
     const version = (d.version as { string?: unknown } | undefined)?.string
-    const fichiers = (d.capabilities as { files?: { undelete?: unknown } } | undefined)?.files
-    return { version: typeof version === 'string' ? version.slice(0, 40) : null, corbeille: fichiers?.undelete === true }
+    const fichiers = (d.capabilities as { files?: { undelete?: unknown; versioning?: unknown } } | undefined)?.files
+    return { version: typeof version === 'string' ? version.slice(0, 40) : null, corbeille: fichiers?.undelete === true, versions: fichiers?.versioning === true }
   }
 
   // ---------- Modifications (chacune demandée par Louis) ----------
@@ -487,8 +516,10 @@ export class ClientNextcloud {
   }
 
   private async sansCorps(r: Requete): Promise<void> {
-    const reponse = await this.appel(r)
-    await reponse.body?.cancel().catch(() => undefined)
+    await this.enFile(r.signal, async () => {
+      const reponse = await this.appel(r)
+      await reponse.body?.cancel().catch(() => undefined)
+    })
   }
 }
 

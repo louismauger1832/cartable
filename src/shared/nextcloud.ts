@@ -142,6 +142,21 @@ export interface ResultatTestNextcloud {
   ms?: number
 }
 
+// ---------- Filets de sécurité du serveur ----------
+
+/**
+ * Ce qui permet de récupérer un fichier supprimé ou écrasé sur le Nextcloud. Le serveur de Louis n'a AUCUNE autre sauvegarde.
+ * Faux quand le serveur ne l'annonce pas, ou ne répond pas : rien n'est promis sans preuve.
+ */
+export interface Filets {
+  /** Corbeille (`files.undelete`) : un fichier supprimé y va. */
+  corbeille: boolean
+  /** Versions (`files.versioning`) : un fichier écrasé par un envoi y garde son ancien contenu. */
+  versions: boolean
+}
+
+export const SANS_FILETS: Filets = { corbeille: false, versions: false }
+
 // ---------- Parcourir le Nextcloud ----------
 
 export interface ElementCloud {
@@ -172,8 +187,7 @@ export interface ConflitNom {
   dossier: boolean
   /** « Remplacer » n'est proposé qu'entre deux fichiers. */
   remplacable: boolean
-  /** La corbeille du Nextcloud est activée : l'ancien fichier y irait. */
-  corbeille: boolean
+  filets: Filets
   existant: { dossier: boolean; taille: number | null; modifie: string | null }
   /** Nom qui serait pris avec « Garder les deux ». */
   nomLibre: string
@@ -188,8 +202,7 @@ export interface DemandeSuppression {
   nom: string
   dossier: boolean
   taille: number | null
-  /** La corbeille du Nextcloud est activée (annoncée par le serveur). */
-  corbeille: boolean
+  filets: Filets
   /** Partage reçu ou espace monté : le supprimer en retire l'accès. */
   partage: boolean
 }
@@ -206,6 +219,9 @@ export interface QuestionConflit {
   local: { taille: number | null; modifie: string | null }
   existant: { dossier: boolean; taille: number | null; modifie: string | null }
   nomLibre: string
+  filets: Filets
+  /** « Remplacer » passe par la mise de côté (l'ancien finit à la corbeille) ; sinon l'ancien contenu est écrasé. */
+  miseDeCote: boolean
 }
 
 export type PhaseEnvoi = 'attente' | 'preparation' | 'envoi' | 'conflit' | 'termine' | 'echec' | 'annule'
@@ -230,6 +246,8 @@ export interface EtatEnvoi {
   nbEchecs: number
   /** Liens et raccourcis système non suivis. */
   liensIgnores: number
+  /** Précisions après des remplacements réussis (ancien fichier resté de côté). */
+  remarques: string[]
   /** Le dossier d'envoi temporaire n'a pas pu être effacé du Nextcloud. */
   nettoyageImpossible: boolean
 }

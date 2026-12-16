@@ -282,6 +282,13 @@ function LigneEnvoi({ envoi: e, surRepondre }: { envoi: EtatEnvoi; surRepondre?:
             ))}
           </ul>
         )}
+        {e.remarques.length > 0 && (
+          <ul className="nc-echecs">
+            {e.remarques.map((r) => (
+              <li key={r}>{r}</li>
+            ))}
+          </ul>
+        )}
         {e.nbEchecs > e.echecs.length && <span className="nc-echec">et {e.nbEchecs - e.echecs.length} autres</span>}
         {e.nettoyageImpossible && <span>Des morceaux d’envoi temporaires restent sur le Nextcloud : il les efface lui-même au bout d’un jour environ.</span>}
         {!fini && e.phase !== 'attente' && <Avancement valeur={fraction(e.fichiers.faits, e.fichiers.total, e.octets.faits, e.octets.total)} libelle="Envoi" />}

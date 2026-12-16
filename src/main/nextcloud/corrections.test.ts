@@ -137,7 +137,7 @@ describe('2. annuler à la toute fin dit la vérité', () => {
     const octets = randomBytes(1500)
     faux.poser('gros.bin', 'ancien')
     await connecter()
-    faux.pannes.push({ methode: 'MOVE', ensuite: () => s.envois.annuler(dernier().id), delaiMs: 60 })
+    faux.pannes.push({ methode: 'MOVE', motif: /\.file$/, ensuite: () => s.envois.annuler(dernier().id), delaiMs: 60 })
     await envoyer(local('gros.bin', octets), local('z.txt', 'z'))
     await repondreRemplacer()
     await vi.waitFor(() => expect(dernier().finalisation).toBe(true))
@@ -145,7 +145,7 @@ describe('2. annuler à la toute fin dit la vérité', () => {
     expect(dernier()).toMatchObject({ phase: 'annule', fichiers: { faits: 1, total: 2, remplaces: 1 }, finalisation: false })
     expect(faux.octets('gros.bin')?.equals(octets)).toBe(true)
     expect(faux.arbre()).toEqual(['gros.bin'])
-    expect(faux.modifications().some((m) => m.startsWith('DELETE'))).toBe(false)
+    expect(faux.modifications().some((m) => m.startsWith('DELETE') && m.includes('/uploads/'))).toBe(false)
   })
 
   it('petit fichier déjà reçu par le serveur : compté comme arrivé', async () => {
@@ -166,7 +166,9 @@ describe('2. annuler à la toute fin dit la vérité', () => {
     await envoyer(local('a.txt', 'nouveau'))
     await repondreRemplacer()
     await s.envois.attendre()
-    expect(dernier()).toMatchObject({ phase: 'annule', fichiers: { faits: 0 }, echecs: [{ nom: 'a.txt', titre: expect.stringContaining('ancienne version est toujours en place') }] })
+    expect(dernier()).toMatchObject({ phase: 'annule', fichiers: { faits: 0 }, echecs: [{ nom: 'a.txt', titre: expect.stringContaining('ancienne version est toujours à sa place') }] })
+    expect(faux.arbre()).toEqual(['a.txt'])
+    expect(faux.contenu('a.txt')).toBe('ancien')
     faux.pannes.push({ methode: 'PUT', ensuite: () => s.envois.annuler(dernier().id), delaiMs: 60 })
     await envoyer(local('a.txt', 'nouveau'))
     await repondreRemplacer()
@@ -219,7 +221,7 @@ describe('3. « Remplacer » ne perd jamais l’ancien fichier', () => {
   it('de côté, en place, puis seulement supprimé : jamais d’écrasement demandé au serveur', async () => {
     const { faux } = banc
     const c = await question()
-    expect(c).toMatchObject({ remplacable: true, corbeille: true })
+    expect(c).toMatchObject({ remplacable: true, filets: { corbeille: true, versions: true } })
     expect(valeur(await remplacer(c))).toEqual({ type: 'fait' })
     expect(faux.arbre()).toEqual(['b.txt'])
     expect(faux.contenu('b.txt')).toBe('nouveau')
@@ -230,7 +232,7 @@ describe('3. « Remplacer » ne perd jamais l’ancien fichier', () => {
 
   it('corbeille absente : dit avant de confirmer', async () => {
     banc.faux.corbeille = false
-    expect((await question()).corbeille).toBe(false)
+    expect((await question()).filets).toEqual({ corbeille: false, versions: true })
   })
 
   it('mise de côté refusée (423) : relu, les deux sont à leur place', async () => {

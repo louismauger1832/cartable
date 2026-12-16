@@ -1,5 +1,5 @@
 /** Cloud, côté rendu : phrases et tri (logique pure, testée). */
-import { aTelecharger, type Bilan, type EtatCopie, type EtatEnvoi, type TacheCopies } from '../../../../shared/nextcloud'
+import { aTelecharger, type Filets, type Bilan, type EtatCopie, type EtatEnvoi, type TacheCopies } from '../../../../shared/nextcloud'
 import { formaterTaille } from '../drive/logique'
 
 const noms = new Intl.Collator('fr', { numeric: true, sensitivity: 'base' })
@@ -7,6 +7,25 @@ const noms = new Intl.Collator('fr', { numeric: true, sensitivity: 'base' })
 /** Dossiers d'abord, puis par nom (« TP 2 » avant « TP 10 »). */
 export function trier<T extends { nom: string; dossier: boolean }>(elements: readonly T[]): T[] {
   return [...elements].sort((a, b) => Number(b.dossier) - Number(a.dossier) || noms.compare(a.nom, b.nom))
+}
+
+/** Texte imposé quand rien ne permet de récupérer l'ancien fichier (le serveur de Louis n'a aucune sauvegarde). */
+export const DEFINITIF = 'Définitif : ton Nextcloud n’a ni corbeille ni versions, et il n’existe aucune sauvegarde.'
+
+/**
+ * Ce que devient l'ancien fichier, dit AVANT l'action. `corbeille` : supprimé (suppression, ou « Remplacer » qui met l'ancien de
+ * côté puis le supprime) ; `ecrase` : écrasé par un envoi, seules les versions du fichier le gardent.
+ */
+export function sortAncien(filets: Filets, voie: 'corbeille' | 'ecrase'): { definitif: boolean; texte: string } {
+  if (!filets.corbeille && !filets.versions) return { definitif: true, texte: DEFINITIF }
+  if (voie === 'corbeille') {
+    return filets.corbeille
+      ? { definitif: false, texte: 'L’ancien ira normalement dans la corbeille de ton Nextcloud, qui ne le garde qu’un temps limité (et pas s’il est trop gros pour elle).' }
+      : { definitif: true, texte: 'Définitif : ton Nextcloud n’a pas de corbeille, et il n’existe aucune sauvegarde.' }
+  }
+  return filets.versions
+    ? { definitif: false, texte: 'L’ancienne version restera normalement dans les versions du fichier, pour un temps limité.' }
+    : { definitif: true, texte: 'Définitif : l’ancienne version est écrasée sans passer par la corbeille, ton Nextcloud n’a pas de versions, et il n’existe aucune sauvegarde.' }
 }
 
 const pl = (n: number, un: string, plusieurs: string): string => `${n} ${n > 1 ? plusieurs : un}`

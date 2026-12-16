@@ -11,6 +11,7 @@ import { exigerMemeOrigine, validerAdresse, type OptionsAdresse } from './adress
 import { segmentValide } from './chemins'
 import { ClientNextcloud, appeler, lireJson, type Compte, type Recuperateur } from './client'
 import { ErreurNextcloud, versErreur } from './erreurs'
+import { Limiteur } from './limiteur'
 
 export interface Journal {
   info(message: string): void
@@ -63,6 +64,8 @@ export class ConnexionNextcloud {
   /** Dernier souci de connexion (réseau, 401…), ou échec de la dernière tentative de connexion. */
   private erreur: ErreurNextcloud | null = null
   private clientCourant: ClientNextcloud | null = null
+  /** Une seule file pour tout le module, quel que soit le client : le serveur de Louis est faible. */
+  private readonly limiteur = new Limiteur()
   private readonly auditeurs = new Set<(etat: EtatNextcloud) => void>()
 
   constructor(d: DependancesConnexion) {
@@ -175,6 +178,7 @@ export class ConnexionNextcloud {
       compte,
       silenceMaxMs: this.d.silenceMaxMs,
       attenteRelectureMs: this.d.attenteRelectureMs,
+      limiteur: this.limiteur,
       surIssue: (e) => this.noterIssue(client, e)
     })
     return client
@@ -316,13 +320,18 @@ export class ConnexionNextcloud {
   async tester(): Promise<ResultatTestNextcloud> {
     const debut = performance.now()
     try {
-      const { version } = await this.client(true).capacites()
+      const { version, corbeille, versions } = await this.client(true).capacites()
       const f = this.lire()
       if (version && f.compte && f.version !== version) {
         this.ecrire({ ...f, version })
         this.emettre()
       }
-      return { ok: true, titre: `Ton Nextcloud répond${version ? ` (version ${version})` : ''}`, ms: Math.round(performance.now() - debut) }
+      return {
+        ok: true,
+        titre: `Ton Nextcloud répond${version ? ` (version ${version})` : ''}`,
+        detail: `Corbeille : ${corbeille ? 'active' : 'non détectée'} · Versions : ${versions ? 'actives' : 'non détectées'}${corbeille || versions ? '' : '. Une suppression ou un remplacement serait définitif.'}`,
+        ms: Math.round(performance.now() - debut)
+      }
     } catch (e) {
       const brute = versErreur(e)
       const { titre, detail } = brute.code === 'injoignable' ? this.preciser(brute) : brute

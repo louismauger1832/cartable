@@ -11,7 +11,9 @@ import { join } from 'node:path'
 import { pipeline } from 'node:stream/promises'
 import {
   compteEnregistre,
+  SANS_FILETS,
   type DemandeSuppression,
+  type Filets,
   type ElementCloud,
   type EtatCopies,
   type EtatEnvoi,
@@ -348,7 +350,15 @@ export class ServiceNextcloud {
       if (!incertaine(e)) throw e
       // Réponse perdue ou erreur du serveur : on relit avant de dire quoi que ce soit.
       await client.laisserFinir(e)
-      const [source, place] = await Promise.all([client.infosOuNull(vu.chemin), client.infosOuNull(vers)]).catch(() => [undefined, undefined])
+      // Une relecture à la fois : le serveur de Louis est faible.
+      const relu = async (): Promise<[Infos | null, Infos | null] | [undefined, undefined]> => {
+        try {
+          return [await client.infosOuNull(vu.chemin), await client.infosOuNull(vers)]
+        } catch {
+          return [undefined, undefined]
+        }
+      }
+      const [source, place] = await relu()
       if (source === null && place && est(place, vu)) return this.apresDeplacement(vu, vers)
       throw new ErreurNextcloud(e.code, { titre: e.titre, statut: e.statut, detail: source && est(source, vu) ? `Vérifié : « ${vu.nom} » est toujours à sa place.` : `Regarde sur ton Nextcloud où se trouve « ${vu.nom} ».` })
     }
@@ -360,14 +370,14 @@ export class ServiceNextcloud {
     const { enfants } = await client.lister(vers.slice(0, -1))
     const libre = nomLibre(nom, enfants.map((i) => i.nom), vu.dossier)
     const remplacable = !vu.dossier && !existant.dossier && existant.etag !== null && vu.fileId !== null && existant.fileId !== null
-    const corbeille = remplacable && (await this.corbeille(client))
+    const filets = remplacable ? await this.filets(client) : SANS_FILETS
     this.exigerCompte(client)
     const jeton = this.conflits.creer({ vu, vers, existant, nomLibre: libre, compte: cleCompte(client.compte) })
     return {
       type: 'conflit',
       conflit: {
         jeton, nom, dossier: vu.dossier,
-        remplacable, corbeille,
+        remplacable, filets,
         existant: { dossier: existant.dossier, taille: existant.taille, modifie: existant.modifie },
         nomLibre: libre
       }
@@ -385,11 +395,11 @@ export class ServiceNextcloud {
     })
   }
 
-  /** Corbeille activée sur le Nextcloud ? Faux dans le doute : elle n'est promise que si elle est annoncée. */
-  private corbeille(client: ClientNextcloud): Promise<boolean> {
+  /** Corbeille et versions du Nextcloud. Faux dans le doute : rien n'est promis sans être annoncé. */
+  private filets(client: ClientNextcloud): Promise<Filets> {
     return client.capacites().then(
-      (c) => c.corbeille,
-      () => false
+      (c) => ({ corbeille: c.corbeille, versions: c.versions }),
+      () => SANS_FILETS
     )
   }
 
@@ -411,10 +421,10 @@ export class ServiceNextcloud {
       const vu = this.trouver(id)
       const client = this.connexion.client()
       const actuel = await client.exigerInchange(vu)
-      const corbeille = await this.corbeille(client)
+      const filets = await this.filets(client)
       this.exigerCompte(client)
       return {
-        jeton: this.suppressions.creer({ vu, compte: cleCompte(client.compte) }), nom: vu.nom, dossier: vu.dossier, taille: actuel.taille, corbeille,
+        jeton: this.suppressions.creer({ vu, compte: cleCompte(client.compte) }), nom: vu.nom, dossier: vu.dossier, taille: actuel.taille, filets,
         partage: actuel.permissions?.includes('M') ?? false
       }
     })
@@ -453,7 +463,7 @@ export class ServiceNextcloud {
       const sources = await choisir()
       if (sources.length === 0) return false
       this.exigerCompte(demande) // la boîte de dialogue a pu rester ouverte longtemps
-      this.envois.lancer(() => this.connexion.client(), cleCompte(demande.compte) as string, vers, sources)
+      this.envois.lancer(() => this.connexion.client().fond(), cleCompte(demande.compte) as string, vers, sources)
       return true
     })
   }
@@ -462,17 +472,17 @@ export class ServiceNextcloud {
 
   /** Lecture seule, à l'ouverture de la section Cloud et sur « Actualiser ». */
   async verifierCopies(): Promise<void> {
-    if (compteEnregistre(this.connexion.etat().phase)) await this.copies.verifier(() => this.connexion.client())
+    if (compteEnregistre(this.connexion.etat().phase)) await this.copies.verifier(() => this.connexion.client().fond())
   }
 
   ajouterCopie(id: unknown, jeton?: unknown): Promise<Reponse<ResultatTelechargement>> {
-    return this.essayer('ajout', async () => this.copies.ajouter(this.connexion.client(), this.trouver(id), jeton))
+    return this.essayer('ajout', async () => this.copies.ajouter(this.connexion.client().fond(), this.trouver(id), jeton))
   }
 
   mettreAJourCopie(id: unknown, jeton?: unknown): Promise<Reponse<ResultatTelechargement>> {
     return this.essayer('mise à jour', async () => {
       if (id !== null && typeof id !== 'string') throw new ErreurNextcloud('introuvable')
-      return this.copies.mettreAJour(this.connexion.client(), id, jeton)
+      return this.copies.mettreAJour(this.connexion.client().fond(), id, jeton)
     })
   }
 

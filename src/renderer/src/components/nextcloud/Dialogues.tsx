@@ -4,8 +4,19 @@ import type { ChoixConflit, ConflitNom, DemandeSuppression, ElementCloud, Erreur
 import { formaterDate, formaterTaille } from '../drive/logique'
 import { IconeFichier } from '../drive/IconeFichier'
 import { Boite, BoutonAction, FilAriane, useBoitesOuvertes, type Etape } from './Commun'
-import { trier } from './logique'
+import { sortAncien, trier } from './logique'
 import { useDerniere } from './useNextcloud'
+
+/** Ce que devient l'ancien fichier : en rouge quand c'est définitif. Toujours affiché avant les boutons. */
+export function SortAncien({ sort }: { sort: { definitif: boolean; texte: string } }): React.JSX.Element {
+  return sort.definitif ? (
+    <p className="nc-definitif" role="alert">
+      {sort.texte}
+    </p>
+  ) : (
+    <p>{sort.texte}</p>
+  )
+}
 
 /** Question simple. « Annuler » a le focus : la touche Entrée ne confirme jamais par accident. */
 export function Confirmation({
@@ -40,7 +51,7 @@ export function Confirmation({
 
 /** Suppression sur le Nextcloud : nomme l'élément, dit ce qui part avec, ne promet la corbeille que si elle est détectée. */
 export function ConfirmerSuppression({ demande, surConfirmer, surFermer }: { demande: DemandeSuppression; surConfirmer: () => void; surFermer: () => void }): React.JSX.Element {
-  const { nom, dossier, taille, corbeille, partage } = demande
+  const { nom, dossier, taille, filets, partage } = demande
   return (
     <Confirmation titre={`Supprimer « ${nom} » du Nextcloud ?`} action="Supprimer du Nextcloud" danger surConfirmer={surConfirmer} surFermer={surFermer}>
       {dossier && (
@@ -48,13 +59,11 @@ export function ConfirmerSuppression({ demande, surConfirmer, surFermer }: { dem
           C’est un dossier : <strong>tout son contenu part avec{taille !== null ? ` (${formaterTaille(taille)})` : ''}</strong>.
         </p>
       )}
-      <p>
-        {partage
-          ? 'C’est un partage ou un espace relié à ton Nextcloud : le supprimer t’en retire l’accès, et il ne va sans doute pas dans la corbeille.'
-          : corbeille
-            ? 'Il ira normalement dans la corbeille de ton Nextcloud, qui ne le garde qu’un temps limité (et pas s’il est trop gros pour elle).'
-            : 'La corbeille de ton Nextcloud n’a pas été détectée : la suppression peut être définitive.'}
-      </p>
+      {partage ? (
+        <p>C’est un partage ou un espace relié à ton Nextcloud : le supprimer t’en retire l’accès, et il ne va sans doute pas dans la corbeille.</p>
+      ) : (
+        <SortAncien sort={sortAncien(filets, 'corbeille')} />
+      )}
       <p>Les copies hors ligne de Cartable ne sont pas touchées.</p>
     </Confirmation>
   )
@@ -223,9 +232,9 @@ export function ResoudreConflit({ conflit, surChoisir, surFermer }: { conflit: C
         {conflit.remplacable && (
           <p>
             « Remplacer » met le nouveau à la place, puis supprime l’ancien.{' '}
-            {conflit.corbeille ? 'L’ancien ira normalement dans la corbeille de ton Nextcloud.' : <strong>La corbeille de ton Nextcloud n’a pas été détectée : l’ancien peut être perdu pour de bon.</strong>}
           </p>
         )}
+        {conflit.remplacable && <SortAncien sort={sortAncien(conflit.filets, 'corbeille')} />}
       </div>
       <div className="nc-boite-actions">
         <button className="bouton" data-focus onClick={surFermer}>
@@ -258,6 +267,7 @@ export function QuestionEnvoi({ envoi, surFermer }: { envoi: EtatEnvoi; surFerme
   }, [ouvertes])
   const q = envoi.question
   if (!q || !admise) return null
+  const remplacement = sortAncien(q.filets, q.miseDeCote ? 'corbeille' : 'ecrase')
   const api = window.cartable.nextcloud
   return (
     <Boite titre={`« ${q.nom} » existe déjà sur le Nextcloud`} surFermer={surFermer}>
@@ -269,13 +279,25 @@ export function QuestionEnvoi({ envoi, surFermer }: { envoi: EtatEnvoi; surFerme
       />
       <div className="nc-boite-texte">
         <p>« Garder les deux » enverra sous le nom « {q.nomLibre} ».</p>
-        {q.choix.includes('remplacer') && <p>« Remplacer » fait disparaître la version du Nextcloud.</p>}
+        {q.choix.includes('remplacer') && (
+          <>
+            <p>
+              {q.miseDeCote
+                ? '« Remplacer » met la version du Nextcloud de côté, envoie la tienne à sa place, puis supprime l’ancienne.'
+                : '« Remplacer » écrase la version du Nextcloud : Cartable ne peut pas la mettre de côté (droits insuffisants, ou numéro du fichier inconnu).'}
+            </p>
+            <SortAncien sort={remplacement} />
+          </>
+        )}
         {q.choix.includes('fusionner') && <p>« Fusionner » ajoute tes fichiers dans le dossier existant. La question reviendra pour chaque nom déjà pris.</p>}
       </div>
       <label className="nc-case">
         <input type="checkbox" checked={pourTous} onChange={(e) => setPourTous(e.target.checked)} />
         Faire pareil pour les {q.dossier ? 'dossiers' : 'fichiers'} suivants de cet envoi
       </label>
+      {q.choix.includes('remplacer') && remplacement.definitif && (
+        <p className="nc-definitif">Avec cette case et « Remplacer », chaque fichier suivant déjà présent sera lui aussi écrasé pour de bon, sans nouvelle question.</p>
+      )}
       <div className="nc-boite-actions">
         <BoutonAction onClick={() => void api.annulerEnvoi(envoi.id)}>Annuler l’envoi</BoutonAction>
         <span className="nc-espace" />

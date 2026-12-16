@@ -81,6 +81,30 @@ it('nom pris : question posée, garder les deux / remplacer / ignorer', async ()
   await repondre('remplacer')
   await fin()
   expect(faux.contenu('a.txt')).toBe('local A')
+  // Jamais écrasé : l'ancien est mis de côté, le nouveau arrive sur une place libre, puis l'ancien va à la corbeille.
+  expect(faux.requetes.filter((r) => r.methode === 'PUT').at(-1)?.entetes['if-none-match']).toBe('*')
+  expect(faux.supprimes).toEqual(['a (ancienne version).txt'])
+  expect(faux.arbre()).toEqual(['a (2).txt', 'a.txt'])
+})
+
+it('question d’envoi : filets du serveur et façon de remplacer transmis au rendu', async () => {
+  const { faux } = banc
+  faux.corbeille = false
+  faux.versions = false
+  faux.poser('a.txt', 'distant')
+  await envoyer('a.txt')
+  await vi.waitFor(() => expect(dernier().question).not.toBeNull())
+  expect(dernier().question).toMatchObject({ filets: { corbeille: false, versions: false }, miseDeCote: true })
+  await repondre('ignorer')
+  await fin()
+  // Sans droit de renommer l'ancien : pas de mise de côté, et la question le dit.
+  faux.permissionsFichier = 'RGDW'
+  await envoyer('a.txt')
+  await vi.waitFor(() => expect(dernier().question).not.toBeNull())
+  expect(dernier().question).toMatchObject({ miseDeCote: false, choix: ['garder', 'remplacer', 'ignorer'] })
+  await repondre('remplacer')
+  await fin()
+  expect(faux.contenu('a.txt')).toBe('local A')
   expect(faux.requetes.filter((r) => r.methode === 'PUT').at(-1)?.entetes['if-match']).toMatch(/^"/)
 })
 
@@ -88,7 +112,8 @@ it.each(['a.txt', 'gros.bin'])('remplacer %s : s’il a changé depuis la questi
   const { faux } = banc
   writeFileSync(join(pc, 'gros.bin'), randomBytes(1200))
   faux.poser(nom, 'vu')
-  faux.pannes.push({ methode: nom === 'a.txt' ? 'PUT' : 'MOVE', faire: () => faux.poser(nom, 'changé ailleurs') })
+  // Le fichier change sur le serveur juste avant la mise de côté : le serveur la refuse (412).
+  faux.pannes.push({ methode: 'MOVE', faire: () => faux.poser(nom, 'changé ailleurs') })
   await envoyer(nom)
   await repondre('remplacer', true)
   await vi.waitFor(() => expect(faux.contenu(nom)).toBe('changé ailleurs'))
@@ -101,7 +126,7 @@ it.each(['a.txt', 'gros.bin'])('remplacer %s : s’il a changé depuis la questi
   expect(faux.transferts.size).toBe(0)
 })
 
-it('gros fichier remplacé : seulement la version vue', async () => {
+it('gros fichier remplacé : morceaux d’abord, puis mise de côté, réunion sur une place libre, ancien à la corbeille', async () => {
   const { faux } = banc
   const octets = randomBytes(1200)
   writeFileSync(join(pc, 'gros.bin'), octets)
@@ -110,7 +135,9 @@ it('gros fichier remplacé : seulement la version vue', async () => {
   await repondre('remplacer')
   await fin()
   expect(faux.octets('gros.bin')?.equals(octets)).toBe(true)
-  expect(faux.requetes.find((r) => r.methode === 'MOVE')?.entetes.if).toMatch(/^<\/cloud\/remote\.php\/dav\/files\/louis-interne\/gros\.bin> \(\["[^"]+"\]\)$/)
+  expect(faux.modifications().map((m) => m.split(' ')[0])).toEqual(['MKCOL', 'PUT', 'PUT', 'PUT', 'MOVE', 'MOVE', 'DELETE'])
+  for (const r of faux.requetes.filter((x) => x.methode === 'MOVE')) expect(r.entetes.overwrite).toBe('F')
+  expect(faux.supprimes).toEqual(['gros (ancienne version).bin'])
 })
 
 it('dossier existant : fusionner, et « pareil pour les suivants » seulement pour cet envoi', async () => {

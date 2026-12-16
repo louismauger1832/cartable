@@ -12,12 +12,13 @@ import { randomUUID } from 'node:crypto'
 import type { Stats } from 'node:fs'
 import { lstat, open, readdir, type FileHandle } from 'node:fs/promises'
 import { basename, isAbsolute, join } from 'node:path'
-import type { ChoixConflit, EtatEnvoi, QuestionConflit } from '../../shared/nextcloud'
+import { SANS_FILETS, type ChoixConflit, type EtatEnvoi, type Filets, type QuestionConflit } from '../../shared/nextcloud'
 import { cleChemin, nomLibre, segmentValide, type Chemin } from './chemins'
 import { cleCompte, dateAcceptee, type ClientNextcloud, type Infos, type ModeEcriture } from './client'
 import type { Journal } from './connexion'
 import { estGenerale } from './copies'
 import { ErreurNextcloud, incertaine, versErreur } from './erreurs'
+import { miseDeCotePossible, remplacerEnMettantDeCote } from './remplacement'
 
 const MO = 1024 * 1024
 /** Au-delà, envoi par morceaux. */
@@ -72,7 +73,10 @@ interface Envoi {
   dossiers: Map<string, string[] | null>
   /** Contenu connu des dossiers du Nextcloud. */
   contenus: Map<string, Map<string, Infos>>
-  pareil: { dossier?: ChoixConflit; fichier?: ChoixConflit }
+  /** Choix « pour les suivants », valable seulement pour des questions identiques (même façon de remplacer). */
+  pareil: { dossier?: { choix: ChoixConflit; miseDeCote: boolean }; fichier?: { choix: ChoixConflit; miseDeCote: boolean } }
+  /** Corbeille et versions du serveur, lues au début de l'envoi. */
+  filets: Filets
   controle: AbortController
   /** Coupe même une réunion de morceaux (déconnexion seulement). */
   force: AbortController
@@ -130,9 +134,9 @@ export class Envois {
       public: {
         id: randomUUID(), destination: vers[vers.length - 1] ?? 'Nextcloud', phase: 'attente',
         fichiers: { faits: 0, total: 0, ignores: 0, remplaces: 0 }, octets: { faits: 0, total: 0 }, enCours: null, question: null,
-        finalisation: false, incertains: 0, erreur: null, echecs: [], nbEchecs: 0, liensIgnores: 0, nettoyageImpossible: false
+        finalisation: false, incertains: 0, remarques: [], erreur: null, echecs: [], nbEchecs: 0, liensIgnores: 0, nettoyageImpossible: false
       },
-      client, compte, vers: [...vers], sources: valides, elements: null, dossiers: new Map(), contenus: new Map(), pareil: {},
+      client, compte, vers: [...vers], sources: valides, elements: null, dossiers: new Map(), contenus: new Map(), pareil: {}, filets: SANS_FILETS,
       controle: new AbortController(), force: new AbortController(), repondre: null, transferts: new Map(), octetsEnCours: 0
     }
     this.envois.set(envoi.public.id, envoi)
@@ -240,6 +244,10 @@ export class Envois {
       const client = this.clientDe(e)
       await this.nettoyer(e) // reste d'un essai précédent, que Louis vient de relancer
       await this.contenu(e, client, e.vers) // la destination existe et répond
+      e.filets = await client.capacites(signal).then(
+        (c) => ({ corbeille: c.corbeille, versions: c.versions }),
+        () => SANS_FILETS
+      )
       e.elements ??= await this.inventaire(e)
       for (const x of e.elements) {
         signal.throwIfAborted()
@@ -354,7 +362,7 @@ export class Envois {
     x: Element,
     parent: Chemin,
     nomVoulu: string,
-    ecrire: (chemin: string[], mode: ModeEcriture) => Promise<void>,
+    ecrire: (chemin: string[], mode: ModeEcriture, existant: Infos | null) => Promise<void>,
     fusionner?: (chemin: string[]) => void
   ): Promise<boolean> {
     let nom = nomVoulu
@@ -374,7 +382,7 @@ export class Envois {
         else mode = { type: 'remplacer', etag: existant.etag as string }
       }
       try {
-        await ecrire([...parent, nom], mode)
+        await ecrire([...parent, nom], mode, existant ?? null)
         return true
       } catch (err) {
         if (!(err instanceof ErreurNextcloud) || (err.statut !== 412 && err.code !== 'conflit')) throw err
@@ -391,13 +399,16 @@ export class Envois {
       ? existant.dossier ? ['fusionner', 'garder', 'ignorer'] : ['garder', 'ignorer']
       : existant.dossier || !existant.etag ? ['garder', 'ignorer'] : ['garder', 'remplacer', 'ignorer']
     const genre = x.dossier ? 'dossier' : 'fichier'
+    const miseDeCote = choix.includes('remplacer') && miseDeCotePossible(existant)
     const memorise = e.pareil[genre]
-    if (memorise && !surprise && choix.includes(memorise)) return Promise.resolve(memorise)
+    if (memorise && !surprise && choix.includes(memorise.choix) && memorise.miseDeCote === miseDeCote) return Promise.resolve(memorise.choix)
     const question: QuestionConflit = {
       id: randomUUID(), nom, dossier: x.dossier, choix,
       local: { taille: x.dossier ? null : x.taille, modifie: x.modifie },
       existant: { dossier: existant.dossier, taille: existant.taille, modifie: existant.modifie },
-      nomLibre: nomLibre(nom, pris, x.dossier)
+      nomLibre: nomLibre(nom, pris, x.dossier),
+      filets: e.filets,
+      miseDeCote
     }
     e.public.question = question
     e.public.phase = 'conflit'
@@ -412,7 +423,7 @@ export class Envois {
           rejeter(new ErreurNextcloud('annule'))
           return
         }
-        if (pourTous) e.pareil[genre] = c
+        if (pourTous) e.pareil[genre] = { choix: c, miseDeCote }
         suite(c)
       }
       e.repondre = fin
@@ -443,11 +454,13 @@ export class Envois {
       const gros = avant.size > (this.d.seuilMorceaux ?? SEUIL_MORCEAUX)
       // Les morceaux ne sont envoyés qu'une fois, même si la question du nom revient au moment de les réunir.
       let transfert: string | null = null
-      const fait = await this.placer(e, client, x, parent, nom, async (chemin, mode) => {
+      /** Pose le nouveau contenu à `chemin` ; `verifier` : relecture après un échec douteux (pas pendant une mise de côté, qui relit elle-même). */
+      const poser = async (chemin: string[], mode: ModeEcriture, verifier: boolean): Promise<void> => {
+        const faire = async (action: () => Promise<void>): Promise<void> => (verifier ? this.constater(client, x, chemin, mode, avant, action) : action())
         if (!gros) {
           const octets = await this.lire(fichier, 0, avant.size)
           await this.exigerStable(fichier, avant)
-          await this.constater(client, x, chemin, mode, avant, () => client.envoyer(chemin, octets, mode, modifieS, e.controle.signal))
+          await faire(() => client.envoyer(chemin, octets, mode, modifieS, e.controle.signal))
           return
         }
         const morceaux = (transfert ??= await this.envoyerMorceaux(e, client, fichier, avant, chemin))
@@ -457,7 +470,7 @@ export class Envois {
         e.transferts.set(morceaux, 'reunion')
         this.emettre()
         try {
-          await this.constater(client, x, chemin, mode, avant, () => client.assembler(morceaux, chemin, mode, avant.size, modifieS, e.force.signal))
+          await faire(() => client.assembler(morceaux, chemin, mode, avant.size, modifieS, e.force.signal))
           e.transferts.delete(morceaux)
         } catch (err) {
           // Refus net : le serveur ne travaille plus dessus, les morceaux peuvent servir encore ou être effacés.
@@ -465,6 +478,29 @@ export class Envois {
           throw err
         } finally {
           e.public.finalisation = false
+        }
+      }
+      const fait = await this.placer(e, client, x, parent, nom, async (chemin, mode, existant) => {
+        if (mode.type !== 'remplacer' || !existant || !miseDeCotePossible(existant)) {
+          await poser(chemin, mode, true)
+          return
+        }
+        // « Remplacer » : l'ancien est mis de côté puis supprimé (corbeille), jamais écrasé. Les morceaux partent AVANT :
+        // la place ne reste vide que le temps de la réunion.
+        if (gros) transfert ??= await this.envoyerMorceaux(e, client, fichier, avant, chemin)
+        try {
+          const note = await remplacerEnMettantDeCote(client, existant, chemin, {
+            nom,
+            poser: () => poser(chemin, { type: 'nouveau' }, false),
+            estIci: (i) => i !== null && memeContenu(i, avant)
+          })
+          x.remplace = true
+          if (note && e.public.remarques.length < ECHECS_MAX) e.public.remarques.push(`${nom} : ${note}`)
+        } catch (err) {
+          const erreur = versErreur(err)
+          // Échec après la mise de côté : la raison doit dire où est chaque fichier (le statut est retiré, la question ne revient pas).
+          if (erreur.statut === undefined && erreur.detail) throw new ErreurNextcloud(erreur.code, { titre: `${erreur.titre}. ${erreur.detail}` })
+          throw erreur
         }
       })
       // « Ignorer » choisi après l'envoi des morceaux : ils ne serviront pas.

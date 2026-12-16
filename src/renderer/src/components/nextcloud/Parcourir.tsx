@@ -105,7 +105,7 @@ export function Parcourir({ maintenant, envoisFinis, surAvis, ajouter }: Props):
       setDialogue(null)
       const r = await api.supprimer(d.jeton)
       if (r && !r.ok) echec(r.erreur)
-      else if (r) surAvis({ ok: true, titre: `« ${d.nom} » est supprimé du Nextcloud.`, detail: d.corbeille && !d.partage ? 'Regarde dans sa corbeille si tu veux le restaurer.' : undefined })
+      else if (r) surAvis({ ok: true, titre: `« ${d.nom} » est supprimé du Nextcloud.`, detail: d.filets.corbeille && !d.partage ? 'Regarde dans sa corbeille si tu veux le restaurer.' : undefined })
       charger()
     })
 

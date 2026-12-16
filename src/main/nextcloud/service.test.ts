@@ -404,7 +404,7 @@ describe('suppression', () => {
   it('avec le jeton : version exacte demandée, une seule fois', async () => {
     const { s, faux } = banc
     const d = await demander('a.txt')
-    expect(d).toMatchObject({ nom: 'a.txt', dossier: false, taille: 3, corbeille: true })
+    expect(d).toMatchObject({ nom: 'a.txt', dossier: false, taille: 3, filets: { corbeille: true, versions: true } })
     expect(faux.modifications()).toEqual([])
     expect(code(await s.supprimer(d.jeton))).toBe('ok')
     expect(faux.arbre()).toEqual(['D/', 'D/x.txt'])
@@ -441,11 +441,14 @@ describe('suppression', () => {
   it('corbeille non détectée : on ne la promet pas', async () => {
     const { s, faux } = banc
     faux.corbeille = false
-    expect((await demander('a.txt')).corbeille).toBe(false)
+    expect((await demander('a.txt')).filets).toEqual({ corbeille: false, versions: true })
+    faux.versions = false
+    expect((await demander('a.txt')).filets).toEqual({ corbeille: false, versions: false })
     faux.corbeille = true
+    faux.versions = true
     const id = (await element('a.txt')).id
     faux.pannes.push({ methode: 'GET', motif: /capabilities/, statut: 500 })
-    expect(valeur(await s.demanderSuppression(id)).corbeille).toBe(false)
+    expect(valeur(await s.demanderSuppression(id)).filets).toEqual({ corbeille: false, versions: false })
   })
 
   it('verrouillé, réseau coupé : rien n’est rejoué', async () => {

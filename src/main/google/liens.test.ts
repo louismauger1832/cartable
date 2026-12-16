@@ -163,6 +163,20 @@ describe('noms de fichiers', () => {
     expect(nettoyerNomFichier('..\\..\\Windows\\a:b?.pdf')).toBe('a_b_.pdf')
     expect(nettoyerNomFichier('...')).toBeNull()
   })
+  it('nom de fichier : noms réservés de Windows, fin de nom, longueur', () => {
+    for (const n of ['CON', 'con', 'nul.txt', 'NUL.tar.gz', 'COM1.pdf', 'com9', 'LPT1.docx', 'lpt9.txt', 'Aux.PNG', 'prn', 'CON .txt']) {
+      expect(nettoyerNomFichier(n), n).toBe(`_${n}`)
+    }
+    for (const n of ['CONSOLE.txt', 'nulle.pdf', 'COM10.txt', 'au.x', 'icon.png']) expect(nettoyerNomFichier(n), n).toBe(n)
+    expect(nettoyerNomFichier('a.')).toBe('a')
+    expect(nettoyerNomFichier('rapport final .pdf. . ')).toBe('rapport final .pdf')
+    expect(nettoyerNomFichier('nul.')).toBe('_nul')
+    expect(nettoyerNomFichier('...  ')).toBeNull()
+    const long = nettoyerNomFichier(`${'é'.repeat(200)}.pdf`) as string
+    expect([long.length, long.endsWith('é.pdf')]).toEqual([120, true])
+    expect(nettoyerNomFichier('x'.repeat(300))).toBe('x'.repeat(120))
+    expect(nettoyerNomFichier(`${'a'.repeat(118)} .pdf`)).toBe(`${'a'.repeat(116)}.pdf`)
+  })
   it('nom depuis l’adresse', () => {
     expect(nomDepuisUrl('https://exemple.fr/x/Chapitre%202.pdf')).toBe('Chapitre 2.pdf')
     expect(nomDepuisUrl('https://exemple.fr/')).toBeNull()

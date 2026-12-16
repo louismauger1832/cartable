@@ -39,11 +39,18 @@ const UID = 'louis-interne'
 const IDENTIFIANT = 'louis@exemple.test'
 
 export class FauxNextcloud {
+  /** Requêtes reçues en même temps : maintenant, et au plus haut. `latenceMs` : temps de travail simulé de chaque requête. */
+  enCours = 0
+  maxSimultanees = 0
+  latenceMs = 0
   readonly requetes: Array<{ methode: string; chemin: string; entetes: IncomingMessage['headers'] }> = []
   pannes: Panne[] = []
   motDePasse = 'mot-de-passe-application'
   revoque = false
   corbeille = true
+  versions = true
+  /** Droits annoncés pour les fichiers. */
+  permissionsFichier = 'RGDNVW'
   /** Contenu de la corbeille (noms). */
   supprimes: string[] = []
   /** Login Flow : nombre de 404 avant l'autorisation ; `annonce` change l'origine annoncée. */
@@ -162,6 +169,17 @@ export class FauxNextcloud {
   // ---------- Serveur ----------
 
   private async traiter(req: IncomingMessage, res: ServerResponse): Promise<void> {
+    this.enCours++
+    this.maxSimultanees = Math.max(this.maxSimultanees, this.enCours)
+    let fini = false
+    const finir = (): void => {
+      if (fini) return
+      fini = true
+      this.enCours--
+    }
+    res.once('close', finir)
+    req.socket.once('close', finir)
+    if (this.latenceMs) await new Promise((suite) => setTimeout(suite, this.latenceMs))
     const methode = req.method ?? ''
     const chemin = (req.url ?? '').replace(/^\/cloud/, '')
     this.requetes.push({ methode, chemin, entetes: req.headers })
@@ -219,7 +237,7 @@ export class FauxNextcloud {
       }
       if (chemin.startsWith('/ocs/v2.php/cloud/user')) return json({ ocs: { data: { id: UID, 'display-name': 'Louis' } } })
       if (chemin.startsWith('/ocs/v2.php/cloud/capabilities')) {
-        return json({ ocs: { data: { version: { string: '31.0.2' }, capabilities: { files: this.corbeille ? { undelete: true } : {} } } } })
+        return json({ ocs: { data: { version: { string: '31.0.2' }, capabilities: { files: { ...(this.corbeille ? { undelete: true } : {}), ...(this.versions ? { versioning: true } : {}) } } } } })
       }
     }
     const envois = `/remote.php/dav/uploads/${UID}/`
@@ -332,7 +350,7 @@ export class FauxNextcloud {
         `<d:response><d:href>${href}</d:href><d:propstat><d:prop>` +
         `<d:resourcetype>${x.dossier ? '<d:collection/>' : ''}</d:resourcetype><d:getetag>${xml(x.etag)}</d:getetag>` +
         (x.dossier ? '' : `<d:getcontentlength>${x.octets.length}</d:getcontentlength><d:getcontenttype>${/\.pdf$/.test(c) ? 'application/pdf' : 'text/plain'}</d:getcontenttype>`) +
-        `<d:getlastmodified>${x.date.toUTCString()}</d:getlastmodified><oc:fileid>${x.id}</oc:fileid><oc:size>${this.taille(x)}</oc:size><oc:permissions>${x.dossier ? 'RGDNVCK' : 'RGDNVW'}</oc:permissions>` +
+        `<d:getlastmodified>${x.date.toUTCString()}</d:getlastmodified><oc:fileid>${x.id}</oc:fileid><oc:size>${this.taille(x)}</oc:size><oc:permissions>${x.dossier ? 'RGDNVCK' : this.permissionsFichier}</oc:permissions>` +
         `</d:prop><d:status>HTTP/1.1 200 OK</d:status></d:propstat>` +
         (x.dossier ? '<d:propstat><d:prop><d:getcontentlength/><d:getcontenttype/></d:prop><d:status>HTTP/1.1 404 Not Found</d:status></d:propstat>' : '') +
         `</d:response>`
