@@ -279,9 +279,14 @@
 .nc-boite {
   width: min(520px, 100%);
   max-height: 100%;
+  display: flex;
+  flex-direction: column;
+  background: var(--carte);
+}
+.nc-boite-corps {
+  min-height: 0;
   overflow-y: auto;
   padding: 22px 24px 20px;
-  background: var(--carte);
 }
 .nc-boite-titre {
   font-size: 17px;

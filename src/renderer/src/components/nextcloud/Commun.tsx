@@ -141,8 +141,11 @@ export function Boite({ titre, children, surFermer }: { titre: string; children:
         transition={{ duration: 0.16, ease: DOUX }}
       >
         <EclatCarte />
-        <h2 className="nc-boite-titre">{titre}</h2>
-        {children}
+        {/* Le défilement est dans un bloc à part : le bord lumineux de la carte (1 px au-delà) ne crée pas de barres. */}
+        <div className="nc-boite-corps">
+          <h2 className="nc-boite-titre">{titre}</h2>
+          {children}
+        </div>
       </motion.div>
     </motion.div>,
     document.body
