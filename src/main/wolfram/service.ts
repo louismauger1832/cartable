@@ -277,8 +277,8 @@ export class ServiceWolfram {
     let restantes = IMAGES_MAX
     const charger = async (url: string): Promise<string | undefined> => {
       try {
-        const r = await this.d.recuperer(url, { method: 'GET', redirect: 'follow', cache: 'no-store', credentials: 'omit', signal })
-        // Redirection éventuelle : l'adresse finale doit rester chez Wolfram.
+        const r = await this.d.recuperer(url, { method: 'GET', redirect: 'error', cache: 'no-store', credentials: 'omit', signal })
+        // Redirections refusées (net.fetch lève une erreur) ; l'adresse finale est revérifiée par précaution.
         if (r.status !== 200 || (r.url && !imageAutorisee(r.url))) {
           await r.body?.cancel().catch(() => undefined)
           return undefined

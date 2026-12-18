@@ -129,3 +129,11 @@ export function transformer(n: Noeud, f: (n: Noeud) => Noeud): Noeud {
   if (c.type === 'FunctionNode' && c.args) return f(fonction(nomFonction(c), ...c.args.map((a) => transformer(a, f))))
   return f(c)
 }
+
+/** Nombre de nœuds de l'arbre (garde-fou avant les calculs symboliques coûteux). */
+export function taille(n: Noeud): number {
+  let s = 1
+  if (n.content) s += taille(n.content)
+  if (n.args) for (const a of n.args) s += taille(a)
+  return s
+}

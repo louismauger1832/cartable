@@ -7,7 +7,7 @@ import { expressionDe } from './expression'
 import { limite, questionLimite, type ContexteLimite, type Cote, type Limite } from './limites'
 import { contientTrigo, contientX, type Noeud } from './noeuds'
 import { reconnaitre } from './numerique'
-import { fractionDe, normaliserFraction } from './polynome'
+import { degre, fractionDe, normaliserFraction, type Fraction } from './polynome'
 import { FENETRE_TRIGO, facteurs, zerosArbre, type Fenetre } from './racines'
 
 /**
@@ -17,8 +17,8 @@ import { FENETRE_TRIGO, facteurs, zerosArbre, type Fenetre } from './racines'
  * Conventions du tableau (à connaître côté interface) :
  * - fonction trigonométrique : tableau et racines restreints à la fenêtre [-2π ; 2π] ; ses bornes sont des nœuds
  *   ordinaires (interdit = false, côté extérieur 'aucune') ;
- * - Df en plusieurs morceaux séparés (ex. √(x²−1)) : le tronçon entre un nœud dont `droite` = 'aucune' et le nœud
- *   suivant dont `gauche` = 'aucune' est hors de Df (signe/sens de remplissage sans signification) ;
+ * - Df en plusieurs morceaux séparés (ex. √(x²−1)) : le tronçon du trou porte `horsDf: true` (signe '0', sens
+ *   'constante', sans signification) ; f constante sur un tronçon : signe '0', sens 'constante' ;
  * - borne finie exclue de Df (valeur interdite ou bord ouvert comme 0 pour ln) : interdit = true.
  */
 
@@ -127,11 +127,19 @@ export function etudierArbre(f: Expression, arbre: Noeud | null): Etude {
   const borneFenetre = (x: number): boolean => fenetre !== null && (x === fenetre[0] || x === fenetre[1])
 
   // 3. Racines
+  const fr = fractionDe(arbre)
+  // f constante (5, mais aussi x − x ou x/x) : valeur c, sinon null
+  const c = !contientX(arbre) ? F(0) : fr ? valeurConstanteFraction(normaliserFraction(fr)) : null
   const racines = { valeurs: [] as number[], tex: [] as string[], complet: true }
-  if (contientX(arbre) && facteurs(arbre) === null) {
+  if (c !== null) {
+    if (c === 0) {
+      racines.complet = false
+      echec('racines', 'f est la fonction nulle : tout réel de Df est racine.', `solve ${texte} = 0`)
+    }
+  } else if (facteurs(arbre) === null) {
     racines.complet = false
     echec('racines', 'f semble nulle partout.', `solve ${texte} = 0`)
-  } else if (contientX(arbre)) {
+  } else {
     const z = zerosArbre(arbre, fenetre)
     z.valeurs.forEach((v, i) => {
       if (!dans(I, v)) return
@@ -151,13 +159,9 @@ export function etudierArbre(f: Expression, arbre: Noeud | null): Etude {
       racines.complet = false
       echec('racines', 'Recherche numérique des racines : il peut en manquer.', `solve ${texte} = 0`)
     }
-  } else if (F(0) === 0) {
-    racines.complet = false
-    echec('racines', 'f est la fonction nulle : tout réel est racine.', `solve ${texte} = 0`)
   }
 
   // 4. Variations
-  const fr = fractionDe(arbre)
   const ctx: ContexteLimite = { f: F, fraction: fr ? normaliserFraction(fr) : null, trigo }
   const lim = (a: number, cote: Cote): Valeur => {
     const l: Limite = limite(ctx, a, cote)
@@ -220,7 +224,7 @@ export function etudierArbre(f: Expression, arbre: Noeud | null): Etude {
         noeuds.push({ x, xTex: xTexDe(x, iv.deTex), interdit: true, gauche: 'aucune', droite: lim(x, 'droite'), valeur: 'aucune' })
       if (k > 0) {
         // morceau précédent séparé : tronçon de remplissage hors Df
-        troncons.push({ signe: '+', sens: 'monte' })
+        troncons.push({ signe: '0', sens: 'constante', horsDf: true })
       }
     }
     // nœuds intérieurs
@@ -270,12 +274,14 @@ export function etudierArbre(f: Expression, arbre: Noeud | null): Etude {
   for (let i = 0; i < troncons.length; i++) {
     const A = noeuds[i]
     const B = noeuds[i + 1]
-    if (A.droite === 'aucune' && B.gauche === 'aucune') continue
+    if (troncons[i].horsDf || (A.droite === 'aucune' && B.gauche === 'aucune')) continue
     const va = enNombre(A.droite)
     const vb = enNombre(B.gauche)
     if (va === null || vb === null) continue
     if (va === vb && Number.isFinite(va)) continue
-    const ok = troncons[i].sens === 'monte' ? va <= vb + 1e-9 * Math.max(1, Math.abs(vb)) : va >= vb - 1e-9 * Math.max(1, Math.abs(vb))
+    const tol = 1e-9 * Math.max(1, Math.abs(vb))
+    const sensT = troncons[i].sens
+    const ok = sensT === 'monte' ? va <= vb + tol : sensT === 'descend' ? va >= vb - tol : Math.abs(va - vb) <= tol
     if (!ok) {
       echec('variations', 'Le sens de variation ne concorde pas avec les valeurs calculées.', `monotonicity of ${texte}`)
       break
@@ -309,5 +315,20 @@ function troncon(
   }
   if (plus && moins)
     echec('variations', 'Le signe de la dérivée change là où je n\'ai pas trouvé de zéro.', `monotonicity of ${texte}`)
+  if (plus === 0 && moins === 0) return { signe: '0', sens: 'constante' }
   return moins > plus ? { signe: '-', sens: 'descend' } : { signe: '+', sens: 'monte' }
+}
+
+/** Valeur c si la fraction P/Q vaut la constante c (P = c·Q), sinon null. */
+function valeurConstanteFraction(fr: Fraction): number | null {
+  const P = fr.num
+  const Q = fr.den
+  if (degre(P) === -Infinity) return 0
+  if (degre(P) !== degre(Q)) return null
+  const k = P[P.length - 1] / Q[Q.length - 1]
+  const echelle = Math.max(...P.map(Math.abs), 1e-300)
+  for (let i = 0; i < Math.max(P.length, Q.length); i++)
+    if (Math.abs((P[i] ?? 0) - k * (Q[i] ?? 0)) > 1e-12 * echelle) return null
+  const r = Math.round(k)
+  return Math.abs(k - r) <= 1e-12 * Math.max(1, Math.abs(k)) ? r : k
 }

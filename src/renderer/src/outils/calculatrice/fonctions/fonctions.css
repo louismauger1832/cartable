@@ -33,7 +33,6 @@
 }
 .fx-champ {
   display: grid;
-  gap: 3px;
 }
 .fx-champ-ligne {
   display: flex;
@@ -97,8 +96,15 @@
   overflow-x: auto;
   overflow-y: hidden;
 }
-.fx-champ-apercu:empty {
-  display: none;
+/* Aperçu toujours présent (sa région aria-live doit exister avant l'erreur) : l'écart est porté par le contenu. */
+.fx-champ-apercu > .fx-tex,
+.fx-champ-apercu > .fx-tex-brut,
+.fx-champ-annonce > .fx-note {
+  display: block;
+  margin-top: 3px;
+}
+.fx-champ-annonce > .fx-note {
+  display: flex;
 }
 .fx-saisie-fautive {
   font-family: var(--calc-mono);
@@ -511,6 +517,17 @@
 .fx-tv-cellule.troncon {
   padding: 0;
   color: var(--fx-couleur);
+}
+.fx-tv-cellule.signe.nul {
+  color: var(--texte-2);
+}
+/* Trou de l'ensemble de définition : hachures, ni signe ni flèche. */
+.fx-tv-cellule.hors-df {
+  background: repeating-linear-gradient(
+    135deg,
+    rgba(139, 147, 161, 0.22) 0 1px,
+    transparent 1px 7px
+  );
 }
 .fx-tv-fleche {
   position: absolute;

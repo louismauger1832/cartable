@@ -367,10 +367,9 @@ export function Graphe({ courbes, aire, suivie }: Props): React.JSX.Element {
       const v = vueRef.current
       if (!v) return
       e.preventDefault()
-      const rect = canvas.getBoundingClientRect()
       const delta = e.deltaY !== 0 ? e.deltaY : e.deltaX
       const axes = e.shiftKey ? 'x' : e.altKey ? 'y' : 'xy'
-      vueRef.current = zoomer(v, facteurMolette(delta, e.deltaMode), e.clientX - rect.left, e.clientY - rect.top, tailleRef.current.l, tailleRef.current.h, axes)
+      vueRef.current = zoomer(v, facteurMolette(delta, e.deltaMode), e.offsetX, e.offsetY, tailleRef.current.l, tailleRef.current.h, axes)
       planifier(true, true)
     }
     canvas.addEventListener('wheel', molette, { passive: false })
@@ -398,10 +397,8 @@ export function Graphe({ courbes, aire, suivie }: Props): React.JSX.Element {
 
   // ---------- Souris et clavier ----------
 
-  const position = (e: React.PointerEvent | React.MouseEvent): { x: number; y: number } => {
-    const r = e.currentTarget.getBoundingClientRect()
-    return { x: e.clientX - r.left, y: e.clientY - r.top }
-  }
+  /** Position dans le canvas (offsetX/offsetY : aucun calcul de mise en page à chaque mouvement). */
+  const position = (e: React.PointerEvent | React.MouseEvent): { x: number; y: number } => ({ x: e.nativeEvent.offsetX, y: e.nativeEvent.offsetY })
 
   const surAppui = (e: React.PointerEvent<HTMLCanvasElement>): void => {
     if (e.button !== 0) return

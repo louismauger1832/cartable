@@ -47,8 +47,21 @@ export function evaluerPoly(p: Poly, x: number): number {
 
 const egaux = (a: Poly, b: Poly): boolean => a.length === b.length && a.every((c, i) => c === b[i])
 
-/** P/Q si l'arbre est une fraction rationnelle en x (exposants entiers constants), sinon null. */
+/** Degré total maximal accepté (verdict v1) : au-delà, on renonce plutôt que de figer la fenêtre. */
+export const DEGRE_MAX = 60
+
+const degreFraction = (f: Fraction): number => Math.max(f.num.length, f.den.length) - 1
+
+/**
+ * P/Q si l'arbre est une fraction rationnelle en x (exposants entiers constants) de degré total ≤ DEGRE_MAX,
+ * sinon null.
+ */
 export function fractionDe(arbre: Noeud): Fraction | null {
+  const r = fractionInterne(arbre)
+  return r && degreFraction(r) <= DEGRE_MAX ? r : null
+}
+
+function fractionInterne(arbre: Noeud): Fraction | null {
   const n = sansParentheses(arbre)
   if (!contientX(n)) {
     const v = valeurConstante(n)
@@ -60,7 +73,7 @@ export function fractionDe(arbre: Noeud): Fraction | null {
   if (n.fn === 'pow') {
     const a = fr[0]
     const e = valeurConstante(n.args[1])
-    if (!a || !Number.isInteger(e) || Math.abs(e) > 30) return null
+    if (!a || !Number.isInteger(e) || Math.abs(e) > DEGRE_MAX || degreFraction(a) * Math.abs(e) > DEGRE_MAX) return null
     let r: Fraction = { num: [1], den: [1] }
     for (let i = 0; i < Math.abs(e); i++) r = { num: multiplier(r.num, a.num), den: multiplier(r.den, a.den) }
     return e < 0 ? { num: r.den, den: r.num } : r

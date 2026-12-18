@@ -70,29 +70,44 @@ export interface CelluleNoeud {
   droite?: ValeurPlacee
 }
 
-/** Niveau d'arrivée d'un tronçon (à sa fin) et de départ (à son début). */
-const arrivee = (t: Troncon): Niveau => (t.sens === 'monte' ? 'haut' : 'bas')
-const depart = (t: Troncon): Niveau => (t.sens === 'monte' ? 'bas' : 'haut')
+/** Niveau d'arrivée d'un tronçon (à sa fin) et de départ (à son début) ; une constante reste au milieu. */
+const arrivee = (t: Troncon): Niveau => (t.sens === 'monte' ? 'haut' : t.sens === 'descend' ? 'bas' : 'milieu')
+const depart = (t: Troncon): Niveau => (t.sens === 'monte' ? 'bas' : t.sens === 'descend' ? 'haut' : 'milieu')
+
+/** Tronçon réellement étudié (présent et dans Df) : un trou de Df (`horsDf`) ne porte ni signe, ni flèche, ni valeur. */
+const dansDf = (t: Troncon | undefined): t is Troncon => t !== undefined && !t.horsDf
+
+/** Ligne « signe de f' » sur un tronçon : rien dans un trou de Df, « 0 » pour une constante. */
+export function signeTroncon(t: Troncon): '' | '+' | '−' | '0' {
+  if (t.horsDf) return ''
+  if (t.signe === '0' || t.sens === 'constante') return '0'
+  return t.signe === '+' ? '+' : '−'
+}
 
 export function celluleNoeud(noeuds: NoeudVariation[], troncons: Troncon[], i: number): CelluleNoeud {
   const n = noeuds[i]
   const avant = i > 0 ? troncons[i - 1] : undefined
   const apres = i < noeuds.length - 1 ? troncons[i] : undefined
   if (n.interdit) {
+    // Côté d'un trou de Df ou sans tronçon : rien (pas de « pas de limite » au bord d'un trou).
     return {
       interdit: true,
-      gauche: avant ? { texte: texteValeur(n.gauche), niveau: arrivee(avant) } : undefined,
-      droite: apres ? { texte: texteValeur(n.droite), niveau: depart(apres) } : undefined
+      gauche: dansDf(avant) ? { texte: texteValeur(n.gauche), niveau: arrivee(avant) } : undefined,
+      droite: dansDf(apres) ? { texte: texteValeur(n.droite), niveau: depart(apres) } : undefined
     }
   }
-  // Valeur affichée : f(x) si x est dans Df ; sinon la limite du côté intérieur (bornes ouvertes, infinis).
+  const nivAvant = dansDf(avant) ? arrivee(avant) : undefined
+  const nivApres = dansDf(apres) ? depart(apres) : undefined
+  // Valeur affichée : f(x) si x est dans Df ; sinon la limite du côté étudié (bornes ouvertes, infinis, bord de trou).
   let valeur: Valeur = n.valeur
   if (typeof valeur !== 'number') {
-    if (i === 0) valeur = n.droite
+    if (!nivAvant && nivApres) valeur = n.droite
+    else if (nivAvant && !nivApres) valeur = n.gauche
+    else if (i === 0) valeur = n.droite
     else if (i === noeuds.length - 1) valeur = n.gauche
   }
-  const nivAvant = avant ? arrivee(avant) : undefined
-  const nivApres = apres ? depart(apres) : undefined
+  const bordeUnTrou = (avant?.horsDf ?? false) || (apres?.horsDf ?? false)
+  if (valeur === 'aucune' && bordeUnTrou) return { interdit: false }
   const niveau: Niveau = nivAvant && nivApres ? (nivAvant === nivApres ? nivAvant : 'milieu') : (nivAvant ?? nivApres ?? 'milieu')
   return { interdit: false, unique: { texte: texteValeur(valeur), niveau } }
 }
@@ -114,24 +129,41 @@ export function signeAuNoeud(n: NoeudVariation, derivee?: (x: number) => number)
   return Math.abs(d) < 1e-7 ? '0' : ''
 }
 
+// ---------- Racines ----------
+
+/**
+ * Ligne d'une racine : « x_{1} = \sqrt{3} » + valeur approchée à côté si la forme exacte n'est pas un simple nombre.
+ * Si le moteur rend déjà une valeur approchée (`tex` commençant par `\approx `) : « x_{1} \approx 0{,}739 », sans « = »
+ * ni valeur ajoutée.
+ */
+export function texRacine(i: number, tex: string | undefined, v: number): { tex: string; approx?: string } {
+  const x = `x_{${i + 1}}`
+  const t = (tex ?? '').trim()
+  if (t.startsWith('\\approx')) return { tex: `${x} ${t}` }
+  if (t === '' || t === texNombre(v)) return { tex: `${x} = ${texNombre(v)}` }
+  return { tex: `${x} = ${t}`, approx: formaterNombre(v) }
+}
+
 // ---------- Limites ----------
 
-/** Une ligne de limite en LaTeX, ex. « \lim_{x \to 2^{-}} f(x) = -\infty ». */
-export function limites(noeuds: NoeudVariation[], nom = 'f'): string[] {
+/**
+ * Lignes de limite en LaTeX, ex. « \lim_{x \to 2^{-}} f(x) = -\infty » : en ±∞, et de chaque côté étudié d'un point
+ * fini hors de Df (valeur interdite, borne ouverte). Jamais du côté d'un trou de Df (`horsDf`) ni hors des bornes.
+ */
+export function limites(noeuds: NoeudVariation[], nom = 'f', troncons: Troncon[] = []): string[] {
   const lignes: string[] = []
   const lim = (vers: string, v: Valeur): string => `\\lim\\limits_{x \\to ${vers}} ${nom}(x) = ${texValeur(v)}`
   const cote = (n: NoeudVariation, signe: '-' | '+'): string => `{${n.xTex || texAbscisse(n.x)}}^{${signe}}`
+  // Sans tronçons (tableau absent), on suppose chaque intervalle entre deux nœuds étudié.
+  const etudie = (k: number): boolean => k >= 0 && k < noeuds.length - 1 && (troncons.length === 0 || dansDf(troncons[k]))
   noeuds.forEach((n, i) => {
-    const premier = i === 0
-    const dernier = i === noeuds.length - 1
-    if (n.x === '-inf') lignes.push(lim('-\\infty', n.droite))
-    else if (n.x === '+inf') lignes.push(lim('+\\infty', n.gauche))
-    else if (n.interdit) {
-      if (!premier) lignes.push(lim(cote(n, '-'), n.gauche))
-      if (!dernier) lignes.push(lim(cote(n, '+'), n.droite))
-    } else if (typeof n.valeur !== 'number') {
-      if (premier) lignes.push(lim(cote(n, '+'), n.droite))
-      else if (dernier) lignes.push(lim(cote(n, '-'), n.gauche))
+    if (n.x === '-inf') {
+      if (etudie(i)) lignes.push(lim('-\\infty', n.droite))
+    } else if (n.x === '+inf') {
+      if (etudie(i - 1)) lignes.push(lim('+\\infty', n.gauche))
+    } else if (n.interdit || typeof n.valeur !== 'number') {
+      if (etudie(i - 1)) lignes.push(lim(cote(n, '-'), n.gauche))
+      if (etudie(i)) lignes.push(lim(cote(n, '+'), n.droite))
     }
   })
   return lignes

@@ -79,15 +79,24 @@ function richardson(a: number, b: number, c: number): number {
   return Math.abs(r) < 0.9 ? c + (d2 * r) / (1 - r) : c
 }
 
-/** |u| croît strictement, même signe, accroissements qui ne s'essoufflent pas. */
-function divergeLentement(u: number[]): boolean {
+/**
+ * Accroissements rapportés à Δk qui ne s'essoufflent pas : chaque |Δu|/Δk ≥ 0,9 × le précédent (verdict v1, M1).
+ * ln x donne des accroissements constants par décade ; 2 + 1/ln x, qui converge lentement, des accroissements
+ * qui décroissent en 1/k² : refusé.
+ */
+function soutenu(u: number[], ks: number[]): boolean {
+  const inc = u.slice(1).map((w, i) => Math.abs(w - u[i]) / (ks[i + 1] - ks[i]))
+  for (let i = 1; i < inc.length; i++) if (!(inc[i] >= 0.9 * inc[i - 1])) return false
+  return inc.length > 0
+}
+
+/** |u| croît strictement, même signe, accroissements soutenus. */
+function divergeLentement(u: number[], ks: number[]): boolean {
   if (!u.every(Number.isFinite)) return false
   const s = signe(u[u.length - 1])
   if (s === 0 || !u.every((w) => signe(w) === s)) return false
   for (let i = 1; i < u.length; i++) if (!(Math.abs(u[i]) > Math.abs(u[i - 1]))) return false
-  const inc = u.slice(1).map((w, i) => Math.abs(w - u[i]))
-  for (let i = 1; i < inc.length; i++) if (inc[i] < 0.3 * inc[i - 1]) return false
-  return true
+  return soutenu(u, ks)
 }
 
 /** Limite numérique (voir en-tête). */
@@ -119,7 +128,10 @@ export function limiteNumerique(ctx: ContexteLimite, a: number, cote: Cote): Lim
     ? [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15]
     : [1, 2, 3, 4, 5, 6, 7, 8, 10, 12, 15, 20, 30, 50, 100, 200, 300]
   // NaN en bout de suite = ∞/∞ par dépassement de capacité (e^x / x^5) : on l'ignore
-  const vals = suite(f, a, cote, ks).filter((w) => !Number.isNaN(w))
+  const brut = suite(f, a, cote, ks)
+  const kv = brut.map((v, i) => [ks[i], v]).filter(([, v]) => !Number.isNaN(v))
+  const vals = kv.map(([, v]) => v)
+  const kQueue = kv.slice(-6).map(([k]) => k)
   const dernier = vals[vals.length - 1]
   if (dernier === Infinity || dernier === -Infinity) {
     const avant = vals.slice(-4, -1).filter(Number.isFinite)
@@ -129,16 +141,10 @@ export function limiteNumerique(ctx: ContexteLimite, a: number, cote: Cote): Lim
   if (queue.length === 6 && queue.every((w) => Number.isFinite(w))) {
     const s = signe(queue[5])
     const memeSigne = queue.every((w) => signe(w) === s && s !== 0)
-    let croissant = true
-    let souffle = true
-    for (let i = 1; i < 6; i++) {
-      if (!(Math.abs(queue[i]) > Math.abs(queue[i - 1]))) croissant = false
-    }
     const inc = queue.slice(1).map((w, i) => Math.abs(w - queue[i]))
-    for (let i = 1; i < inc.length; i++) if (inc[i] < 0.3 * inc[i - 1]) souffle = false
-    if (memeSigne && croissant && souffle) return { valeur: s > 0 ? '+inf' : '-inf', sure: true }
+    if (memeSigne && divergeLentement(queue, kQueue)) return { valeur: s > 0 ? '+inf' : '-inf', sure: true }
     // tend lentement vers 0 : 1/f diverge (1/ln x en +∞ ou en 0⁺)
-    if (memeSigne && divergeLentement(queue.map((w) => 1 / w))) return { valeur: 0, sure: true }
+    if (memeSigne && divergeLentement(queue.map((w) => 1 / w), kQueue)) return { valeur: 0, sure: true }
     // oscillation d'une fonction trigonométrique
     if (ctx.trigo) {
       const ds = inc.length

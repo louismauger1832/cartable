@@ -1,6 +1,6 @@
 import { Fragment, useId } from 'react'
 import type { Expression, NoeudVariation, Troncon } from '../logique/fonctions/contrat'
-import { celluleNoeud, signeAuNoeud, texAbscisse, type ValeurPlacee } from './affichage'
+import { celluleNoeud, signeAuNoeud, signeTroncon, texAbscisse, type ValeurPlacee } from './affichage'
 import { Tex } from './Tex'
 
 function Valeur({ v, cote }: { v?: ValeurPlacee; cote?: 'gauche' | 'droite' }): React.JSX.Element {
@@ -10,9 +10,10 @@ function Valeur({ v, cote }: { v?: ValeurPlacee; cote?: 'gauche' | 'droite' }): 
 
 /** Flèche d'un tronçon, en coordonnées relatives (pas de viewBox : la pointe ne se déforme pas). */
 function Fleche({ sens, id }: { sens: Troncon['sens']; id: string }): React.JSX.Element {
-  const [y1, y2] = sens === 'monte' ? ['80%', '20%'] : ['20%', '80%']
+  const [y1, y2] = sens === 'monte' ? ['80%', '20%'] : sens === 'descend' ? ['20%', '80%'] : ['50%', '50%']
+  const libelle = sens === 'monte' ? 'croissante' : sens === 'descend' ? 'décroissante' : 'constante'
   return (
-    <svg className="fx-tv-fleche" aria-label={sens === 'monte' ? 'croissante' : 'décroissante'} role="img">
+    <svg className="fx-tv-fleche" aria-label={libelle} role="img">
       <defs>
         <marker id={id} markerWidth="8" markerHeight="8" refX="6.5" refY="4" orient="auto" markerUnits="userSpaceOnUse">
           <path d="M1,1 L7,4 L1,7" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
@@ -21,6 +22,13 @@ function Fleche({ sens, id }: { sens: Troncon['sens']; id: string }): React.JSX.
       <line x1="10%" y1={y1} x2="90%" y2={y2} stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" markerEnd={`url(#${id})`} />
     </svg>
   )
+}
+
+/** Signe de f' sur un tronçon : hachuré (sans signe) dans un trou de Df, « 0 » pour une constante. */
+function CelluleSigne({ t }: { t: Troncon }): React.JSX.Element {
+  const s = signeTroncon(t)
+  if (t.horsDf) return <div className="fx-tv-cellule ligne-signe hors-df" title="Hors de l’ensemble de définition" />
+  return <div className={`fx-tv-cellule ligne-signe signe ${s === '+' ? 'plus' : s === '0' ? 'nul' : 'moins'}`}>{s}</div>
 }
 
 /**
@@ -48,9 +56,9 @@ export function TableauVariations({
 
   return (
     <div className="fx-tv-zone">
-      <div className="fx-tv" style={{ gridTemplateColumns: `max-content ${colonnes}`, ['--fx-couleur' as string]: couleur }} role="table" aria-label={`Tableau de variations de ${nom}`}>
+      <div className="fx-tv" style={{ gridTemplateColumns: `max-content ${colonnes}`, ['--fx-couleur' as string]: couleur }} role="group" aria-label={`Tableau de variations de ${nom}`}>
         {/* Ligne des x */}
-        <div className="fx-tv-entete" role="rowheader">
+        <div className="fx-tv-entete">
           <Tex tex="x" />
         </div>
         {noeuds.map((n, i) => (
@@ -65,14 +73,14 @@ export function TableauVariations({
         {/* Signe de f' */}
         {coherent && (
           <>
-            <div className="fx-tv-entete" role="rowheader">
+            <div className="fx-tv-entete">
               <Tex tex={`${nom}'(x)`} />
             </div>
             {noeuds.map((n, i) => {
               const s = signeAuNoeud(n, evaluerDerivee)
               return (
                 <Fragment key={`s${i}`}>
-                  {i > 0 && <div className={`fx-tv-cellule ligne-signe signe ${troncons[i - 1].signe === '+' ? 'plus' : 'moins'}`}>{troncons[i - 1].signe === '+' ? '+' : '−'}</div>}
+                  {i > 0 && <CelluleSigne t={troncons[i - 1]} />}
                   <div className={`fx-tv-cellule ligne-signe noeud${s === '‖' ? ' interdit' : ''}${i > 0 && i < noeuds.length - 1 && s !== '‖' ? ' trait' : ''}`}>
                     {s === '0' ? <span className="fx-tv-zero">0</span> : null}
                   </div>
@@ -85,18 +93,21 @@ export function TableauVariations({
         {/* Variations de f */}
         {coherent && (
           <>
-            <div className="fx-tv-entete fx-tv-entete-var" role="rowheader">
+            <div className="fx-tv-entete fx-tv-entete-var">
               <Tex tex={nom} />
             </div>
             {noeuds.map((_, i) => {
               const c = celluleNoeud(noeuds, troncons, i)
               return (
                 <Fragment key={`v${i}`}>
-                  {i > 0 && (
-                    <div className="fx-tv-cellule ligne-var troncon">
-                      <Fleche sens={troncons[i - 1].sens} id={`${base}-f${i}`} />
-                    </div>
-                  )}
+                  {i > 0 &&
+                    (troncons[i - 1].horsDf ? (
+                      <div className="fx-tv-cellule ligne-var troncon hors-df" title="Hors de l’ensemble de définition" />
+                    ) : (
+                      <div className="fx-tv-cellule ligne-var troncon">
+                        <Fleche sens={troncons[i - 1].sens} id={`${base}-f${i}`} />
+                      </div>
+                    ))}
                   <div className={`fx-tv-cellule ligne-var noeud${c.interdit ? ' interdit' : ''}`}>
                     {c.interdit ? (
                       <>

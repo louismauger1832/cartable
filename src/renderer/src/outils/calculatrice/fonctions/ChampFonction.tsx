@@ -75,19 +75,22 @@ export function ChampFonction({
       </div>
       <div className="fx-champ-apercu">
         {lecture.etat === 'ok' && <Tex tex={`${nom}(x) = ${lecture.tex}`} />}
-        {lecture.etat === 'erreur' && (
-          <p className="fx-note erreur" role="alert">
-            <span>
-              {lecture.message}
-              {lecture.position !== undefined && (
-                <>
-                  {' '}
-                  (caractère {lecture.position + 1}) : <SaisieSoulignee texte={valeur} position={lecture.position} />
-                </>
-              )}
-            </span>
-          </p>
-        )}
+        {/* Région annoncée toujours présente (une région insérée avec son texte n'est pas lue de façon fiable). */}
+        <div className="fx-champ-annonce" aria-live="polite">
+          {lecture.etat === 'erreur' && (
+            <p className="fx-note erreur">
+              <span>
+                {lecture.message}
+                {lecture.position !== undefined && (
+                  <>
+                    {' '}
+                    <SaisieSoulignee texte={valeur} position={lecture.position} />
+                  </>
+                )}
+              </span>
+            </p>
+          )}
+        </div>
       </div>
     </div>
   )

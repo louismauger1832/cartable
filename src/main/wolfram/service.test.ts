@@ -170,25 +170,40 @@ describe('demander', () => {
     expect(s.etat().requetesCeMois).toBe(4)
   })
 
-  it('images : trop grosse, SVG ou redirigée hors de Wolfram → pod gardé sans image', async () => {
+  it('images : redirections refusées ; trop grosse, SVG ou redirection → pod gardé sans image', async () => {
     const s = service()
     s.enregistrer(CLE)
     let n = 0
-    reseau.mockImplementation(async (url) => {
+    reseau.mockImplementation(async (url, init) => {
       if (url.startsWith('https://api.wolframalpha.com/')) return json(REPONSE_DERIVEE)
       n++
       if (n === 1) return image(new Uint8Array(1024 * 1024 + 1))
       if (n === 2) return image(GIF, 'image/svg+xml')
-      const r = image(GIF)
-      Object.defineProperty(r, 'url', { value: 'https://ailleurs.test/x.gif' })
-      return r
+      // Ce que fait net.fetch avec redirect: 'error' face à une redirection.
+      if (init.redirect === 'error') throw new TypeError('fetch failed: redirect mode is set to error')
+      return image(GIF)
     })
     const r = await s.demander('derivative of x^2 ln(x)')
     expect(r.ok).toBe(true)
     if (!r.ok) return
+    // Toutes les requêtes, images comprises, refusent les redirections.
+    expect(reseau.mock.calls.every(([, init]) => init.redirect === 'error')).toBe(true)
     // Les deux pods avec texte restent ; le graphe sans texte ni image disparaît.
     expect(r.pods.map((p) => p.titre)).toEqual(['Input interpretation', 'Derivative'])
     expect(r.pods.every((p) => p.image === undefined)).toBe(true)
+  })
+
+  it('image dont l’adresse finale sort de Wolfram (filet de sécurité) : ignorée', async () => {
+    const s = service()
+    s.enregistrer(CLE)
+    reseau.mockImplementation(async (url) => {
+      if (url.startsWith('https://api.wolframalpha.com/')) return json(REPONSE_DEUX_PLUS_DEUX.replace('"plaintext":"4"', '"plaintext":"4","img":{"src":"https://www6b3.wolframalpha.com/MSP4"}'))
+      const r = image(GIF)
+      Object.defineProperty(r, 'url', { value: 'https://ailleurs.test/x.gif' })
+      return r
+    })
+    const r = await s.demander('2+2')
+    expect(r.ok && r.pods.find((p) => p.titre === 'Result')).toEqual({ titre: 'Result', texte: '4' })
   })
 })
 

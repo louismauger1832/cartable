@@ -1,4 +1,4 @@
-import { useDeferredValue, useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { ChartSpline } from 'lucide-react'
 import 'katex/dist/katex.min.css'
 import { EclatCarte } from '../../../components/EclatCarte'
@@ -86,6 +86,20 @@ function calculerIntegrale(f: Expression | null, r: ReglageIntegrale): CalculInt
 }
 
 /**
+ * Valeur recopiée après `ms` sans changement : un seul setState par pause de frappe (aucun par touche), la minuterie
+ * étant simplement relancée tant que la valeur change.
+ */
+function useApresPause<T>(valeur: T, ms: number): T {
+  const [stable, setStable] = useState(valeur)
+  useEffect(() => {
+    if (Object.is(valeur, stable)) return
+    const id = window.setTimeout(() => setStable(valeur), ms)
+    return () => window.clearTimeout(id)
+  }, [valeur, stable, ms])
+  return stable
+}
+
+/**
  * Onglet « Fonctions » (J5a) : jusqu'à trois fonctions f, g, h tracées ensemble ; étude complète de la fonction
  * choisie (Df, f', racines, limites, tableau de variations, intégrale) ; Wolfram|Alpha proposé pour ce que le
  * calcul local n'a pas su établir.
@@ -101,8 +115,11 @@ export function Fonctions(): React.JSX.Element {
   const choisie = lus[choix]?.f ? choix : lus.findIndex((l) => l.f !== null)
   const fChoisie = choisie >= 0 ? lus[choisie].f : null
 
-  // L'étude (plus lourde que le tracé) suit la frappe en différé : la saisie reste fluide.
-  const fEtudiee = useDeferredValue(fChoisie)
+  // L'étude (plus lourde que le tracé) attend 150 ms sans frappe : la saisie reste fluide. La fonction et son rang
+  // sont différés ensemble pour que le titre, la couleur et la formule du panneau restent d'accord.
+  const cible = useMemo(() => ({ rang: choisie, f: fChoisie }), [choisie, fChoisie])
+  const etudiee = useApresPause(cible, 150)
+  const fEtudiee = etudiee.f
   const etude = useMemo(() => (fEtudiee ? etudierSur(fEtudiee) : null), [fEtudiee])
   const calcul = useMemo(() => calculerIntegrale(fEtudiee, reglage), [fEtudiee, reglage])
 
@@ -113,10 +130,10 @@ export function Fonctions(): React.JSX.Element {
   const suivie = choisie >= 0 ? courbes.findIndex((c) => c.nom === FONCTIONS[choisie].nom) : -1
   const aire = useMemo<Aire | null>(
     () =>
-      fEtudiee && calcul.etat === 'calcul' && calcul.r.ok && choisie >= 0
-        ? { f: fEtudiee, a: calcul.a, b: calcul.b, couleur: FONCTIONS[choisie].couleur }
+      fEtudiee && calcul.etat === 'calcul' && calcul.r.ok && etudiee.rang >= 0
+        ? { f: fEtudiee, a: calcul.a, b: calcul.b, couleur: FONCTIONS[etudiee.rang].couleur }
         : null,
-    [fEtudiee, calcul, choisie]
+    [fEtudiee, calcul, etudiee.rang]
   )
 
   const changerSaisie = (i: number, texte: string): void => setSaisies((s) => s.map((v, j) => (j === i ? texte : v)))
@@ -149,10 +166,10 @@ export function Fonctions(): React.JSX.Element {
         </div>
 
         <div className="fx-droite">
-          {fEtudiee && etude && choisie >= 0 ? (
+          {fEtudiee && etude && etudiee.rang >= 0 ? (
             <PanneauEtude
-              nom={FONCTIONS[choisie].nom}
-              couleur={FONCTIONS[choisie].couleur}
+              nom={FONCTIONS[etudiee.rang].nom}
+              couleur={FONCTIONS[etudiee.rang].couleur}
               f={fEtudiee}
               etude={etude}
               integrale={reglage}

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { NoeudVariation, Troncon } from '../logique/fonctions/contrat'
-import { celluleNoeud, formaterNombre, limites, messageErreur, signeAuNoeud, texNombre, texteValeur, texValeur } from './affichage'
+import { celluleNoeud, formaterNombre, limites, messageErreur, signeAuNoeud, signeTroncon, texNombre, texRacine, texteValeur, texValeur } from './affichage'
 
 const noeud = (x: NoeudVariation['x'], autre: Partial<NoeudVariation> = {}): NoeudVariation => ({
   x,
@@ -138,5 +138,93 @@ describe('messages d’erreur du moteur', () => {
   it('autre erreur', () => {
     expect(messageErreur(new Error('division'))).toBe('Le calcul a échoué : division')
     expect(messageErreur(undefined)).toBe('Le calcul a échoué.')
+  })
+})
+
+// ---------- Corrections v1 (I1 à I3) ----------
+
+const trou: Troncon = { signe: '+', sens: 'monte', horsDf: true }
+const constante: Troncon = { signe: '0', sens: 'constante' }
+
+describe('I1 : trou de Df (√(x²−1))', () => {
+  // Df = ]−∞ ; −1] ∪ [1 ; +∞[ : décroissante puis trou puis croissante.
+  const noeuds = [
+    noeud('-inf', { droite: '+inf' }),
+    noeud(-1, { valeur: 0, gauche: 0, droite: 'aucune' }),
+    noeud(1, { valeur: 0, gauche: 'aucune', droite: 0 }),
+    noeud('+inf', { gauche: '+inf' })
+  ]
+  const troncons = [descend, trou, monte]
+  it('tronçon hors Df : ni signe ni flèche', () => {
+    expect(signeTroncon(trou)).toBe('')
+  })
+  it('bords du trou : la valeur, placée selon le seul tronçon étudié', () => {
+    expect(celluleNoeud(noeuds, troncons, 1)).toEqual({ interdit: false, unique: { texte: '0', niveau: 'bas' } })
+    expect(celluleNoeud(noeuds, troncons, 2)).toEqual({ interdit: false, unique: { texte: '0', niveau: 'bas' } })
+  })
+  it('limites : seulement en ±∞, rien au bord du trou', () => {
+    expect(limites(noeuds, 'f', troncons)).toEqual(['\\lim\\limits_{x \\to -\\infty} f(x) = +\\infty', '\\lim\\limits_{x \\to +\\infty} f(x) = +\\infty'])
+  })
+})
+
+describe('I1 : trou de Df à bornes ouvertes (ln(x²−1))', () => {
+  const noeuds = [
+    noeud('-inf', { droite: '+inf' }),
+    noeud(-1, { interdit: true, gauche: '-inf', droite: 'aucune' }),
+    noeud(1, { interdit: true, gauche: 'aucune', droite: '-inf' }),
+    noeud('+inf', { gauche: '+inf' })
+  ]
+  const troncons = [descend, trou, monte]
+  it('pas de « pas de limite » du côté du trou', () => {
+    expect(celluleNoeud(noeuds, troncons, 1)).toEqual({ interdit: true, gauche: { texte: '−∞', niveau: 'bas' }, droite: undefined })
+    expect(celluleNoeud(noeuds, troncons, 2)).toEqual({ interdit: true, gauche: undefined, droite: { texte: '−∞', niveau: 'bas' } })
+  })
+  it('limites listées : côté étudié seulement', () => {
+    expect(limites(noeuds, 'f', troncons)).toEqual([
+      '\\lim\\limits_{x \\to -\\infty} f(x) = +\\infty',
+      '\\lim\\limits_{x \\to {-1}^{-}} f(x) = -\\infty',
+      '\\lim\\limits_{x \\to {1}^{+}} f(x) = -\\infty',
+      '\\lim\\limits_{x \\to +\\infty} f(x) = +\\infty'
+    ])
+    expect(limites(noeuds, 'f', troncons).some((l) => l.includes('pas de limite'))).toBe(false)
+  })
+  it('un nœud ordinaire valant « aucune » au bord d’un trou n’affiche rien', () => {
+    const n = [noeud(0, { valeur: 'aucune', gauche: 'aucune', droite: 'aucune' }), noeud(1, { valeur: 1 })]
+    expect(celluleNoeud(n, [trou], 0)).toEqual({ interdit: false })
+  })
+})
+
+describe('I2 : fonction constante', () => {
+  it('« 0 » sur la ligne du signe', () => {
+    expect(signeTroncon(constante)).toBe('0')
+    expect(signeTroncon({ signe: '+', sens: 'constante' })).toBe('0')
+    expect(signeTroncon(monte)).toBe('+')
+    expect(signeTroncon(descend)).toBe('−')
+  })
+  it('valeurs au milieu (flèche horizontale)', () => {
+    const noeuds = [noeud('-inf', { droite: 5 }), noeud('+inf', { gauche: 5 })]
+    expect(celluleNoeud(noeuds, [constante], 0).unique).toEqual({ texte: '5', niveau: 'milieu' })
+    expect(celluleNoeud(noeuds, [constante], 1).unique).toEqual({ texte: '5', niveau: 'milieu' })
+  })
+  it('x/|x| : −1 puis 1, doubles barres en 0', () => {
+    const noeuds = [noeud('-inf', { droite: -1 }), noeud(0, { interdit: true, gauche: -1, droite: 1 }), noeud('+inf', { gauche: 1 })]
+    expect(celluleNoeud(noeuds, [constante, constante], 1)).toEqual({
+      interdit: true,
+      gauche: { texte: '−1', niveau: 'milieu' },
+      droite: { texte: '1', niveau: 'milieu' }
+    })
+  })
+})
+
+describe('I3 : racines', () => {
+  it('valeur approchée du moteur : pas de « = » ni de valeur ajoutée', () => {
+    expect(texRacine(0, '\\approx 0{,}739085', 0.739085)).toEqual({ tex: 'x_{1} \\approx 0{,}739085' })
+  })
+  it('forme exacte : « = » et valeur approchée à côté', () => {
+    expect(texRacine(1, '\\sqrt{3}', Math.sqrt(3))).toEqual({ tex: 'x_{2} = \\sqrt{3}', approx: '1,73205' })
+  })
+  it('nombre simple ou tex absent : « = » seul', () => {
+    expect(texRacine(0, '2', 2)).toEqual({ tex: 'x_{1} = 2' })
+    expect(texRacine(2, undefined, -1.5)).toEqual({ tex: 'x_{3} = -1{,}5' })
   })
 })

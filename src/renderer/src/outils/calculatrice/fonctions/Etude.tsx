@@ -1,7 +1,7 @@
 import { CircleAlert, SquareFunction, Info, Sigma, TableProperties, TriangleAlert } from 'lucide-react'
 import { EclatCarte } from '../../../components/EclatCarte'
 import type { Echec, Etude as EtudeMoteur, Expression, Integrale, Point } from '../logique/fonctions/contrat'
-import { formaterNombre, limites, texNombre } from './affichage'
+import { formaterNombre, limites, texNombre, texRacine } from './affichage'
 import { TableauVariations } from './TableauVariations'
 import { Tex } from './Tex'
 import { BoutonWolfram } from './Wolfram'
@@ -115,8 +115,18 @@ export function PanneauEtude({
   )
 }
 
+function LigneRacine({ i, tex, v }: { i: number; tex: string | undefined; v: number }): React.JSX.Element {
+  const r = texRacine(i, tex, v)
+  return (
+    <>
+      <Tex tex={r.tex} />
+      {r.approx && <span className="fx-approx">≈ {r.approx}</span>}
+    </>
+  )
+}
+
 function ContenuEtude({ nom, e }: { nom: string; e: EtudeMoteur }): React.JSX.Element {
-  const lim = limites(e.variations.noeuds, nom)
+  const lim = limites(e.variations.noeuds, nom, e.variations.troncons)
   return (
     <div className="fx-rubriques">
       <Rubrique libelle="Ensemble de définition">
@@ -137,8 +147,7 @@ function ContenuEtude({ nom, e }: { nom: string; e: EtudeMoteur }): React.JSX.El
           <div className="fx-liste-tex">
             {e.racines.valeurs.map((v, i) => (
               <span key={i} className="fx-racine" title={formaterNombre(v, 10)}>
-                <Tex tex={`x_{${i + 1}} = ${e.racines.tex[i] || texNombre(v)}`} />
-                {e.racines.tex[i] && e.racines.tex[i] !== texNombre(v) && <span className="fx-approx">≈ {formaterNombre(v)}</span>}
+                <LigneRacine i={i} tex={e.racines.tex[i]} v={v} />
               </span>
             ))}
           </div>
@@ -149,7 +158,7 @@ function ContenuEtude({ nom, e }: { nom: string; e: EtudeMoteur }): React.JSX.El
 
       <Rubrique libelle="Limites">
         {lim.length === 0 ? (
-          <span className="fx-vide">Aucune limite à calculer (Df fermé et borné).</span>
+          <span className="fx-vide">Aucune limite aux bornes de l’intervalle étudié.</span>
         ) : (
           <div className="fx-liste-tex">
             {lim.map((t, i) => (

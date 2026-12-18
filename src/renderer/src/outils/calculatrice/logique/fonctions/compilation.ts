@@ -2,8 +2,10 @@ import { nomFonction, type Noeud } from './noeuds'
 
 /**
  * Compile un arbre mathjs en fermeture JavaScript `x => number`, sans `eval` (CSP du rendu) et sans allocation par
- * appel : c'est ce qui tourne à chaque redessin du graphe. Hors domaine → NaN (jamais d'exception, jamais ±Infinity
- * pour une valeur interdite : 1/0, ln 0, 0^-1 donnent NaN ; seul un dépassement de capacité donne ±Infinity).
+ * appel : c'est ce qui tourne à chaque redessin du graphe. Hors domaine → NaN, jamais d'exception : 1/0, ln 0, 0^-1,
+ * √(−1) donnent NaN ; un dépassement de capacité donne ±Infinity. Attention : une valeur interdite qui n'est pas un
+ * flottant exact (π/2 pour tan, π pour 1/sin) n'est jamais atteinte : tan(π/2) vaut ≈ 1,6e16, fini. Les coupures du graphe
+ * à ces asymptotes viennent d'echantillon.ts, pas d'ici.
  */
 export type Fx = (x: number) => number
 
@@ -37,6 +39,7 @@ function unaire(nom: string): ((u: number) => number) | null {
     case 'cos':
       return Math.cos
     case 'tan':
+      // c === 0 n'arrive pour aucun flottant u proche de π/2 + kπ : tan y est grand mais fini (voir l'en-tête).
       return (u) => {
         const c = Math.cos(u)
         return c === 0 ? NaN : Math.sin(u) / c

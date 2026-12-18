@@ -13,6 +13,7 @@ import {
   puissance,
   sansParentheses,
   sym,
+  taille,
   transformer,
   valeurConstante,
   vue,
@@ -195,7 +196,16 @@ const REGLES_PROPRES = [
   '-(n1 / n2) -> -n1 / n2'
 ]
 
+/**
+ * Taille d'arbre au-delà de laquelle on ne lance pas simplify (verdict v1) : mathjs peut y passer des secondes et figer
+ * la fenêtre. La dérivée est alors déclarée en échec (l'étude continue avec une dérivée numérique).
+ */
+export const TAILLE_MAX = 400
+
+export class TropGros extends Error {}
+
 function simplifier(n: Noeud): Noeud {
+  if (taille(n) > TAILLE_MAX) throw new TropGros()
   try {
     const r = simplify(math(n))
     return vue(simplify(r, [...(simplify as unknown as { rules: unknown[] }).rules, ...REGLES_PROPRES] as never))
@@ -251,7 +261,7 @@ export function deriver(f: Noeud): Noeud | null {
 export function deriverBrut(f: Noeud): Noeud | null {
   try {
     const { g, restaurer } = preparer(f)
-    return restaurer(vue(derivative(math(g) as MathNode, 'x')))
+    return restaurer(vue(derivative(math(g) as MathNode, 'x', { simplify: false })))
   } catch {
     return null
   }
