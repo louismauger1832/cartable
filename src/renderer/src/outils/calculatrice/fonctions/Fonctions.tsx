@@ -7,7 +7,7 @@ import { comparer, etudier, integrer, lire } from '../logique/fonctions/moteur'
 import { messageErreur } from './affichage'
 import { ChampFonction, type LectureVue } from './ChampFonction'
 import { PanneauEquation, SelecteurEquation } from './Equation'
-import { SELECTION_VIDE, cibleEquation, resoudre, type CibleEquation, type EtatMembre, type Selection } from './selectionEquation'
+import { SELECTION_VIDE, cibleEquation, marquesDe, resoudre, type CibleEquation, type EtatMembre, type Selection } from './selectionEquation'
 import { PanneauEtude, type CalculIntegrale, type ReglageIntegrale } from './Etude'
 import { Graphe, type Aire, type Courbe, type MarquesEquation } from './Graphe'
 import { lireNombre } from './vue'
@@ -158,7 +158,7 @@ export function Fonctions(): React.JSX.Element {
     () =>
       // Comme l'étude, le dernier résultat reste affiché pendant la pause ; retirer l'équation l'efface aussitôt.
       cibleEq && resultatEq?.etat === 'ok'
-        ? { points: resultatEq.c.egalites.points, intervalles: resultatEq.c.relation === '=' ? [] : resultatEq.c.intervalles, couleur: COULEUR_SOLUTIONS }
+        ? { ...marquesDe(resultatEq.c), couleur: COULEUR_SOLUTIONS }
         : null,
     [cibleEq, resultatEq]
   )

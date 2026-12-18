@@ -160,9 +160,27 @@ describe('inéquations : bornes et trous', () => {
     const r = cmp('√x', '<', '1')
     expect(r.intervalles).toEqual([{ de: 0, a: 1, deInclus: true, aInclus: false }])
     expect(r.tex).toBe('S = \\left[0 ; 1\\right[')
-    // √x − 1 n'est pas rationnelle : zéro trouvé par Brent puis reconnu (1), donc prudence : certain:false
+    // v2 : zéro trouvé par Brent puis reconnu exactement (1) → certain
+    expect(r.certain).toBe(true)
+    expect(r.echecs).toEqual([])
+  })
+
+  it('√x = 2 : {4}, certain (zéro numérique reconnu)', () => {
+    const r = cmp('√x', '=', '2')
+    expect(r.egalites.points).toEqual([{ x: 4, xTex: '4', y: 2 }])
+    expect(r.tex).toBe('S = \\left\\{4\\right\\}')
+    expect(r.certain).toBe(true)
+  })
+
+  it('sin x > 0 : ne commence pas par [−2π (bord de fenêtre ≈ 0)', () => {
+    const r = cmp('sin(x)', '>', '0')
+    expect(r.tex.startsWith('S = \\left[')).toBe(false)
+    expect(r.intervalles[0]).toMatchObject({ deInclus: false })
+    expect(r.intervalles[0].de as number).toBeCloseTo(-2 * Math.PI, 12)
+    expect(r.intervalles.length).toBe(2)
     expect(r.certain).toBe(false)
-    expect(r.echecs[0].questionWolfram).toBe('solve sqrt(x) < 1 for x')
+    const s = cmp('sin(x)', '>=', '0')
+    expect(s.intervalles[0]).toMatchObject({ deInclus: true })
   })
 
   it('1/x < 0 : ]−∞ ; 0[ (valeur interdite jamais incluse)', () => {

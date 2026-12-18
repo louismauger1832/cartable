@@ -135,6 +135,25 @@ export function resoudre(
   }
 }
 
+/**
+ * Texte quand le moteur ne rend aucun point. Liste incomplète sans aucun échec : les membres sont identiques sur le
+ * domaine commun (ex. 2x et x + x) ; S reste celui du moteur (ℝ pour =, ≤, ≥ ; ∅ pour <, >).
+ */
+export function texteSansPoint(c: Comparaison): string {
+  if (c.egalites.complet) return 'Aucun : les courbes ne se coupent pas.'
+  if (c.echecs.length === 0) return 'Les deux membres sont égaux sur tout le domaine commun.'
+  return 'Aucun point trouvé.'
+}
+
+/**
+ * Ce que le graphe marque : points d'intersection (sauf pour < et >, où ils recouvriraient les disques creux des
+ * bornes exclues sur l'axe) et intervalles solutions (inéquations seulement).
+ */
+export function marquesDe(c: Comparaison): { points: Intersection[]; intervalles: Intervalle[] } {
+  const stricte = c.relation === '<' || c.relation === '>'
+  return { points: stricte ? [] : c.egalites.points, intervalles: c.relation === '=' ? [] : c.intervalles }
+}
+
 // ---------- Points d'intersection ----------
 
 /** Un point d'intersection en LaTeX : « x = \sqrt{2} ; y = 3 », « x \approx 0{,}739 ; y \approx 0{,}674 ». */

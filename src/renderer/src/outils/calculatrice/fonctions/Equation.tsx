@@ -14,6 +14,7 @@ import {
   symbole,
   texEquation,
   texIntersection,
+  texteSansPoint,
   type Membres,
   type ResultatEquation,
   type Selection
@@ -125,7 +126,7 @@ function ContenuEquation({ c, inequation }: { c: Comparaison; inequation: boolea
         <span className="fx-rubrique-libelle">{inequation ? 'Points d’égalité' : 'Points d’intersection'}</span>
         <div className="fx-rubrique-contenu">
           {points.length === 0 ? (
-            <span className="fx-vide">{c.egalites.complet ? 'Aucun : les courbes ne se coupent pas.' : 'Aucun point trouvé.'}</span>
+            <span className="fx-vide">{texteSansPoint(c)}</span>
           ) : (
             <div className="fx-liste-tex">
               {points.map((p, i) => {

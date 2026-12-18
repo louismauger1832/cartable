@@ -9,7 +9,9 @@ import {
   choisirRelation,
   cibleEquation,
   libelleMembres,
+  marquesDe,
   messageMembres,
+  texteSansPoint,
   relationPermise,
   resoudre,
   texEquation,
@@ -124,6 +126,48 @@ describe('ensemble solution (avec le moteur)', () => {
     expect(b.x1).toBeCloseTo(600, 6)
     expect(b.bordGauche).toBe('exclu')
     expect(b.bordDroit).toBe('exclu')
+  })
+})
+
+describe('verdict v1 (E1, E2)', () => {
+  const resultat = (a: string, b: string, rel: '=' | '<' | '<=' | '>' | '>='): Comparaison => {
+    const c = cibleEquation({ membres: 'fg', relation: rel }, ['ok', 'ok', 'vide'], [expr(a), expr(b), null], NOMS)!
+    const r = resoudre(c, comparer, messageErreur)
+    if (r.etat !== 'ok') throw new Error(`résultat inattendu : ${JSON.stringify(r)}`)
+    return r.c
+  }
+  const base: Comparaison = { relation: '=', egalites: { points: [], complet: true }, intervalles: [], tex: 'S = \\emptyset', certain: true, echecs: [] }
+
+  it('E1 : membres identiques (2x et x + x) → égaux sur tout le domaine commun, avec = comme avec <', () => {
+    for (const rel of ['=', '<', '<='] as const) {
+      const c = resultat('2x', 'x + x', rel)
+      expect(c.egalites.points).toHaveLength(0)
+      expect(texteSansPoint(c)).toBe('Les deux membres sont égaux sur tout le domaine commun.')
+    }
+  })
+
+  it('E1 : sans point, liste complète ou échecs : textes inchangés', () => {
+    expect(texteSansPoint(base)).toBe('Aucun : les courbes ne se coupent pas.')
+    const echec = { point: 'equation' as const, raison: 'r', questionWolfram: 'q' }
+    expect(texteSansPoint({ ...base, egalites: { points: [], complet: false }, echecs: [echec] })).toBe('Aucun point trouvé.')
+  })
+
+  it('E2 : x² − 1 > 0 → aucun point d’égalité sur le graphe, bornes ±1 creuses', () => {
+    const c = resultat('x^2 - 1', '0', '>')
+    expect(c.egalites.points).toHaveLength(2)
+    const m = marquesDe(c)
+    expect(m.points).toEqual([])
+    const bd = bandes(m.intervalles, { cx: 0, cy: 0, ux: 10, uy: 10 }, 400)
+    expect(bd.map((b) => [b.bordGauche, b.bordDroit])).toEqual([[null, 'exclu'], ['exclu', null]])
+    expect(marquesDe({ ...c, relation: '<' }).points).toEqual([])
+  })
+
+  it('E2 : =, ≤, ≥ gardent les points ; = sans bandes', () => {
+    expect(marquesDe(resultat('x^2 - 1', '0', '>=')).points).toHaveLength(2)
+    expect(marquesDe(resultat('x^2 - 1', '0', '<=')).points).toHaveLength(2)
+    const eq = marquesDe(resultat('x^2 - 1', '0', '='))
+    expect(eq.points).toHaveLength(2)
+    expect(eq.intervalles).toEqual([])
   })
 })
 

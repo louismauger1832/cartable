@@ -156,10 +156,6 @@ function comparerSansGarde(membres: Expression[], relation: Relation, question: 
 
   // Égalités : zéros de D dans le domaine commun
   const z = zerosArbre(dArbre, fenetre)
-  if (z.numerique) {
-    certain = false
-    echec('Solutions trouvées numériquement (valeurs approchées).')
-  }
   if (z.doute) {
     certain = false
     echec('Recherche numérique : il peut manquer des solutions.')
@@ -180,6 +176,11 @@ function comparerSansGarde(membres: Expression[], relation: Relation, question: 
     points.push({ x, xTex: z.tex[i], y: nettoyer(yf) })
     texParX.push({ x, tex: z.tex[i] })
   })
+  // Zéros numériques reconnus exactement (ex. √x = 2 → 4) : certains ; seule une valeur approchée retenue rend incertain.
+  if (points.some((p) => p.xTex.startsWith('\\approx'))) {
+    certain = false
+    echec('Solutions trouvées numériquement (valeurs approchées).')
+  }
   const complet = !trigo && !z.doute
 
   if (relation === '=') {
@@ -200,6 +201,13 @@ function comparerSansGarde(membres: Expression[], relation: Relation, question: 
     } else res.push({ de, a, deInclus, aInclus, deTex, aTex })
   }
   const zeroEn = (x: number): string | null => texParX.find((p) => proche(p.x, x))?.tex ?? null
+  // D en une borne : 0 si c'est une égalité, ou si |D| est au niveau du bruit d'arrondi (ex. sin(±2π) ≈ 2e-16).
+  const valeurBorne = (x: number): number => {
+    if (zeroEn(x) !== null) return 0
+    const v = D(x)
+    const echelle = Math.max(1, Math.abs(f(x)), Math.abs(g(x)))
+    return Math.abs(v) <= 1e-12 * echelle ? 0 : v
+  }
   let incoherent = false
   for (const iv of I) {
     const interieurs = texParX.filter((p) => p.x > iv.de && p.x < iv.a)
@@ -211,7 +219,7 @@ function comparerSansGarde(membres: Expression[], relation: Relation, question: 
       // point a : borne gauche fermée de Df, ou égalité intérieure
       const aDansDf = k > 0 || iv.deInclus
       if (aDansDf && Number.isFinite(a)) {
-        const v = zeroEn(a) !== null ? 0 : D(a)
+        const v = valeurBorne(a)
         if (!Number.isNaN(v) && vrai(v)) pousser(a, a, true, true, texs[k], texs[k])
       }
       // région ouverte ]a ; b[ : signe en trois points
@@ -229,7 +237,7 @@ function comparerSansGarde(membres: Expression[], relation: Relation, question: 
       if (oui > non) pousser(a, b, false, false, texs[k], texs[k + 1])
     }
     if (iv.aInclus && Number.isFinite(iv.a)) {
-      const v = zeroEn(iv.a) !== null ? 0 : D(iv.a)
+      const v = valeurBorne(iv.a)
       if (!Number.isNaN(v) && vrai(v)) pousser(iv.a, iv.a, true, true, iv.aTex, iv.aTex)
     }
   }
