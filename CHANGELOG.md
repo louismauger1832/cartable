@@ -2,6 +2,16 @@
 
 Toutes les versions de Cartable, de la plus récente à la plus ancienne.
 
+## 0.4.1 · 18/12/2026
+
+Correctif de la 0.4.0.
+
+### Corrections
+
+- **Écran noir au lancement** : la 0.4.0 s'ouvrait sur une fenêtre vide, car le pont entre l'interface et le reste de
+  l'appli ne se chargeait plus depuis l'ajout de la capture de zone. Tout s'affiche de nouveau.
+- Une vérification bloque désormais toute version qui reproduirait ce problème avant sa publication.
+
 ## 0.4.0 · 16/12/2026
 
 Nouveau thème et capture dans le lecteur PDF.
