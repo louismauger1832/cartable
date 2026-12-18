@@ -116,6 +116,11 @@ export function etudierArbre(f: Expression, arbre: Noeud | null): Etude {
   if (derivee) FD = derivee.evaluer
   else {
     echec('derivee', 'Je n\'ai pas su calculer la dérivée exacte.', `derivative of ${texte}`)
+    echec(
+      'variations',
+      'Sans dérivée exacte, les extremums n\'ont pas été cherchés : le tableau peut en manquer.',
+      `monotonicity of ${texte}`
+    )
     FD = (x: number): number => {
       const h = 1e-6 * Math.max(1, Math.abs(x))
       return (F(x + h) - F(x - h)) / (2 * h)

@@ -50,6 +50,12 @@ const egaux = (a: Poly, b: Poly): boolean => a.length === b.length && a.every((c
 /** Degré total maximal accepté (verdict v1) : au-delà, on renonce plutôt que de figer la fenêtre. */
 export const DEGRE_MAX = 60
 
+/**
+ * Exposant entier maximal développé (verdict v2, M3) : (x−2)^40 développé a des coefficients ≈ 1,6e18, arrondis en
+ * flottant ; au-delà, la puissance reste symbolique (dérivée mathjs 40(x−2)^39, zéros par facteurs).
+ */
+export const EXPOSANT_MAX = 30
+
 const degreFraction = (f: Fraction): number => Math.max(f.num.length, f.den.length) - 1
 
 /**
@@ -73,7 +79,7 @@ function fractionInterne(arbre: Noeud): Fraction | null {
   if (n.fn === 'pow') {
     const a = fr[0]
     const e = valeurConstante(n.args[1])
-    if (!a || !Number.isInteger(e) || Math.abs(e) > DEGRE_MAX || degreFraction(a) * Math.abs(e) > DEGRE_MAX) return null
+    if (!a || !Number.isInteger(e) || Math.abs(e) > EXPOSANT_MAX || degreFraction(a) * Math.abs(e) > DEGRE_MAX) return null
     let r: Fraction = { num: [1], den: [1] }
     for (let i = 0; i < Math.abs(e); i++) r = { num: multiplier(r.num, a.num), den: multiplier(r.den, a.den) }
     return e < 0 ? { num: r.den, den: r.num } : r

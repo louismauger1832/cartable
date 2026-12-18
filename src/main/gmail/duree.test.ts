@@ -7,7 +7,8 @@ import { resumerFil } from './fils'
  * Ce code tourne dans le processus principal : un mail piégé ne doit jamais figer Cartable (verdict v1, correction 1).
  * Avant correction : 29 s pour 320 Ko de « url( », 65 s pour « url( » suivi d'espaces, 13 s pour 160 Ko d'adresse.
  */
-const LIMITE_MS = 500
+// 1,5 s : les régressions visées prenaient 13 à 65 s ; 500 ms échouait sous charge sur le PC du lycée (tests en parallèle).
+const LIMITE_MS = 1500
 const Ko = 1024
 const jusqua = (motif: string, taille: number): string => motif.repeat(Math.ceil(taille / motif.length)).slice(0, taille)
 

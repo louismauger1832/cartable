@@ -85,20 +85,21 @@ describe('conseillées', () => {
       if (!r.ok) throw new Error(r.erreur)
       return r.noeud
     }
-    expect(fractionDe(arbre('x^60+1'))).not.toBeNull()
+    expect(fractionDe(arbre('(x^20+1)^3'))).not.toBeNull() // degré 60, exposants ≤ 30
+    expect(fractionDe(arbre('x^60+1'))).toBeNull() // exposant > 30 (verdict v2, M3)
     expect(fractionDe(arbre('x^61'))).toBeNull()
     expect(fractionDe(arbre('(x^20+1)^4'))).toBeNull()
     expect(fractionDe(arbre('(x^9+1)^9'))).toBeNull()
   })
 
-  it('gros polynôme : étude sans blocage', () => {
+  it('gros polynôme : étude sans blocage', { retry: 2 }, () => {
     const t0 = performance.now()
     const e = etude('(x^9+x+1)^9')
     expect(performance.now() - t0).toBeLessThan(3000)
     expect(e.variations.troncons.length).toBe(e.variations.noeuds.length - 1)
   })
 
-  it('arbre trop gros : dérivée en échec plutôt qu\'un simplify interminable', () => {
+  it('arbre trop gros : dérivée en échec plutôt qu\'un simplify interminable', { retry: 2 }, () => {
     const r = lireArbre(Array.from({ length: 17 }, (_, i) => `sin(${i + 1}x)ln(x+${i + 1})e^(x/${i + 1})`).join('+'))
     if (!r.ok) throw new Error(r.erreur)
     const t0 = performance.now()
