@@ -9,6 +9,7 @@ import { apiDrive } from './drive'
 import { apiConnecteurs } from './connecteurs'
 import { apiNextcloud } from './nextcloud'
 import { apiCaptures } from './captures'
+import { apiWolfram } from './wolfram'
 import { CANAUX } from '../shared/ipc'
 import type { CartableApi, EtatMaj, OutilId, PageId, Reglages } from '../shared/types'
 
@@ -48,7 +49,8 @@ const api: CartableApi = {
   drive: apiDrive,
   connecteurs: apiConnecteurs,
   nextcloud: apiNextcloud,
-  captures: apiCaptures
+  captures: apiCaptures,
+  wolfram: apiWolfram
 }
 
 // Les fenêtres de capture (P1) ont leur propre preload (capture.ts) : celui-ci n'y est jamais chargé.

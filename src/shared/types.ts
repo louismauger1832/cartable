@@ -7,6 +7,7 @@ import type { ApiDrive } from './drive'
 import type { ApiConnecteurs } from './connecteurs'
 import type { ApiNextcloud } from './nextcloud'
 import type { ApiCaptures } from './captures'
+import type { ApiWolfram } from './wolfram'
 /** Types partagés entre le principal, le preload et le rendu. */
 
 export type PageId = 'accueil' | 'cours' | 'gmail' | 'agenda' | 'drive' | 'parametres'
@@ -115,4 +116,6 @@ export interface CartableApi {
   nextcloud: ApiNextcloud
   /** Capture d'une zone du lecteur PDF en fenêtre flottante (P1). */
   captures: ApiCaptures
+  /** Wolfram|Alpha en secours de la calculatrice (J5a). */
+  wolfram: ApiWolfram
 }

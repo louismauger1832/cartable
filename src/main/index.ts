@@ -21,6 +21,7 @@ import { demarrerAgenda } from './agenda'
 import { demarrerDrive } from './drive'
 import { demarrerNextcloud } from './nextcloud'
 import { demarrerCaptures } from './captures'
+import { demarrerWolfram } from './wolfram'
 
 // Rendu sur la carte graphique (demande de Louis du 11/12/2026 : latence et fluidité à 240 Hz).
 // Carte graphique « haute performance » même sur un PC à deux GPU, liste noire GPU de Chromium ignorée, tramage et
@@ -119,6 +120,7 @@ function demarrer(): void {
     demarrerDrive(principale)
     demarrerNextcloud(principale)
     demarrerCaptures(principale)
+    demarrerWolfram(principale)
 
     initialiserMaj({
       verifierAuLancement: true,

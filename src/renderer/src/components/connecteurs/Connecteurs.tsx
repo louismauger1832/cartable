@@ -3,6 +3,7 @@ import { EclatCarte } from '../EclatCarte'
 import { ParametresServeur } from '../ParametresServeur'
 import { CarteNextcloud } from '../nextcloud/CarteNextcloud'
 import { CarteGoogle } from './CarteGoogle'
+import { CarteWolfram } from './CarteWolfram'
 import './connecteurs.css'
 
 function CarteBientot({ icone, titre, sousTitre, jalon }: { icone: React.JSX.Element; titre: string; sousTitre: string; jalon: string }): React.JSX.Element {
@@ -40,6 +41,7 @@ export function Connecteurs(): React.JSX.Element {
       <CarteGoogle />
       <CarteNextcloud />
       <ParametresServeur />
+      <CarteWolfram />
       <CarteBientot
         icone={<BookOpen size={17} />}
         titre="École Directe"

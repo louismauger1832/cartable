@@ -3,6 +3,7 @@ import { Binary, ChartSpline, ListOrdered, Network } from 'lucide-react'
 import { Segmente } from './communs'
 import { Programmeur } from './Programmeur'
 import { IP } from './IP'
+import { Fonctions } from './fonctions/Fonctions'
 import './calculatrice.css'
 
 type Onglet = 'programmeur' | 'ip' | 'fonctions' | 'suites'
@@ -10,12 +11,12 @@ type Onglet = 'programmeur' | 'ip' | 'fonctions' | 'suites'
 const ONGLETS = [
   { id: 'programmeur', libelle: <><Binary size={15} strokeWidth={1.8} /> Programmeur</> },
   { id: 'ip', libelle: <><Network size={15} strokeWidth={1.8} /> IP</> },
-  { id: 'fonctions', libelle: <><ChartSpline size={15} strokeWidth={1.8} /> Fonctions <span className="calc-jalon">J5</span></>, desactive: true, titre: 'Arrive au jalon J5' },
-  { id: 'suites', libelle: <><ListOrdered size={15} strokeWidth={1.8} /> Suites <span className="calc-jalon">J5</span></>, desactive: true, titre: 'Arrive au jalon J5' }
+  { id: 'fonctions', libelle: <><ChartSpline size={15} strokeWidth={1.8} /> Fonctions</> },
+  { id: 'suites', libelle: <><ListOrdered size={15} strokeWidth={1.8} /> Suites <span className="calc-jalon">J5</span></>, desactive: true, titre: 'Arrive au jalon J5b' }
 ] as const
 
 /**
- * Contenu de la fenêtre Calculatrice (jalon J4 : Programmeur et IP ; Fonctions et Suites au J5).
+ * Contenu de la fenêtre Calculatrice (J4 : Programmeur et IP ; J5a : Fonctions ; J5b : Suites).
  * Les deux vues restent montées (masquées par `hidden`) pour garder leur état quand on change d'onglet.
  */
 export function Calculatrice(): React.JSX.Element {
@@ -30,6 +31,9 @@ export function Calculatrice(): React.JSX.Element {
       </div>
       <div className="calc-vue" hidden={onglet !== 'ip'}>
         <IP />
+      </div>
+      <div className="calc-vue" hidden={onglet !== 'fonctions'}>
+        <Fonctions />
       </div>
     </div>
   )
