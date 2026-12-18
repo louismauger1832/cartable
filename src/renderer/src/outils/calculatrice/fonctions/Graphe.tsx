@@ -13,6 +13,7 @@ import {
   graduations,
   net,
   pasPourEchelle,
+  placerEtiquette,
   polylignes,
   subdivisions,
   versEcranX,
@@ -45,6 +46,8 @@ interface Props {
 }
 
 const POLICE_GRADUATIONS = '11px "Cascadia Code", Consolas, monospace'
+/** Hauteur occupée par une graduation de l'axe des y (police 11 px + liseré). */
+const HAUTEUR_GRADUATION = 13
 
 /** Couleurs lues une fois dans les variables du thème (le canvas ne connaît pas les var(--…)). */
 interface Palette {
@@ -253,27 +256,33 @@ export function Graphe({ courbes, aire, suivie }: Props): React.JSX.Element {
     ctx.lineWidth = 3
     ctx.strokeStyle = pal.fond
     ctx.lineJoin = 'round'
+    // Aucune étiquette coupée : décalée vers l'intérieur au bord, omise si elle ne tient pas (placerEtiquette).
     const yTexte = Math.min(h - 6, Math.max(14, oy + 15))
-    ctx.textAlign = 'center'
+    ctx.textAlign = 'left'
     ctx.textBaseline = 'alphabetic'
     for (const gx of graduations(b.xMin, b.xMax, pasX)) {
       if (gx === 0) continue
       const t = formaterGraduation(gx, pasX)
-      const px = versEcranX(v, gx, l)
-      ctx.strokeText(t, px, yTexte)
-      ctx.fillText(t, px, yTexte)
+      const debut = placerEtiquette(versEcranX(v, gx, l), ctx.measureText(t).width, l)
+      if (debut === null) continue
+      ctx.strokeText(t, debut, yTexte)
+      ctx.fillText(t, debut, yTexte)
     }
     const aGauche = ox > 40
-    const xTexte = Math.min(l - 6, Math.max(6, aGauche ? ox - 6 : ox + 6))
-    ctx.textAlign = aGauche ? 'right' : 'left'
     ctx.textBaseline = 'middle'
     for (const gy of graduations(b.yMin, b.yMax, pasY)) {
       if (gy === 0) continue
       const t = formaterGraduation(gy, pasY)
-      const py = versEcranY(v, gy, h)
-      if (py < 8 || py > h - 8) continue
-      ctx.strokeText(t, xTexte, py)
-      ctx.fillText(t, xTexte, py)
+      const haut = placerEtiquette(versEcranY(v, gy, h), HAUTEUR_GRADUATION, h)
+      if (haut === null) continue
+      const w = ctx.measureText(t).width
+      // À gauche de l'axe s'il y a la place, sinon à droite ; toujours dans le canvas.
+      const voulu = aGauche && ox - 6 - w >= 3 ? ox - 6 - w : ox + 6
+      const debut = placerEtiquette(voulu + w / 2, w, l)
+      if (debut === null) continue
+      const py = haut + HAUTEUR_GRADUATION / 2
+      ctx.strokeText(t, debut, py)
+      ctx.fillText(t, debut, py)
     }
     if (ox > 0 && ox < l && oy > 0 && oy < h) {
       ctx.textAlign = 'right'

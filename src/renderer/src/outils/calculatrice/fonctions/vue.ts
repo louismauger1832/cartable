@@ -121,6 +121,17 @@ export function formaterGraduation(v: number, pas: number): string {
   return v.toFixed(decimales).replace('.', ',').replace('-', '−')
 }
 
+/**
+ * Début (bord gauche, ou haut) d'une étiquette de taille `taille` qu'on veut centrer sur `centre`, sur un côté de
+ * `longueur` pixels : décalée vers l'intérieur pour rester entière à `marge` px des bords ; null si elle ne tient pas.
+ */
+export function placerEtiquette(centre: number, taille: number, longueur: number, marge = 3): number | null {
+  const min = marge
+  const max = longueur - marge - taille
+  if (!Number.isFinite(centre) || max < min) return null
+  return Math.min(max, Math.max(min, centre - taille / 2))
+}
+
 /** Échantillonnage de secours (si le moteur ne répond pas) : même format que `echantillonner` du moteur. */
 export function echantillonnerSecours(evaluer: (x: number) => number, xMin: number, xMax: number, n: number): Float64Array {
   const nb = Math.max(2, Math.floor(n))

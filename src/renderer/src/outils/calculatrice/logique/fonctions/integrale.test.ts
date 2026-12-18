@@ -69,10 +69,15 @@ describe('échantillonnage du graphe', () => {
 
   it('NaN hors domaine', () => {
     const p = echantillonner(f('ln(x)'), -1, 1, 5)
+    // 5 échantillons + 1 point au bord du domaine (x ≈ 0⁺) inséré entre x = 0 et x = 0,5
+    expect(p.length).toBe(12)
     expect(p[1]).toBeNaN()
     expect(p[3]).toBeNaN()
     expect(p[5]).toBeNaN()
-    expect(p[9]).toBe(0)
+    expect(p[6]).toBeGreaterThan(0)
+    expect(p[6]).toBeLessThan(1e-8)
+    expect(p[7]).toBeLessThan(-18)
+    expect(p[11]).toBe(0)
   })
 
   it('coupure à l\'asymptote de 1/x (pas de trait vertical)', () => {
@@ -107,7 +112,8 @@ describe('échantillonnage du graphe', () => {
 
   it('infini → NaN, fenêtre invalide → NaN', () => {
     const p = echantillonner(f('e^x'), 0, 1000, 3)
-    expect(p[5]).toBeNaN()
+    expect(p[p.length - 1]).toBeNaN()
+    expect(p[4]).toBeCloseTo(Math.log(Number.MAX_VALUE), 6) // bord de dépassement de capacité inséré
     const q = echantillonner(f('x'), 1, 0, 3)
     expect(Array.from(q).every(Number.isNaN)).toBe(true)
   })

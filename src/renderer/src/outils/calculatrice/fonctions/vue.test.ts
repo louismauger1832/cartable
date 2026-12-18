@@ -12,6 +12,7 @@ import {
   net,
   pasPourEchelle,
   pasRond,
+  placerEtiquette,
   polylignes,
   scientifique,
   subdivisions,
@@ -215,5 +216,27 @@ describe('divers', () => {
     expect(lireNombre('pi')).toBeNull()
     expect(lireNombre('')).toBeNull()
     expect(lireNombre('1,2,3')).toBeNull()
+  })
+})
+
+describe('étiquettes des graduations jamais coupées (v3)', () => {
+  it('au milieu : centrée', () => {
+    expect(placerEtiquette(400, 20, 800)).toBe(390)
+  })
+  it('au bord gauche (« −10 » en x = 0) : décalée vers l’intérieur, entière', () => {
+    expect(placerEtiquette(0, 22, 1180)).toBe(3)
+  })
+  it('au bord droit (« 10 » en x = largeur) : décalée vers l’intérieur, entière', () => {
+    const debut = placerEtiquette(1180, 14, 1180)
+    expect(debut).toBe(1163)
+    expect((debut ?? 0) + 14).toBeLessThanOrEqual(1180 - 3)
+  })
+  it('en haut et en bas pour l’axe des y', () => {
+    expect(placerEtiquette(1, 13, 600)).toBe(3)
+    expect(placerEtiquette(599, 13, 600)).toBe(584)
+  })
+  it('trop large pour la zone : non écrite', () => {
+    expect(placerEtiquette(10, 30, 32)).toBeNull()
+    expect(placerEtiquette(NaN, 10, 800)).toBeNull()
   })
 })
