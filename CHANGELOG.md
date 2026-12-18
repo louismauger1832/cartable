@@ -2,6 +2,24 @@
 
 Toutes les versions de Cartable, de la plus récente à la plus ancienne.
 
+## 0.5.0 · 19/12/2026
+
+La calculatrice étudie les fonctions.
+
+### Nouveautés
+
+- **Onglet Fonctions** : jusqu'à trois fonctions f, g, h tapées au clavier (« 3x² + ln(x) », virgule décimale),
+  avec la formule affichée dessous et le caractère fautif surligné en cas d'erreur.
+- **Graphe** : les trois courbes ensemble, zoom à la molette, déplacement au glisser, double-clic pour recentrer ;
+  les courbes s'arrêtent aux asymptotes et vont jusqu'au bord de leur domaine.
+- **Étude complète**, sans connexion : ensemble de définition, dérivée exacte, racines (exactes quand c'est possible,
+  sinon approchées), limites aux bornes et tableau de variations (valeurs interdites, trous du domaine hachurés).
+- **Intégrale de a à b** : case à cocher, décochée par défaut ; l'aire est hachurée sur le graphe.
+- **Équations et inéquations** entre fonctions : f = g, f = h, g = h, f = g = h, et f < g, f ≤ g, f > g, f ≥ g ;
+  ensemble des solutions, points d'intersection sur le graphe, intervalles solutions surlignés.
+- **Wolfram|Alpha en secours** : quand le calcul local n'est pas sûr, un bouton envoie la question à Wolfram|Alpha
+  (réponse en texte et en images). Ta clé gratuite se colle dans Paramètres → Connecteurs, chiffrée sur ce PC.
+
 ## 0.4.1 · 18/12/2026
 
 Correctif de la 0.4.0.
