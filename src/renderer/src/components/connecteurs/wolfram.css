@@ -1,0 +1,62 @@
+/* Carte Wolfram|Alpha des Connecteurs (J5a). Réutilise les classes cx-* de connecteurs.css.
+   Rien d'animé ici (240 Hz) : la jauge change d'échelle sans transition. Variables : theme/variables.css. */
+
+.wf-champ {
+  width: 100%;
+  height: 38px;
+  padding: 0 12px;
+  border-radius: var(--rayon-petit);
+  border: 1px solid var(--bordure);
+  background: var(--fond);
+  color: var(--texte);
+  font: inherit;
+  font-size: 13.5px;
+  letter-spacing: 0.04em;
+  outline: none;
+  user-select: text;
+}
+.wf-champ:focus {
+  border-color: rgba(var(--rubrique-rgb), 0.7);
+}
+.wf-champ::placeholder {
+  color: var(--texte-3);
+  letter-spacing: normal;
+}
+.wf-champ:disabled {
+  opacity: 0.5;
+}
+
+.wf-compteur {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Jauge du mois : barre pleine mise à l'échelle (transform), jamais de largeur animée. */
+.wf-jauge {
+  height: 4px;
+  margin: 2px 0 6px;
+  border-radius: 999px;
+  background: var(--carte-haute);
+  border: 1px solid var(--bordure);
+  overflow: hidden;
+}
+.wf-jauge-plein {
+  height: 100%;
+  background: var(--rubrique);
+  transform-origin: left center;
+}
+.wf-jauge.proche .wf-jauge-plein,
+.wf-jauge.epuise .wf-jauge-plein {
+  background: var(--etat-alerte);
+}
+
+.wf-lien {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--rubrique-clair);
+  font-weight: 500;
+  text-decoration: none;
+}
+.wf-lien:hover {
+  text-decoration: underline;
+}

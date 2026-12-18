@@ -1,0 +1,638 @@
+/* Onglet Fonctions de la calculatrice (J5a). Variables du thème en lecture seule ; réutilise .carte, .ip-entete,
+   .ip-saisie, .calc-bouton-icone de calculatrice.css. 240 Hz : seules transform et opacity sont animées ; pas de
+   backdrop-filter ; le graphe est un canvas redessiné en rAF seulement quand la vue change. */
+
+.fx {
+  height: 100%;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(330px, 420px);
+  gap: 12px;
+}
+
+.fx-gauche {
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.fx-droite {
+  min-height: 0;
+  overflow-y: auto;
+  padding-right: 4px;
+}
+.fx-carte {
+  padding: 12px 14px;
+}
+
+/* ---------- Saisies f, g, h ---------- */
+
+.fx-saisies {
+  flex: none;
+  display: grid;
+  gap: 6px;
+}
+.fx-champ {
+  display: grid;
+  gap: 3px;
+}
+.fx-champ-ligne {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.fx-pastille {
+  position: relative;
+  flex: none;
+  width: 26px;
+  height: 26px;
+  display: grid;
+  place-items: center;
+  border-radius: 8px;
+  border: 1px solid color-mix(in srgb, var(--fx-couleur) 45%, transparent);
+  background: color-mix(in srgb, var(--fx-couleur) 12%, transparent);
+  color: var(--fx-couleur);
+  font-family: var(--calc-mono);
+  font-size: 13px;
+  font-style: italic;
+  font-weight: 600;
+}
+.fx-pastille::after {
+  content: '';
+  position: absolute;
+  inset: -1px;
+  border-radius: inherit;
+  box-shadow: 0 0 0 2px var(--fx-couleur);
+  opacity: 0;
+  transition: opacity 160ms ease;
+}
+.fx-champ.choisie .fx-pastille::after {
+  opacity: 1;
+}
+.fx-pastille:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+.fx-champ-egal {
+  flex: none;
+  min-width: 46px;
+  font-family: var(--calc-mono);
+  font-size: 13px;
+  color: var(--texte-2);
+}
+.fx-champ-saisie {
+  flex: 1;
+  min-width: 0;
+}
+.fx-champ.invalide .fx-champ-saisie {
+  border-color: rgba(224, 135, 111, 0.55);
+}
+.fx-champ.choisie .fx-champ-saisie:not(:focus) {
+  border-color: color-mix(in srgb, var(--fx-couleur) 40%, var(--bordure));
+}
+.fx-champ-apercu {
+  min-height: 0;
+  padding-left: 88px;
+  font-size: 13px;
+  color: var(--texte);
+  overflow-x: auto;
+  overflow-y: hidden;
+}
+.fx-champ-apercu:empty {
+  display: none;
+}
+.fx-saisie-fautive {
+  font-family: var(--calc-mono);
+  color: var(--texte-2);
+}
+.fx-saisie-fautive mark {
+  padding: 0 1px;
+  border-radius: 3px;
+  color: #fff;
+  background: rgba(224, 135, 111, 0.5);
+}
+
+/* ---------- Graphe ---------- */
+
+.fx-graphe {
+  flex: 1;
+  min-height: 260px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 6px;
+}
+.fx-graphe-zone {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  border-radius: var(--rayon-petit);
+  overflow: hidden;
+  contain: strict;
+}
+.fx-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+  cursor: crosshair;
+  touch-action: none;
+  outline: none;
+}
+.fx-canvas.glisse {
+  cursor: grabbing;
+}
+.fx-canvas:focus-visible {
+  box-shadow: inset 0 0 0 1px rgba(var(--accent-rgb), 0.6);
+}
+.fx-point-suivi {
+  position: absolute;
+  left: -5px;
+  top: -5px;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  border: 2px solid var(--carte);
+  opacity: 0;
+  pointer-events: none;
+  will-change: transform;
+}
+.fx-coordonnees {
+  position: absolute;
+  left: 8px;
+  bottom: 6px;
+  padding: 2px 8px;
+  border-radius: 6px;
+  font-family: var(--calc-mono);
+  font-size: 11.5px;
+  font-variant-numeric: tabular-nums;
+  white-space: pre;
+  color: var(--texte-2);
+  background: rgba(15, 17, 21, 0.86);
+  border: 1px solid var(--bordure);
+  opacity: 0;
+  pointer-events: none;
+  contain: layout paint;
+}
+.fx-recentrer {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+}
+.fx-aide {
+  padding: 0 6px 2px;
+  font-size: 11.5px;
+  color: var(--texte-3);
+}
+
+/* ---------- Étude ---------- */
+
+.fx-etude {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.fx-etude .ip-entete-icone {
+  color: var(--fx-couleur);
+  background: color-mix(in srgb, var(--fx-couleur) 13%, transparent);
+  border-color: color-mix(in srgb, var(--fx-couleur) 32%, transparent);
+}
+.fx-formule {
+  margin: -2px 0 6px;
+  overflow-x: auto;
+  overflow-y: hidden;
+}
+.fx-formule .katex-display {
+  margin: 0.3em 0;
+}
+.fx-rubriques {
+  display: grid;
+  gap: 2px;
+}
+.fx-rubrique {
+  display: grid;
+  grid-template-columns: 104px minmax(0, 1fr);
+  gap: 10px;
+  padding: 7px 0;
+  border-top: 1px solid rgba(38, 42, 49, 0.7);
+}
+.fx-rubrique-libelle {
+  padding-top: 2px;
+  font-size: 12px;
+  color: var(--texte-2);
+}
+.fx-rubrique-contenu {
+  min-width: 0;
+  display: grid;
+  gap: 4px;
+  overflow-x: auto;
+  overflow-y: hidden;
+  font-size: 13.5px;
+}
+.fx-liste-tex {
+  display: grid;
+  gap: 4px;
+}
+.fx-racine {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 10px;
+}
+.fx-approx,
+.fx-erreur-estimee {
+  font-family: var(--calc-mono);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  color: var(--texte-3);
+}
+.fx-vide {
+  font-size: 12.5px;
+  color: var(--texte-3);
+}
+.fx-tex .katex {
+  font-size: 1.08em;
+}
+.fx-tex-brut {
+  font-family: var(--calc-mono);
+  font-size: 12.5px;
+}
+
+.fx-note {
+  display: flex;
+  align-items: flex-start;
+  gap: 7px;
+  font-size: 12.5px;
+  color: var(--texte-2);
+}
+.fx-note > svg {
+  flex: none;
+  margin-top: 2px;
+}
+.fx-note.erreur {
+  color: var(--calc-erreur);
+}
+.fx-note.doute > svg {
+  color: var(--calc-hote);
+}
+
+/* Échecs et Wolfram|Alpha */
+.fx-echecs {
+  display: grid;
+  gap: 8px;
+}
+.fx-echec {
+  display: grid;
+  gap: 6px;
+  padding: 8px 10px;
+  border-radius: var(--rayon-petit);
+  background: rgba(194, 168, 120, 0.06);
+  border: 1px solid rgba(194, 168, 120, 0.18);
+}
+.fx-wolfram {
+  display: grid;
+  gap: 6px;
+}
+.fx-bouton {
+  position: relative;
+  justify-self: start;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 5px 11px;
+  border-radius: 8px;
+  border: 1px solid var(--bordure);
+  background: var(--carte-haute);
+  font-size: 12.5px;
+  font-weight: 500;
+  color: var(--texte);
+}
+.fx-bouton::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: var(--calc-survol);
+  opacity: 0;
+  transition: opacity 140ms ease;
+}
+.fx-bouton:hover::before {
+  opacity: 1;
+}
+.fx-bouton:active {
+  transform: scale(0.97);
+}
+.fx-bouton-wolfram svg {
+  color: var(--accent-clair);
+}
+.fx-wolfram-attente {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 12.5px;
+  color: var(--texte-2);
+}
+.fx-tourne {
+  animation: fx-tourne 900ms linear infinite;
+}
+@keyframes fx-tourne {
+  to {
+    transform: rotate(360deg);
+  }
+}
+.fx-pods {
+  display: grid;
+  gap: 8px;
+  animation: fx-apparition 200ms var(--courbe);
+}
+@keyframes fx-apparition {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+.fx-pod {
+  display: grid;
+  gap: 4px;
+  padding: 8px 10px;
+  border-radius: var(--rayon-petit);
+  background: var(--fond);
+  border: 1px solid var(--bordure);
+}
+.fx-pod-titre {
+  font-size: 11.5px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  color: var(--texte-2);
+}
+.fx-pod-texte {
+  font-family: var(--calc-mono);
+  font-size: 12.5px;
+  font-variant-numeric: tabular-nums;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  user-select: text;
+}
+.fx-pod-image {
+  justify-self: start;
+  max-width: 100%;
+  height: auto;
+  border-radius: 6px;
+  background: #fff;
+}
+.fx-pod-lien {
+  justify-self: start;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 12px;
+  color: var(--accent-clair);
+}
+.fx-pod-lien:hover {
+  text-decoration: underline;
+}
+
+/* ---------- Tableau de variations ---------- */
+
+.fx-tv-zone {
+  overflow-x: auto;
+  padding-bottom: 2px;
+}
+.fx-tv {
+  display: grid;
+  min-width: min-content;
+  border: 1px solid var(--bordure-forte);
+  border-radius: 8px;
+  font-family: var(--calc-mono);
+  font-size: 12.5px;
+  font-variant-numeric: tabular-nums;
+}
+.fx-tv-entete {
+  display: grid;
+  place-items: center;
+  padding: 4px 10px;
+  border-right: 1px solid var(--bordure-forte);
+  border-top: 1px solid var(--bordure-forte);
+  color: var(--texte-2);
+}
+.fx-tv-entete:first-child {
+  border-top: none;
+}
+.fx-tv-cellule {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 32px;
+  padding: 0 4px;
+  border-top: 1px solid var(--bordure-forte);
+}
+.fx-tv-cellule.ligne-x {
+  border-top: none;
+}
+.fx-tv-cellule.ligne-x.noeud {
+  padding: 0 6px;
+}
+.fx-tv-cellule.signe {
+  font-size: 14px;
+}
+.fx-tv-cellule.signe.plus {
+  color: var(--texte);
+}
+.fx-tv-cellule.signe.moins {
+  color: var(--texte-2);
+}
+.fx-tv-cellule.ligne-signe.noeud.trait::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 50%;
+  width: 1px;
+  background: var(--bordure);
+}
+.fx-tv-zero {
+  position: relative;
+  padding: 0 3px;
+  background: var(--carte);
+}
+/* Doubles barres : valeur interdite (ligne du signe et ligne des variations). */
+.fx-tv-cellule.ligne-signe.noeud.interdit::before,
+.fx-tv-barres {
+  content: '';
+  width: 5px;
+  border-left: 1px solid var(--texte-2);
+  border-right: 1px solid var(--texte-2);
+}
+.fx-tv-cellule.ligne-signe.noeud.interdit::before {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: calc(50% - 2.5px);
+}
+.fx-tv-cellule.ligne-signe.noeud {
+  min-width: 18px;
+}
+.fx-tv-cellule.ligne-var {
+  min-height: 78px;
+  align-items: stretch;
+}
+.fx-tv-entete-var {
+  min-height: 78px;
+}
+.fx-tv-cellule.ligne-var.noeud.interdit {
+  gap: 3px;
+}
+.fx-tv-barres {
+  flex: none;
+  align-self: stretch;
+}
+.fx-tv-val {
+  display: flex;
+  padding: 6px 2px;
+  white-space: nowrap;
+  color: var(--texte);
+}
+.fx-tv-val.haut {
+  align-items: flex-start;
+}
+.fx-tv-val.bas {
+  align-items: flex-end;
+}
+.fx-tv-val.milieu {
+  align-items: center;
+}
+.fx-tv-val.vide {
+  min-width: 4px;
+}
+.fx-tv-cellule.troncon {
+  padding: 0;
+  color: var(--fx-couleur);
+}
+.fx-tv-fleche {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+/* ---------- Intégrale ---------- */
+
+.fx-case {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+  user-select: none;
+}
+.fx-case input {
+  position: absolute;
+  opacity: 0;
+  width: 1px;
+  height: 1px;
+}
+.fx-case-boite {
+  position: relative;
+  width: 16px;
+  height: 16px;
+  border-radius: 5px;
+  border: 1px solid var(--bordure-forte);
+  background: var(--fond);
+}
+.fx-case-boite::after {
+  content: '';
+  position: absolute;
+  inset: 3px;
+  border-radius: 2px;
+  background: var(--accent-clair);
+  opacity: 0;
+  transform: scale(0.5);
+  transition:
+    opacity 140ms ease,
+    transform 160ms var(--courbe);
+}
+.fx-case input:checked + .fx-case-boite::after {
+  opacity: 1;
+  transform: none;
+}
+.fx-case input:focus-visible + .fx-case-boite {
+  box-shadow: 0 0 0 2px rgba(var(--accent-rgb), 0.6);
+}
+.fx-case > svg {
+  color: var(--texte-2);
+}
+.fx-integrale {
+  display: grid;
+  gap: 8px;
+  margin-top: 10px;
+  animation: fx-apparition 200ms var(--courbe);
+}
+.fx-bornes {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+.fx-integrale-resultat {
+  display: grid;
+  gap: 2px;
+  overflow-x: auto;
+  overflow-y: hidden;
+}
+.fx-integrale-resultat .katex-display {
+  margin: 0.2em 0;
+  text-align: left;
+}
+.fx-integrale-resultat .katex-display > .katex {
+  text-align: left;
+}
+
+.fx-vide-carte {
+  display: grid;
+  justify-items: center;
+  gap: 10px;
+  padding: 28px 20px;
+  text-align: center;
+  font-size: 13px;
+  color: var(--texte-2);
+}
+.fx-vide-carte > svg {
+  color: var(--accent-clair);
+}
+
+/* KaTeX : couleur du texte de l'appli. */
+.fx .katex {
+  color: var(--texte);
+}
+
+/* Fenêtre étroite : une seule colonne qui défile. */
+@media (max-width: 860px) {
+  .fx {
+    display: flex;
+    flex-direction: column;
+    overflow-y: auto;
+  }
+  .fx-gauche {
+    flex: none;
+  }
+  .fx-graphe {
+    flex: none;
+    height: 360px;
+  }
+  .fx-droite {
+    flex: none;
+    overflow: visible;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .fx-pods,
+  .fx-integrale {
+    animation: none;
+  }
+}

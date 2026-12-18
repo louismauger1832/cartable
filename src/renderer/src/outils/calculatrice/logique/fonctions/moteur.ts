@@ -1,35 +1,39 @@
 import type { Etude, Expression, Integrale, Lecture } from './contrat'
+import { echantillonnerFx } from './echantillon'
+import { etudierArbre } from './etude'
+import { arbreDe, expressionDe } from './expression'
+import { integrerArbre } from './integrale'
+import { lireArbre } from './lecture'
 
 /**
- * Moteur de fonctions (jalon J5a) : signatures du contrat, à écrire par le travailleur « moteur ».
- * Logique pure, hors ligne (mathjs + calcul numérique), testée avec vitest.
+ * Moteur de fonctions (jalon J5a) : logique pure, hors ligne (mathjs + calcul numérique), testée avec vitest.
+ * Découpage : lecture.ts (saisie), compilation.ts (évaluation rapide), derivation.ts, domaine.ts, racines.ts,
+ * limites.ts, etude.ts (tableau de variations, échecs), integrale.ts, echantillon.ts.
  */
 
 /** Lit une saisie à la française (« 3x² + ln(x) », virgule décimale…) ; erreur lisible avec la position. */
 export function lire(saisie: string): Lecture {
-  void saisie
-  throw new Error('à écrire')
+  const r = lireArbre(saisie)
+  if (!r.ok)
+    return r.position === undefined ? { ok: false, erreur: r.erreur } : { ok: false, erreur: r.erreur, position: r.position }
+  try {
+    return { ok: true, f: expressionDe(r.noeud) }
+  } catch {
+    return { ok: false, erreur: 'Expression non prise en charge.' }
+  }
 }
 
 /** Étude complète : ensemble de définition, dérivée, racines, limites, tableau de variations, échecs. */
 export function etudier(f: Expression): Etude {
-  void f
-  throw new Error('à écrire')
+  return etudierArbre(f, arbreDe(f))
 }
 
 /** Intégrale de a à b (Gauss-Kronrod adaptatif), refusée si f n'est pas définie sur [a ; b]. */
 export function integrer(f: Expression, a: number, b: number): Integrale {
-  void f
-  void a
-  void b
-  throw new Error('à écrire')
+  return integrerArbre(f, arbreDe(f), a, b)
 }
 
 /** Points du graphe : [x0, y0, x1, y1, …] sur n points ; y = NaN marque une coupure (hors domaine, asymptote). */
 export function echantillonner(f: Expression, xMin: number, xMax: number, n: number): Float64Array {
-  void f
-  void xMin
-  void xMax
-  void n
-  throw new Error('à écrire')
+  return echantillonnerFx(f.evaluer, xMin, xMax, n)
 }
