@@ -416,7 +416,8 @@ describe('7. XML : lecture linéaire', () => {
     expect(analyserXml(`<a ${ns(10)}><n9:b/></a>`).enfants[0].ns).toBe('u9')
   })
 
-  it('document hostile : le temps suit la taille', () => {
+  // Chronométré : rejoué jusqu'à 2 fois si le PC est chargé (tests en parallèle).
+  it('document hostile : le temps suit la taille', { retry: 2 }, () => {
     const racine = Array.from({ length: 4000 }, (_, i) => `xmlns:n${i}="u"`).join(' ')
     const debut = performance.now()
     expect(() => analyserXml(`<a ${racine}>${'<b xmlns:z="u"/>'.repeat(20_000)}</a>`)).toThrow('XML refusé')

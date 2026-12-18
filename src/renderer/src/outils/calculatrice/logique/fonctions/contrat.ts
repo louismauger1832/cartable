@@ -41,10 +41,16 @@ export interface NoeudVariation {
   valeur: Valeur
 }
 
-/** Entre deux nœuds consécutifs : signe de f' et sens de variation de f. */
+/**
+ * Entre deux nœuds consécutifs : signe de f' et sens de variation de f.
+ * `signe: '0'` + `sens: 'constante'` : f constante sur le tronçon (verdict v1, écart 2).
+ * `horsDf: true` : le tronçon est un trou de Df (ex. ]−1 ; 1[ pour √(x²−1)) ; signe et sens n'y ont pas de sens et
+ * l'interface le hachure (verdict v1, écart 1).
+ */
 export interface Troncon {
-  signe: '+' | '-'
-  sens: 'monte' | 'descend'
+  signe: '+' | '-' | '0'
+  sens: 'monte' | 'descend' | 'constante'
+  horsDf?: true
 }
 
 export type Point = 'definition' | 'derivee' | 'racines' | 'limites' | 'variations' | 'integrale'

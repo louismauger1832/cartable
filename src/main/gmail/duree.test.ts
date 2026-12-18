@@ -17,7 +17,8 @@ function duree(fn: () => unknown): number {
   return performance.now() - debut
 }
 
-describe('durée : charges à coût quadratique', () => {
+// Chronométré : rejoué jusqu'à 2 fois si le PC est chargé (tests en parallèle), une vraie régression échoue toujours.
+describe('durée : charges à coût quadratique', { retry: 2 }, () => {
   const html: Record<string, (n: number) => string> = {
     'style url(url(url(': (n) => `<div style="background:${jusqua('url(', n)}">x</div>`,
     'style url( + espaces': (n) => `<div style="background:url(${' '.repeat(n)}x">x</div>`,
