@@ -1,7 +1,7 @@
 {
   "name": "cartable",
   "productName": "Cartable",
-  "version": "0.4.0",
+  "version": "0.4.1",
   "description": "Cartable : le quotidien des cours de Louis (Classroom, Gmail, outils) dans une appli Windows.",
   "main": "./out/main/index.js",
   "author": "Louis",
@@ -9,7 +9,7 @@
   "private": true,
   "scripts": {
     "dev": "electron-vite dev",
-    "build": "electron-vite build",
+    "build": "electron-vite build && node scripts/verifier-preload.cjs",
     "preview": "electron-vite preview",
     "typecheck": "npm run typecheck:node && npm run typecheck:web",
     "typecheck:node": "tsc --noEmit -p tsconfig.node.json",

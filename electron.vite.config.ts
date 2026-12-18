@@ -12,6 +12,10 @@ export default defineConfig({
   },
   preload: {
     build: {
+      // Preloads en sandbox : ils ne peuvent charger AUCUN fichier relatif. Chaque entrée doit être un seul fichier,
+      // sans morceau partagé (sinon écran noir, v0.4.0). Vérifié après chaque construction par scripts/verifier-preload.cjs.
+      isolatedEntries: true,
+      externalizeDeps: false,
       rollupOptions: {
         input: {
           index: resolve(__dirname, 'src/preload/index.ts'),
