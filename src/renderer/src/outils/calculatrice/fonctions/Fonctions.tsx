@@ -22,6 +22,7 @@ const FONCTIONS = [
 ] as const
 
 const NOMS = FONCTIONS.map((d) => d.nom)
+const COULEURS = FONCTIONS.map((d) => d.couleur)
 /** Teinte des solutions (bandes, points d'intersection) : sable, distincte de f, g, h et des couleurs d'état. */
 const COULEUR_SOLUTIONS = '#c2a878'
 
@@ -184,7 +185,7 @@ export function Fonctions(): React.JSX.Element {
                 surChoix={() => setChoix(i)}
               />
             ))}
-            <SelecteurEquation selection={selection} surChange={setSelection} noms={NOMS} />
+            <SelecteurEquation selection={selection} surChange={setSelection} noms={NOMS} couleurs={COULEURS} />
           </section>
           <section className="carte fx-carte fx-graphe">
             <EclatCarte />

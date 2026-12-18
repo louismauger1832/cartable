@@ -24,31 +24,54 @@ const SYMBOLES_TEX: Record<Relation, string> = { '=': '=', '<': '<', '<=': '\\le
 
 export const symbole = (r: Relation): string => SYMBOLES[r]
 
-/** Sélection courante ; rien par défaut (les deux à null). */
+/**
+ * Sélection courante (v3, demande de Louis) : f, g, h allumées ou non (boutons à bascule) et relation. Rien par défaut.
+ */
 export interface Selection {
-  membres: Membres | null
+  allumees: readonly [boolean, boolean, boolean]
   relation: Relation | null
 }
 
-export const SELECTION_VIDE: Selection = { membres: null, relation: null }
+export const SELECTION_VIDE: Selection = { allumees: [false, false, false], relation: null }
 
 export const rangsDe = (m: Membres): number[] => OPTIONS_MEMBRES.find((o) => o.id === m)?.rangs ?? []
 
-/** Une relation est permise : toutes pour deux membres, seulement « = » pour trois. */
+/** Membres comparés : les fonctions allumées dans l'ordre f, g, h ; null s'il y en a moins de deux. */
+export function membresDe(s: Selection): Membres | null {
+  const rangs = s.allumees.flatMap((a, i) => (a ? [i] : []))
+  return OPTIONS_MEMBRES.find((o) => o.rangs.join() === rangs.join())?.id ?? null
+}
+
+/** Une relation est permise : toutes pour deux membres (ou moins), seulement « = » pour trois. */
 export function relationPermise(m: Membres | null, r: Relation): boolean {
   return m !== 'fgh' || r === '='
 }
 
-/** Choix des membres (un second clic sur les mêmes les retire) ; une inéquation devient « = » pour trois membres. */
-export function choisirMembres(s: Selection, m: Membres): Selection {
-  if (s.membres === m) return { ...s, membres: null }
-  return { membres: m, relation: s.relation && !relationPermise(m, s.relation) ? '=' : s.relation }
+/** Allume ou éteint la fonction de rang i ; une inéquation devient « = » quand les trois sont allumées. */
+export function basculer(s: Selection, i: number): Selection {
+  const allumees = s.allumees.map((a, j) => (j === i ? !a : a)) as unknown as Selection['allumees']
+  const suivante: Selection = { allumees, relation: s.relation }
+  return s.relation && !relationPermise(membresDe(suivante), s.relation) ? { allumees, relation: '=' } : suivante
 }
 
-/** Choix de la relation (un second clic la retire) ; refusé si elle n'est pas permise pour les membres choisis. */
+/** Choix de la relation (un second clic la retire) ; refusé si elle n'est pas permise pour les fonctions allumées. */
 export function choisirRelation(s: Selection, r: Relation): Selection {
   if (s.relation === r) return { ...s, relation: null }
-  return relationPermise(s.membres, r) ? { ...s, relation: r } : s
+  return relationPermise(membresDe(s), r) ? { ...s, relation: r } : s
+}
+
+/** Quelque chose est choisi (pour afficher ✕). */
+export const selectionActive = (s: Selection): boolean => s.relation !== null || s.allumees.some(Boolean)
+
+/**
+ * Aide courte sous le sélecteur : moins de deux fonctions allumées alors qu'on a commencé à choisir, ou relation
+ * manquante ; null sinon (rien de choisi, ou équation complète).
+ */
+export function aideSelecteur(s: Selection): string | null {
+  if (!selectionActive(s)) return null
+  if (!membresDe(s)) return 'Choisis deux fonctions (ou trois pour f = g = h).'
+  if (!s.relation) return 'Choisis =, <, ≤, > ou ≥.'
+  return null
 }
 
 /** Libellé d'un choix de membres, ex. « f et g », « f, g et h ». */
@@ -96,8 +119,8 @@ export interface CibleEquation {
 }
 
 /**
- * Équation à calculer d'après la sélection et les saisies : null tant que membres et relation ne sont pas tous deux
- * choisis ; sinon les expressions des membres (dans l'ordre) et le message s'il en manque un ou s'il est illisible.
+ * Équation à calculer d'après la sélection et les saisies : null tant qu'il n'y a pas deux fonctions allumées (ou
+ * trois) et une relation permise ; sinon les expressions des membres (dans l'ordre) et le message s'il en manque un ou s'il est illisible.
  */
 export function cibleEquation(
   s: Selection,
@@ -105,12 +128,13 @@ export function cibleEquation(
   expressions: ReadonlyArray<Expression | null>,
   noms: readonly string[]
 ): CibleEquation | null {
-  if (!s.membres || !s.relation || !relationPermise(s.membres, s.relation)) return null
+  const membres = membresDe(s)
+  if (!membres || !s.relation || !relationPermise(membres, s.relation)) return null
   return {
-    membres: s.membres,
+    membres,
     relation: s.relation,
-    fs: rangsDe(s.membres).map((i) => expressions[i] ?? null),
-    message: messageMembres(s.membres, etats, noms)
+    fs: rangsDe(membres).map((i) => expressions[i] ?? null),
+    message: messageMembres(membres, etats, noms)
   }
 }
 

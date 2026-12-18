@@ -193,6 +193,38 @@
   min-width: 30px;
   font-size: 13px;
 }
+/* Fonctions à bascule (v3) : pastille de la couleur de f, g, h ; allumée → pastille pleine et liseré de sa couleur. */
+.fx-choix-fonction {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 40px;
+  font-size: 13px;
+  font-style: italic;
+  font-weight: 600;
+}
+.fx-choix-pastille {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  border: 1.5px solid var(--fx-couleur);
+  background: var(--fx-couleur);
+  opacity: 0.35;
+  transition: opacity 140ms ease;
+}
+.fx-choix-fonction.actif {
+  color: var(--fx-couleur);
+  border-color: color-mix(in srgb, var(--fx-couleur) 55%, transparent);
+  background: color-mix(in srgb, var(--fx-couleur) 13%, var(--fond));
+}
+.fx-choix-fonction.actif .fx-choix-pastille {
+  opacity: 1;
+}
+.fx-selecteur-aide {
+  flex-basis: 100%;
+  font-size: 12px;
+  color: var(--texte-3);
+}
 
 /* Panneau « Équation » : même carte que l'étude, teinte des solutions. */
 .fx-equation .ip-entete-icone {

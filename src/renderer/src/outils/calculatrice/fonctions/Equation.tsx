@@ -3,14 +3,15 @@ import { EclatCarte } from '../../../components/EclatCarte'
 import type { Comparaison, Point, Relation } from '../logique/fonctions/contrat'
 import { Echecs, Entete, Note } from './Etude'
 import {
-  OPTIONS_MEMBRES,
   RELATIONS,
   SELECTION_VIDE,
+  aideSelecteur,
   approxIntersection,
-  choisirMembres,
+  basculer,
   choisirRelation,
-  libelleMembres,
+  membresDe,
   relationPermise,
+  selectionActive,
   symbole,
   texEquation,
   texIntersection,
@@ -22,41 +23,48 @@ import {
 import { Tex } from './Tex'
 
 /**
- * Sélecteur « Équation / inéquation » sous les saisies : membres (f et g, f et h, g et h, f, g et h) et relation
- * (=, <, ≤, >, ≥ ; seul « = » pour trois membres). Rien de choisi par défaut ; un second clic retire un choix.
+ * Sélecteur « Équation / inéquation » sous les saisies (v3) : f, g, h en boutons à bascule (pastille de leur couleur),
+ * puis la relation (=, <, ≤, >, ≥ ; seul « = » pour trois fonctions) et ✕. Rien d'allumé par défaut ; un second clic
+ * sur la relation la retire.
  */
 export function SelecteurEquation({
   selection,
   surChange,
-  noms
+  noms,
+  couleurs
 }: {
   selection: Selection
   surChange: (s: Selection) => void
   noms: readonly string[]
+  couleurs: readonly string[]
 }): React.JSX.Element {
-  const actif = selection.membres !== null || selection.relation !== null
+  const membres = membresDe(selection)
+  const aide = aideSelecteur(selection)
   return (
     <div className="fx-selecteur" role="group" aria-label="Équation ou inéquation entre fonctions">
       <span className="fx-selecteur-titre">
         <Equal size={14} strokeWidth={1.9} />
         Équation / inéquation
       </span>
-      <div className="fx-choix-groupe" role="group" aria-label="Membres">
-        {OPTIONS_MEMBRES.map((o) => (
+      <div className="fx-choix-groupe" role="group" aria-label="Fonctions comparées">
+        {noms.map((nom, i) => (
           <button
-            key={o.id}
+            key={nom}
             type="button"
-            className={`fx-choix${selection.membres === o.id ? ' actif' : ''}`}
-            aria-pressed={selection.membres === o.id}
-            onClick={() => surChange(choisirMembres(selection, o.id))}
+            className={`fx-choix fx-choix-fonction${selection.allumees[i] ? ' actif' : ''}`}
+            style={{ ['--fx-couleur' as string]: couleurs[i] } as React.CSSProperties}
+            aria-pressed={selection.allumees[i]}
+            aria-label={`Comparer ${nom}`}
+            onClick={() => surChange(basculer(selection, i))}
           >
-            {libelleMembres(o.id, noms)}
+            <span className="fx-choix-pastille" aria-hidden />
+            {nom}
           </button>
         ))}
       </div>
       <div className="fx-choix-groupe" role="group" aria-label="Relation">
         {RELATIONS.map((r) => {
-          const permise = relationPermise(selection.membres, r)
+          const permise = relationPermise(membres, r)
           return (
             <button
               key={r}
@@ -72,11 +80,12 @@ export function SelecteurEquation({
           )
         })}
       </div>
-      {actif && (
+      {selectionActive(selection) && (
         <button type="button" className="calc-bouton-icone petit" onClick={() => surChange(SELECTION_VIDE)} title="Retirer l’équation" aria-label="Retirer l’équation">
           <X size={14} strokeWidth={1.9} />
         </button>
       )}
+      {aide && <span className="fx-selecteur-aide">{aide}</span>}
     </div>
   )
 }
