@@ -1,0 +1,255 @@
+import type { Comparaison, Echec, Expression, Intersection, Relation } from './contrat'
+import type { Fx } from './compilation'
+import { dans, domaine, domaineTex, versContrat, type IntervalleNum } from './domaine'
+import { arbreDe } from './expression'
+import { contientTrigo, moins, paren, type Noeud } from './noeuds'
+import { fractionDe, normaliserFraction } from './polynome'
+import { FENETRE_TRIGO, grilleBalayage, zerosArbre, type Fenetre } from './racines'
+
+/**
+ * Équations et inéquations entre fonctions (ajout J5a). Tout se ramène à la différence D = f − g :
+ * - domaine commun = Df ∩ Dg (conditions d'existence de l'arbre f − g, mêmes règles que l'étude) ;
+ * - égalités = zéros de D (mêmes méthodes que les racines : exact si possible, sinon Brent, `\approx` en tête) ;
+ * - inéquation = signe de D entre ses zéros et les bords / valeurs interdites du domaine commun.
+ * Trois membres : seulement '=', points communs = zéros de f − g où h vaut aussi (tolérance relative).
+ * Ne lève jamais d'exception : tout imprévu devient `certain: false` + un échec 'equation' avec question Wolfram.
+ */
+
+const SYMBOLE: Record<Relation, string> = { '=': '=', '<': '<', '<=': '<=', '>': '>', '>=': '>=' }
+
+const proche = (a: number, b: number): boolean => Math.abs(a - b) <= 1e-9 * Math.max(1, Math.abs(a), Math.abs(b))
+
+function nettoyer(v: number): number {
+  const r = Math.round(v)
+  return Math.abs(v - r) <= 1e-10 * Math.max(1, Math.abs(v)) ? (r === 0 ? 0 : r) : v
+}
+
+/** D = a − b, NaN si l'un des deux n'est pas défini. */
+const difference =
+  (a: Fx, b: Fx): Fx =>
+  (x) =>
+    a(x) - b(x)
+
+/** Intersection de Df avec la fenêtre trigonométrique (bornes de fenêtre fermées). */
+function couper(I: IntervalleNum[], [lo, hi]: [number, number]): IntervalleNum[] {
+  const res: IntervalleNum[] = []
+  for (const i of I) {
+    if (i.a < lo || i.de > hi) continue
+    const c = { ...i }
+    if (c.de < lo) Object.assign(c, { de: lo, deInclus: true, deTex: '-2\\pi' })
+    if (c.a > hi) Object.assign(c, { a: hi, aInclus: true, aTex: '2\\pi' })
+    if (c.de === c.a && !(c.deInclus && c.aInclus)) continue
+    res.push(c)
+  }
+  return res
+}
+
+/** Vrai si D est identiquement nulle (fraction nulle, ou numériquement nulle partout où elle est définie). */
+function identiquementNulle(dArbre: Noeud, D: Fx, fenetre: Fenetre): { nulle: boolean; sure: boolean } {
+  const fr = fractionDe(dArbre)
+  if (fr) {
+    const n = normaliserFraction(fr).num
+    return { nulle: n.every((c) => c === 0), sure: true }
+  }
+  const g = grilleBalayage(fenetre)
+  let vus = 0
+  for (let k = 0; k < g.length; k += 7) {
+    const v = D(g[k])
+    if (Number.isNaN(v) || !Number.isFinite(v)) continue
+    vus++
+    if (Math.abs(v) > 1e-12) return { nulle: false, sure: true }
+  }
+  return { nulle: vus > 0, sure: false }
+}
+
+const vide = (relation: Relation, raison: string, question: string): Comparaison => ({
+  relation,
+  egalites: { points: [], complet: false },
+  intervalles: [],
+  tex: 'S = ?',
+  certain: false,
+  echecs: [{ point: 'equation', raison, questionWolfram: question }]
+})
+
+/** Ensemble en LaTeX : ∅, ℝ, ℝ \ {…}, réunion d'intervalles. */
+function ensembleTex(I: IntervalleNum[]): string {
+  const t = domaineTex(I)
+  return t === '\\varnothing' ? '\\emptyset' : t
+}
+
+export function comparer(membres: Expression[], relation: Relation): Comparaison {
+  const textes = membres.map((m) => m?.texte ?? '?')
+  const question =
+    membres.length === 3
+      ? `solve ${textes[0]} = ${textes[1]} and ${textes[1]} = ${textes[2]} for x`
+      : `solve ${textes[0]} ${SYMBOLE[relation] ?? relation} ${textes[1] ?? '?'} for x`
+  try {
+    return comparerSansGarde(membres, relation, question)
+  } catch {
+    return vide(relation, 'Le calcul local a échoué sur cette équation.', question)
+  }
+}
+
+function comparerSansGarde(membres: Expression[], relation: Relation, question: string): Comparaison {
+  if (membres.length !== 2 && membres.length !== 3)
+    return vide(relation, 'Il faut deux ou trois fonctions à comparer.', question)
+  if (membres.length === 3 && relation !== '=')
+    return vide(relation, 'Avec trois fonctions, seule l\'égalité f = g = h a un sens ici.', question)
+  const arbres = membres.map((m) => arbreDe(m))
+  if (arbres.some((a) => a === null))
+    return vide(relation, 'Une des expressions n\'est pas reconnue par le moteur local.', question)
+  const [A, B, C] = arbres as Noeud[]
+  const [f, g, h] = membres.map((m) => m.evaluer)
+
+  const echecs: Echec[] = []
+  const echec = (raison: string): void => {
+    if (!echecs.some((e) => e.raison === raison)) echecs.push({ point: 'equation', raison, questionWolfram: question })
+  }
+
+  // Paire dont on cherche les zéros : f − g, ou f − h si f ≡ g (trois membres).
+  let dArbre = moins(paren(A), paren(B))
+  let D = difference(f, g)
+  // Domaine commun de tous les membres : l'arbre f − g (− h) porte toutes les conditions d'existence.
+  const tousArbre = C ? moins(dArbre, paren(C)) : dArbre
+  const tous: Fx = C ? (x) => f(x) - g(x) - h(x) : D
+  const trigo = contientTrigo(tousArbre)
+  const fenetre: Fenetre = trigo ? FENETRE_TRIGO : null
+  const dom = domaine(tousArbre, tous)
+  let certain = dom.certain
+  if (!dom.certain) echec(`Domaine commun incertain : ${dom.doute ?? 'contrôle incomplet'}.`)
+  const I = fenetre ? couper(dom.intervalles, fenetre) : dom.intervalles
+  if (trigo) {
+    certain = false
+    echec('Fonction trigonométrique : solutions cherchées seulement sur [-2π ; 2π].')
+  }
+
+  // Même forme normalisée : identiques à coup sûr (ex. ln x = ln x), sans passer par le numérique.
+  const memeTexte = (a: Expression, b: Expression): boolean => a.texte.replace(/\s+/g, '') === b.texte.replace(/\s+/g, '')
+  const nulleSi = (a: Expression, b: Expression, n: Noeud, d: Fx): { nulle: boolean; sure: boolean } =>
+    memeTexte(a, b) ? { nulle: true, sure: true } : identiquementNulle(n, d, fenetre)
+  let ident = nulleSi(membres[0], membres[1], dArbre, D)
+  if (C && ident.nulle) {
+    // f ≡ g : il reste f = h
+    dArbre = moins(paren(A), paren(C))
+    D = difference(f, h)
+    if (!ident.sure) certain = false
+    ident = nulleSi(membres[0], membres[2], dArbre, D)
+  }
+  if (!ident.sure) {
+    certain = false
+    echec('Les membres semblent égaux partout, mais seulement d\'après le calcul numérique.')
+  }
+
+  // Membres identiques sur le domaine commun
+  if (ident.nulle) {
+    const toutDf = relation === '=' || relation === '<=' || relation === '>='
+    const intervalles = toutDf ? I : []
+    return {
+      relation,
+      egalites: { points: [], complet: false },
+      intervalles: versContrat(intervalles),
+      tex: `S = ${toutDf ? (fenetre ? ensembleTex(I) : dom.tex) : '\\emptyset'}`,
+      certain,
+      echecs
+    }
+  }
+
+  // Égalités : zéros de D dans le domaine commun
+  const z = zerosArbre(dArbre, fenetre)
+  if (z.numerique) {
+    certain = false
+    echec('Solutions trouvées numériquement (valeurs approchées).')
+  }
+  if (z.doute) {
+    certain = false
+    echec('Recherche numérique : il peut manquer des solutions.')
+  }
+  const points: Intersection[] = []
+  const texParX: { x: number; tex: string }[] = []
+  z.valeurs.forEach((x, i) => {
+    if (!dans(I, x)) return
+    const yf = f(x)
+    const yg = g(x)
+    if (!Number.isFinite(yf) || !Number.isFinite(yg)) return
+    if (C) {
+      const yh = h(x)
+      // valeur approchée : tolérance relative plus large (x n'est connu qu'à ~1e-12 près)
+      const tol = z.tex[i].startsWith('\\approx') ? 1e-7 : 1e-9
+      if (!Number.isFinite(yh) || Math.abs(yh - yf) > tol * Math.max(1, Math.abs(yf), Math.abs(yh))) return
+    }
+    points.push({ x, xTex: z.tex[i], y: nettoyer(yf) })
+    texParX.push({ x, tex: z.tex[i] })
+  })
+  const complet = !trigo && !z.doute
+
+  if (relation === '=') {
+    const tex = points.length === 0 ? 'S = \\emptyset' : `S = \\left\\{${points.map((p) => p.xTex).join(' ; ')}\\right\\}`
+    return { relation, egalites: { points, complet }, intervalles: [], tex, certain, echecs }
+  }
+
+  // Inéquation : signe de D par régions
+  const vrai = (v: number): boolean =>
+    relation === '<' ? v < 0 : relation === '<=' ? v <= 0 : relation === '>' ? v > 0 : v >= 0
+  const res: IntervalleNum[] = []
+  const pousser = (de: number, a: number, deInclus: boolean, aInclus: boolean, deTex: string, aTex: string): void => {
+    const der = res[res.length - 1]
+    if (der && der.a === de && (der.aInclus || deInclus)) {
+      der.a = a
+      der.aInclus = aInclus
+      der.aTex = aTex
+    } else res.push({ de, a, deInclus, aInclus, deTex, aTex })
+  }
+  const zeroEn = (x: number): string | null => texParX.find((p) => proche(p.x, x))?.tex ?? null
+  let incoherent = false
+  for (const iv of I) {
+    const interieurs = texParX.filter((p) => p.x > iv.de && p.x < iv.a)
+    const bornes = [iv.de, ...interieurs.map((p) => p.x), iv.a]
+    const texs = [iv.deTex, ...interieurs.map((p) => p.tex), iv.aTex]
+    for (let k = 0; k + 1 < bornes.length; k++) {
+      const a = bornes[k]
+      const b = bornes[k + 1]
+      // point a : borne gauche fermée de Df, ou égalité intérieure
+      const aDansDf = k > 0 || iv.deInclus
+      if (aDansDf && Number.isFinite(a)) {
+        const v = zeroEn(a) !== null ? 0 : D(a)
+        if (!Number.isNaN(v) && vrai(v)) pousser(a, a, true, true, texs[k], texs[k])
+      }
+      // région ouverte ]a ; b[ : signe en trois points
+      const tests = pointsTest(a, b)
+      let oui = 0
+      let non = 0
+      for (const x of tests) {
+        const v = D(x)
+        if (Number.isNaN(v)) continue
+        if (v === 0) incoherent = true
+        if (vrai(v)) oui++
+        else non++
+      }
+      if (oui && non) incoherent = true
+      if (oui > non) pousser(a, b, false, false, texs[k], texs[k + 1])
+    }
+    if (iv.aInclus && Number.isFinite(iv.a)) {
+      const v = zeroEn(iv.a) !== null ? 0 : D(iv.a)
+      if (!Number.isNaN(v) && vrai(v)) pousser(iv.a, iv.a, true, true, iv.aTex, iv.aTex)
+    }
+  }
+  if (incoherent) {
+    certain = false
+    echec('Le signe de la différence n\'est pas net entre deux solutions (égalité sur tout un intervalle ?).')
+  }
+  return {
+    relation,
+    egalites: { points, complet },
+    intervalles: versContrat(res),
+    tex: `S = ${ensembleTex(res)}`,
+    certain,
+    echecs
+  }
+}
+
+function pointsTest(a: number, b: number): number[] {
+  if (Number.isFinite(a) && Number.isFinite(b)) return [0.25, 0.5, 0.75].map((t) => a + (b - a) * t)
+  if (Number.isFinite(a)) return [1, 10, 1000].map((t) => a + t * Math.max(1, Math.abs(a)))
+  if (Number.isFinite(b)) return [1, 10, 1000].map((t) => b - t * Math.max(1, Math.abs(b)))
+  return [-10, 0.5, 10]
+}

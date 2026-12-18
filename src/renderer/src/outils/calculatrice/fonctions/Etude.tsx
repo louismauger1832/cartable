@@ -6,7 +6,7 @@ import { TableauVariations } from './TableauVariations'
 import { Tex } from './Tex'
 import { BoutonWolfram } from './Wolfram'
 
-function Entete({ icone: Icone, titre, sousTitre }: { icone: typeof Info; titre: string; sousTitre?: string }): React.JSX.Element {
+export function Entete({ icone: Icone, titre, sousTitre }: { icone: typeof Info; titre: string; sousTitre?: string }): React.JSX.Element {
   return (
     <div className="ip-entete">
       <span className="ip-entete-icone">
@@ -41,7 +41,7 @@ function Rubrique({ libelle, children }: { libelle: string; children: React.Reac
 }
 
 /** Échecs d'un point donné : raison + bouton Wolfram (seul endroit où il apparaît). */
-function Echecs({ echecs, point }: { echecs: Echec[]; point: Point }): React.JSX.Element | null {
+export function Echecs({ echecs, point }: { echecs: Echec[]; point: Point }): React.JSX.Element | null {
   const liste = echecs.filter((e) => e.point === point)
   if (liste.length === 0) return null
   return (

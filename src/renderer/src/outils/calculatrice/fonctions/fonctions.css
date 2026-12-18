@@ -7,6 +7,8 @@
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(330px, 420px);
   gap: 12px;
+  /* Teinte des solutions d'équation (même valeur que COULEUR_SOLUTIONS dans Fonctions.tsx, pour le canvas). */
+  --fx-solutions: #c2a878;
 }
 
 .fx-gauche {
@@ -19,6 +21,12 @@
   min-height: 0;
   overflow-y: auto;
   padding-right: 4px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.fx-droite > * {
+  flex: none;
 }
 .fx-carte {
   padding: 12px 14px;
@@ -115,6 +123,82 @@
   border-radius: 3px;
   color: #fff;
   background: rgba(224, 135, 111, 0.5);
+}
+
+/* ---------- Sélecteur équation / inéquation (sous les saisies) ---------- */
+
+.fx-selecteur {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 10px;
+  margin-top: 4px;
+  padding-top: 8px;
+  border-top: 1px solid rgba(38, 42, 49, 0.7);
+}
+.fx-selecteur-titre {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  color: var(--texte-2);
+}
+.fx-selecteur-titre > svg {
+  color: var(--fx-solutions);
+}
+.fx-choix-groupe {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.fx-choix {
+  position: relative;
+  padding: 3px 9px;
+  border-radius: 7px;
+  border: 1px solid var(--bordure);
+  background: var(--fond);
+  font-family: var(--calc-mono);
+  font-size: 12px;
+  color: var(--texte-2);
+}
+.fx-choix::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: var(--calc-survol);
+  opacity: 0;
+  transition: opacity 140ms ease;
+}
+.fx-choix:hover:not(:disabled)::before {
+  opacity: 1;
+}
+.fx-choix:active:not(:disabled) {
+  transform: scale(0.96);
+}
+.fx-choix.actif {
+  color: var(--texte);
+  border-color: color-mix(in srgb, var(--fx-solutions) 55%, transparent);
+  background: color-mix(in srgb, var(--fx-solutions) 14%, var(--fond));
+}
+.fx-choix:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+.fx-choix:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 2px rgba(var(--accent-rgb), 0.6);
+}
+.fx-choix-relation {
+  min-width: 30px;
+  font-size: 13px;
+}
+
+/* Panneau « Équation » : même carte que l'étude, teinte des solutions. */
+.fx-equation .ip-entete-icone {
+  color: var(--fx-solutions);
+  background: color-mix(in srgb, var(--fx-solutions) 13%, transparent);
+  border-color: color-mix(in srgb, var(--fx-solutions) 32%, transparent);
 }
 
 /* ---------- Graphe ---------- */

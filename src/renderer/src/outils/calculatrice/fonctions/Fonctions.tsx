@@ -3,11 +3,13 @@ import { ChartSpline } from 'lucide-react'
 import 'katex/dist/katex.min.css'
 import { EclatCarte } from '../../../components/EclatCarte'
 import type { Etude, Expression } from '../logique/fonctions/contrat'
-import { etudier, integrer, lire } from '../logique/fonctions/moteur'
+import { comparer, etudier, integrer, lire } from '../logique/fonctions/moteur'
 import { messageErreur } from './affichage'
 import { ChampFonction, type LectureVue } from './ChampFonction'
+import { PanneauEquation, SelecteurEquation } from './Equation'
+import { SELECTION_VIDE, cibleEquation, resoudre, type CibleEquation, type EtatMembre, type Selection } from './selectionEquation'
 import { PanneauEtude, type CalculIntegrale, type ReglageIntegrale } from './Etude'
-import { Graphe, type Aire, type Courbe } from './Graphe'
+import { Graphe, type Aire, type Courbe, type MarquesEquation } from './Graphe'
 import { lireNombre } from './vue'
 import { FournisseurWolfram } from './Wolfram'
 import './fonctions.css'
@@ -18,6 +20,10 @@ const FONCTIONS = [
   { nom: 'g', couleur: '#7ed4c9', exemple: 'ln(x)' },
   { nom: 'h', couleur: '#f0a3c6', exemple: 'x e^(-x)' }
 ] as const
+
+const NOMS = FONCTIONS.map((d) => d.nom)
+/** Teinte des solutions (bandes, points d'intersection) : sable, distincte de f, g, h et des couleurs d'état. */
+const COULEUR_SOLUTIONS = '#c2a878'
 
 type Lu = { vue: LectureVue; f: Expression | null }
 
@@ -136,6 +142,27 @@ export function Fonctions(): React.JSX.Element {
     [fEtudiee, calcul, etudiee.rang]
   )
 
+  // Équation / inéquation : rien par défaut ; calcul après la même pause de 150 ms que l'étude.
+  const [selection, setSelection] = useState<Selection>(SELECTION_VIDE)
+  // Les expressions sont stables (lireMemo) et l'état de chaque saisie est une chaîne : la cible ne change (et le
+  // calcul n'est relancé) que si la sélection, un membre ou son état change, pas à chaque rendu.
+  const [e0, e1, e2] = lus.map<EtatMembre>((l) => l.vue.etat)
+  const [f0, f1, f2] = lus.map((l) => l.f)
+  const cibleEq = useMemo<CibleEquation | null>(
+    () => cibleEquation(selection, [e0, e1, e2], [f0, f1, f2], NOMS),
+    [selection, e0, e1, e2, f0, f1, f2]
+  )
+  const eqStable = useApresPause(cibleEq, 150)
+  const resultatEq = useMemo(() => (eqStable ? resoudre(eqStable, comparer, messageErreur) : null), [eqStable])
+  const marques = useMemo<MarquesEquation | null>(
+    () =>
+      // Comme l'étude, le dernier résultat reste affiché pendant la pause ; retirer l'équation l'efface aussitôt.
+      cibleEq && resultatEq?.etat === 'ok'
+        ? { points: resultatEq.c.egalites.points, intervalles: resultatEq.c.relation === '=' ? [] : resultatEq.c.intervalles, couleur: COULEUR_SOLUTIONS }
+        : null,
+    [cibleEq, resultatEq]
+  )
+
   const changerSaisie = (i: number, texte: string): void => setSaisies((s) => s.map((v, j) => (j === i ? texte : v)))
 
   return (
@@ -157,15 +184,24 @@ export function Fonctions(): React.JSX.Element {
                 surChoix={() => setChoix(i)}
               />
             ))}
+            <SelecteurEquation selection={selection} surChange={setSelection} noms={NOMS} />
           </section>
           <section className="carte fx-carte fx-graphe">
             <EclatCarte />
-            <Graphe courbes={courbes} aire={aire} suivie={suivie} />
+            <Graphe courbes={courbes} aire={aire} suivie={suivie} equation={marques} />
             <p className="fx-aide">Molette : zoom (Maj : horizontal, Alt : vertical) · glisser : déplacer · double-clic : recentrer</p>
           </section>
         </div>
 
         <div className="fx-droite">
+          {cibleEq && eqStable && resultatEq && (
+            <PanneauEquation
+              membres={eqStable.membres}
+              relation={eqStable.relation}
+              noms={NOMS}
+              resultat={resultatEq}
+            />
+          )}
           {fEtudiee && etude && etudiee.rang >= 0 ? (
             <PanneauEtude
               nom={FONCTIONS[etudiee.rang].nom}

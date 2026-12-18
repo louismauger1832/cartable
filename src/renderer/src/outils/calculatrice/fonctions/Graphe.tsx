@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useRef } from 'react'
 import { Crosshair } from 'lucide-react'
-import type { Expression } from '../logique/fonctions/contrat'
+import type { Expression, Intersection, Intervalle } from '../logique/fonctions/contrat'
+import { bandes } from './selectionEquation'
 import { echantillonner } from '../logique/fonctions/moteur'
 import { formaterNombre } from './affichage'
 import {
@@ -43,6 +44,14 @@ interface Props {
   aire: Aire | null
   /** Index (dans `courbes`) de la courbe suivie par le point du curseur ; -1 : aucune. */
   suivie: number
+  /** Équation / inéquation choisie : points d'intersection et intervalles solutions ; null : rien à marquer. */
+  equation: MarquesEquation | null
+}
+
+export interface MarquesEquation {
+  points: Intersection[]
+  intervalles: Intervalle[]
+  couleur: string
 }
 
 const POLICE_GRADUATIONS = '11px "Cascadia Code", Consolas, monospace'
@@ -115,7 +124,7 @@ function points(f: Expression, xMin: number, xMax: number, n: number): ArrayLike
  * (en requestAnimationFrame) que lorsque la vue, la taille ou les courbes changent ; le point suivi et les
  * coordonnées du curseur bougent en transform / textContent, sans redessin ni setState.
  */
-export function Graphe({ courbes, aire, suivie }: Props): React.JSX.Element {
+export function Graphe({ courbes, aire, suivie, equation }: Props): React.JSX.Element {
   const zoneRef = useRef<HTMLDivElement>(null)
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const pointRef = useRef<HTMLSpanElement>(null)
@@ -125,7 +134,7 @@ export function Graphe({ courbes, aire, suivie }: Props): React.JSX.Element {
   const tailleRef = useRef({ l: 0, h: 0, dpr: 1 })
   const sourisRef = useRef<{ x: number; y: number } | null>(null)
   const glisseRef = useRef<{ id: number; x: number; y: number } | null>(null)
-  const donneesRef = useRef<Props>({ courbes, aire, suivie })
+  const donneesRef = useRef<Props>({ courbes, aire, suivie, equation })
   const paletteRef = useRef<Palette | null>(null)
   const motifsRef = useRef(new Map<string, CanvasPattern | null>())
   const imageRef = useRef(0)
@@ -236,6 +245,21 @@ export function Graphe({ courbes, aire, suivie }: Props): React.JSX.Element {
     }
     ctx.stroke()
 
+    // Inéquation : intervalles solutions en bande sur l'axe des x (teinte légère sur toute la hauteur + bande à l'axe).
+    const eq = d.equation
+    const yAxe = Math.min(h - 7, Math.max(7, oy))
+    const listeBandes = eq ? bandes(eq.intervalles, v, l) : []
+    if (eq && listeBandes.length > 0) {
+      ctx.fillStyle = eq.couleur
+      for (const bd of listeBandes) {
+        ctx.globalAlpha = 0.07
+        ctx.fillRect(bd.x0, 0, bd.x1 - bd.x0, h)
+        ctx.globalAlpha = 0.6
+        ctx.fillRect(bd.x0, yAxe - 3, bd.x1 - bd.x0, 6)
+      }
+      ctx.globalAlpha = 1
+    }
+
     // Courbes.
     const n = Math.min(4000, Math.max(200, Math.ceil(l * Math.min(dpr, 2))))
     ctx.lineWidth = 2
@@ -249,6 +273,29 @@ export function Graphe({ courbes, aire, suivie }: Props): React.JSX.Element {
         ctx.stroke()
       }
     })
+
+    // Bords des intervalles (point plein : inclus ; creux : exclu) et points d'intersection, au-dessus des courbes.
+    if (eq) {
+      const disque = (x: number, y: number, r: number, plein: boolean): void => {
+        ctx.beginPath()
+        ctx.arc(x, y, r, 0, Math.PI * 2)
+        ctx.fillStyle = plein ? eq.couleur : pal.fond
+        ctx.fill()
+        ctx.lineWidth = plein ? 2 : 1.75
+        ctx.strokeStyle = plein ? pal.fond : eq.couleur
+        ctx.stroke()
+      }
+      for (const bd of listeBandes) {
+        if (bd.bordGauche) disque(bd.x0, yAxe, 4, bd.bordGauche === 'inclus')
+        if (bd.bordDroit) disque(bd.x1, yAxe, 4, bd.bordDroit === 'inclus')
+      }
+      for (const p of eq.points) {
+        const px = versEcranX(v, p.x, l)
+        const py = versEcranY(v, p.y, h)
+        if (!Number.isFinite(px) || !Number.isFinite(py) || px < -6 || px > l + 6 || py < -6 || py > h + 6) continue
+        disque(px, py, 5, true)
+      }
+    }
 
     // Graduations (sur un liseré de fond pour rester lisibles au-dessus des courbes).
     ctx.font = POLICE_GRADUATIONS
@@ -353,7 +400,7 @@ export function Graphe({ courbes, aire, suivie }: Props): React.JSX.Element {
 
   // Nouvelles courbes, aire ou courbe suivie : un redessin.
   useLayoutEffect(() => {
-    donneesRef.current = { courbes, aire, suivie }
+    donneesRef.current = { courbes, aire, suivie, equation }
     planifier(true, true)
   })
 

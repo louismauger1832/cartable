@@ -1,0 +1,179 @@
+import { describe, expect, it } from 'vitest'
+import type { Comparaison, Expression, Intervalle } from '../logique/fonctions/contrat'
+import { comparer, lire } from '../logique/fonctions/moteur'
+import {
+  SELECTION_VIDE,
+  approxIntersection,
+  bandes,
+  choisirMembres,
+  choisirRelation,
+  cibleEquation,
+  libelleMembres,
+  messageMembres,
+  relationPermise,
+  resoudre,
+  texEquation,
+  texIntersection,
+  type EtatMembre
+} from './selectionEquation'
+import type { Vue } from './vue'
+
+const NOMS = ['f', 'g', 'h']
+const messageErreur = (e: unknown): string => (e instanceof Error ? e.message : 'panne')
+
+function expr(t: string): Expression {
+  const l = lire(t)
+  if (!l.ok) throw new Error(l.erreur)
+  return l.f
+}
+
+const intervalle = (de: Intervalle['de'], a: Intervalle['a'], deInclus = false, aInclus = false): Intervalle => ({ de, a, deInclus, aInclus })
+
+describe('sélecteur', () => {
+  it('rien par défaut', () => {
+    expect(SELECTION_VIDE).toEqual({ membres: null, relation: null })
+    expect(cibleEquation(SELECTION_VIDE, ['ok', 'ok', 'ok'], [null, null, null], NOMS)).toBeNull()
+  })
+
+  it('toutes les relations pour deux membres, seulement « = » pour trois', () => {
+    for (const r of ['=', '<', '<=', '>', '>='] as const) expect(relationPermise('fg', r)).toBe(true)
+    expect(relationPermise('fgh', '=')).toBe(true)
+    for (const r of ['<', '<=', '>', '>='] as const) expect(relationPermise('fgh', r)).toBe(false)
+  })
+
+  it('choisir puis rechoisir retire le choix', () => {
+    const s = choisirMembres(SELECTION_VIDE, 'fg')
+    expect(s).toEqual({ membres: 'fg', relation: null })
+    expect(choisirMembres(s, 'fg')).toEqual({ membres: null, relation: null })
+    const r = choisirRelation(s, '<')
+    expect(r).toEqual({ membres: 'fg', relation: '<' })
+    expect(choisirRelation(r, '<')).toEqual({ membres: 'fg', relation: null })
+  })
+
+  it('passer à trois membres ramène une inéquation à « = » ; une inéquation est refusée pour trois', () => {
+    const s = choisirMembres({ membres: 'fg', relation: '<=' }, 'fgh')
+    expect(s).toEqual({ membres: 'fgh', relation: '=' })
+    expect(choisirRelation(s, '>')).toBe(s)
+  })
+
+  it('libellés et LaTeX de l’équation', () => {
+    expect(libelleMembres('gh', NOMS)).toBe('g et h')
+    expect(libelleMembres('fgh', NOMS)).toBe('f, g et h')
+    expect(texEquation('fg', '<=', NOMS)).toBe('f(x) \\leq g(x)')
+    expect(texEquation('fh', '>', NOMS)).toBe('f(x) > h(x)')
+    expect(texEquation('fgh', '=', NOMS)).toBe('f(x) = g(x) = h(x)')
+  })
+})
+
+describe('membres absents ou illisibles', () => {
+  it('messages clairs', () => {
+    expect(messageMembres('fg', ['ok', 'vide', 'ok'], NOMS)).toBe('Saisis g pour résoudre f et g.')
+    expect(messageMembres('fgh', ['ok', 'vide', 'vide'], NOMS)).toBe('Saisis g et h pour résoudre f, g et h.')
+    expect(messageMembres('fh', ['erreur', 'ok', 'ok'], NOMS)).toBe('f est illisible : corrige la saisie.')
+    expect(messageMembres('gh', ['ok', 'erreur', 'erreur'], NOMS)).toBe('g et h sont illisibles : corrige la saisie.')
+    expect(messageMembres('fg', ['ok', 'ok', 'vide'], NOMS)).toBeNull()
+  })
+
+  it('la cible porte le message et résoudre ne lance pas le moteur', () => {
+    const etats: EtatMembre[] = ['ok', 'vide', 'ok']
+    const c = cibleEquation({ membres: 'fg', relation: '=' }, etats, [expr('x'), null, null], NOMS)
+    expect(c).not.toBeNull()
+    let appels = 0
+    const r = resoudre(c!, () => {
+      appels++
+      throw new Error('ne doit pas être appelé')
+    }, messageErreur)
+    expect(r).toEqual({ etat: 'membres', message: 'Saisis g pour résoudre f et g.' })
+    expect(appels).toBe(0)
+  })
+
+  it('un moteur qui lève donne une panne lisible, jamais d’exception', () => {
+    const c = cibleEquation({ membres: 'fg', relation: '<' }, ['ok', 'ok', 'vide'], [expr('x'), expr('x^2'), null], NOMS)!
+    const r = resoudre(c, () => {
+      throw new Error('comparer : à écrire')
+    }, messageErreur)
+    expect(r).toEqual({ etat: 'panne', message: 'comparer : à écrire' })
+    const vide = resoudre(c, () => undefined as unknown as Comparaison, messageErreur)
+    expect(vide.etat).toBe('panne')
+  })
+})
+
+describe('ensemble solution (avec le moteur)', () => {
+  const resultat = (a: string, b: string, rel: '=' | '<' | '<=' | '>' | '>='): Comparaison => {
+    const c = cibleEquation({ membres: 'fg', relation: rel }, ['ok', 'ok', 'vide'], [expr(a), expr(b), null], NOMS)!
+    const r = resoudre(c, comparer, messageErreur)
+    if (r.etat !== 'ok') throw new Error(`résultat inattendu : ${JSON.stringify(r)}`)
+    return r.c
+  }
+
+  it('x² = x + 2 : S = {−1 ; 2}, deux points d’intersection', () => {
+    const c = resultat('x^2', 'x + 2', '=')
+    expect(c.tex.startsWith('S =')).toBe(true)
+    expect(c.egalites.points.map((p) => p.x)).toEqual([expect.closeTo(-1, 9), expect.closeTo(2, 9)])
+    expect(c.egalites.points.map((p) => p.y)).toEqual([expect.closeTo(1, 9), expect.closeTo(4, 9)])
+    expect(texIntersection(c.egalites.points[0])).toBe('x = -1 \\;;\\; y = 1')
+  })
+
+  it('x² < x + 2 : un intervalle ]−1 ; 2[ et sa bande', () => {
+    const c = resultat('x^2', 'x + 2', '<')
+    expect(c.intervalles).toHaveLength(1)
+    expect(c.intervalles[0]).toMatchObject({ deInclus: false, aInclus: false })
+    const v: Vue = { cx: 0, cy: 0, ux: 50, uy: 50 }
+    const [b] = bandes(c.intervalles, v, 1000)
+    expect(b.x0).toBeCloseTo(450, 6)
+    expect(b.x1).toBeCloseTo(600, 6)
+    expect(b.bordGauche).toBe('exclu')
+    expect(b.bordDroit).toBe('exclu')
+  })
+})
+
+describe('points d’intersection', () => {
+  it('forme exacte avec valeur approchée à côté', () => {
+    const p = { x: Math.SQRT2, xTex: '\\sqrt{2}', y: 2 }
+    expect(texIntersection(p)).toBe('x = \\sqrt{2} \\;;\\; y = 2')
+    expect(approxIntersection(p)).toBe('1,41421')
+  })
+
+  it('valeur approchée du moteur : pas de « = » ni de doublon', () => {
+    const p = { x: 0.739085, xTex: '\\approx 0{,}739085', y: 0.739085 }
+    expect(texIntersection(p)).toBe('x \\approx 0{,}739085 \\;;\\; y \\approx 0{,}739085')
+    expect(approxIntersection(p)).toBeNull()
+  })
+
+  it('entier : pas de valeur approchée', () => {
+    expect(approxIntersection({ x: 2, xTex: '2', y: 4 })).toBeNull()
+    expect(texIntersection({ x: 2, xTex: '', y: 4 })).toBe('x = 2 \\;;\\; y = 4')
+  })
+})
+
+describe('bandes sur l’axe des x', () => {
+  const v: Vue = { cx: 0, cy: 0, ux: 10, uy: 10 }
+  const L = 400 // x visibles : [−20 ; 20]
+
+  it('intervalle fini : bords inclus / exclus', () => {
+    expect(bandes([intervalle(0, 1, false, true)], v, L)).toEqual([{ x0: 200, x1: 210, bordGauche: 'exclu', bordDroit: 'inclus' }])
+  })
+
+  it('infini : rogné à l’écran, sans point au bord', () => {
+    expect(bandes([intervalle('-inf', 0, false, false)], v, L)).toEqual([{ x0: 0, x1: 200, bordGauche: null, bordDroit: 'exclu' }])
+    expect(bandes([intervalle('-inf', '+inf')], v, L)).toEqual([{ x0: 0, x1: 400, bordGauche: null, bordDroit: null }])
+  })
+
+  it('bord hors écran : rogné et sans point', () => {
+    expect(bandes([intervalle(-50, 5, true, true)], v, L)).toEqual([{ x0: 0, x1: 250, bordGauche: null, bordDroit: 'inclus' }])
+  })
+
+  it('hors écran ou vide : omis ; singleton inclus : bande nulle', () => {
+    expect(bandes([intervalle(30, 40)], v, L)).toEqual([])
+    expect(bandes([intervalle(1, 1, false, true)], v, L)).toEqual([])
+    expect(bandes([intervalle(2, 1)], v, L)).toEqual([])
+    expect(bandes([intervalle(1, 1, true, true)], v, L)).toEqual([{ x0: 210, x1: 210, bordGauche: 'inclus', bordDroit: 'inclus' }])
+  })
+
+  it('union : une bande par intervalle', () => {
+    const r = bandes([intervalle('-inf', -1), intervalle(0, 1, false, true)], v, L)
+    expect(r).toHaveLength(2)
+    expect(r[0].x1).toBe(190)
+    expect(r[1].x0).toBe(200)
+  })
+})

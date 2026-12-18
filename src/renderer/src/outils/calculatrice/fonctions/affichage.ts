@@ -175,7 +175,8 @@ export const LIBELLES_POINTS: Record<Point, string> = {
   racines: 'Racines',
   limites: 'Limites',
   variations: 'Variations',
-  integrale: 'Intégrale'
+  integrale: 'Intégrale',
+  equation: 'Équation'
 }
 
 /** Message d'une exception levée par le moteur, en français et sans pile. */
