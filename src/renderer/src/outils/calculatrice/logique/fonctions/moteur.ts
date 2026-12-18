@@ -1,4 +1,4 @@
-import type { Etude, Expression, Integrale, Lecture } from './contrat'
+import type { Comparaison, Etude, Expression, Integrale, Lecture, Relation } from './contrat'
 import { echantillonnerFx } from './echantillon'
 import { etudierArbre } from './etude'
 import { arbreDe, expressionDe } from './expression'
@@ -31,6 +31,16 @@ export function etudier(f: Expression): Etude {
 /** Intégrale de a à b (Gauss-Kronrod adaptatif), refusée si f n'est pas définie sur [a ; b]. */
 export function integrer(f: Expression, a: number, b: number): Integrale {
   return integrerArbre(f, arbreDe(f), a, b)
+}
+
+/**
+ * Équation (2 ou 3 membres, relation '=') ou inéquation (2 membres) entre fonctions, sur leur domaine commun.
+ * Point d'accroche posé par l'engineer : à écrire par le travailleur « moteur ».
+ */
+export function comparer(membres: Expression[], relation: Relation): Comparaison {
+  void membres
+  void relation
+  throw new Error('à écrire')
 }
 
 /** Points du graphe : [x0, y0, x1, y1, …] sur n points ; y = NaN marque une coupure (hors domaine, asymptote). */
