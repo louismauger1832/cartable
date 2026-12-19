@@ -4,6 +4,7 @@ import { Segmente } from './communs'
 import { Programmeur } from './Programmeur'
 import { IP } from './IP'
 import { Fonctions } from './fonctions/Fonctions'
+import { Suites } from './suites/Suites'
 import './calculatrice.css'
 
 type Onglet = 'programmeur' | 'ip' | 'fonctions' | 'suites'
@@ -12,7 +13,7 @@ const ONGLETS = [
   { id: 'programmeur', libelle: <><Binary size={15} strokeWidth={1.8} /> Programmeur</> },
   { id: 'ip', libelle: <><Network size={15} strokeWidth={1.8} /> IP</> },
   { id: 'fonctions', libelle: <><ChartSpline size={15} strokeWidth={1.8} /> Fonctions</> },
-  { id: 'suites', libelle: <><ListOrdered size={15} strokeWidth={1.8} /> Suites <span className="calc-jalon">J5</span></>, desactive: true, titre: 'Arrive au jalon J5b' }
+  { id: 'suites', libelle: <><ListOrdered size={15} strokeWidth={1.8} /> Suites</> }
 ] as const
 
 /**
@@ -34,6 +35,9 @@ export function Calculatrice(): React.JSX.Element {
       </div>
       <div className="calc-vue" hidden={onglet !== 'fonctions'}>
         <Fonctions />
+      </div>
+      <div className="calc-vue" hidden={onglet !== 'suites'}>
+        <Suites />
       </div>
     </div>
   )
