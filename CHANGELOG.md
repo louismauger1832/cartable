@@ -2,6 +2,16 @@
 
 Toutes les versions de Cartable, de la plus récente à la plus ancienne.
 
+## 0.5.1 · 19/12/2026
+
+Choix plus simple des équations.
+
+### Améliorations
+
+- **Équations et inéquations** : tu allumes directement les fonctions à comparer (f, g, h), puis tu choisis
+  l'opération (=, <, ≤, >, ≥). Avec les trois fonctions, seule l'égalité f = g = h est possible ; une petite aide
+  t'indique ce qu'il manque.
+
 ## 0.5.0 · 19/12/2026
 
 La calculatrice étudie les fonctions.
