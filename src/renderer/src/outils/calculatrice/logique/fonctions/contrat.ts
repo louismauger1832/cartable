@@ -75,7 +75,7 @@ export interface Etude {
 
 /* ---------- Équations et inéquations entre fonctions (ajout J5a, décision de Louis du 18/12) ---------- */
 
-/** Relation entre les membres : égalité (2 ou 3 membres) ou inéquation (2 membres seulement). */
+/** Relation entre les membres : égalité (2 membres ou plus, J5c) ou inéquation (2 membres seulement). */
 export type Relation = '=' | '<' | '<=' | '>' | '>='
 
 /** Point commun à tous les membres : x, sa forme LaTeX (exacte ou commençant par `\approx `), et l'ordonnée commune. */
@@ -101,6 +101,11 @@ export interface Comparaison {
   echecs: Echec[]
 }
 
+/**
+ * Résultat de `integrer(f, a, b)`. Depuis J5c, a peut valoir −Infinity et b +Infinity (intégrale impropre) :
+ * convergence → `ok: true` ; divergence établie → `ok: false` avec la raison « L'intégrale diverge » ; doute → `ok: false`
+ * avec une question Wolfram.
+ */
 export type Integrale =
   | { ok: true; valeur: number; erreur: number }
   | { ok: false; raison: string; questionWolfram: string }
