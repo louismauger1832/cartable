@@ -2,6 +2,26 @@
 
 Toutes les versions de Cartable, de la plus récente à la plus ancienne.
 
+## 0.5.3 · 19/12/2026
+
+Fonctions à volonté, intégrales jusqu'à l'infini, et codes d'erreur partout.
+
+### Nouveautés
+
+- **Fonctions comme dans GeoGebra** : au départ seulement f ; « Ajouter une fonction » en crée d'autres (g, h, p, q…),
+  sans limite, chacune supprimable. Le choix des équations propose un bouton par fonction.
+- **Bornes d'intégrale** : tu peux taper une racine de la fonction (« x1 », « r1 », « x4 »…) ou l'infini (« -inf »,
+  « inf », « +inf »). Les intégrales impropres sont calculées quand elles convergent, signalées quand elles divergent,
+  et confiées à Wolfram|Alpha en cas de doute.
+- **Codes d'erreur** : chaque pastille et chaque message d'état (serveur, Google, Nextcloud, Wolfram, Accueil, Cours,
+  Gmail, Drive, Agenda, Cloud) porte un code `CAR-…` ; survole-le ou clique dessus pour savoir ce qu'il veut dire. Le
+  journal de Cartable note chaque erreur avec son code.
+
+### Corrections
+
+- **Statut du serveur** : un champ inattendu dans la réponse du serveur ne bloque plus tout l'encart.
+- **Intégrales** : une fonction concentrée loin de 0 ou une très grande borne donnent maintenant la bonne valeur.
+
 ## 0.5.2 · 19/12/2026
 
 La calculatrice étudie les suites.
