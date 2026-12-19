@@ -109,3 +109,13 @@ describe('textes d’échec', () => {
     expect(libelleEncart({ etat: 'hors_tension', donnees: null, erreurSansReponse: false }).detail).toBe('Réponses en échec')
   })
 })
+
+describe('site illisible (J5c)', () => {
+  it('ok illisible : ton « inconnu » ; pastille inconnue : libellé neutre, jamais annoncée', () => {
+    expect(tonSite({ ok: null, pastille: 'normal' })).toBe('inconnu')
+    expect(tonSite({ ok: true, pastille: 'inconnue' })).toBe('ok')
+    expect(tonSite({ ok: false, pastille: 'inconnue' })).toBe('panne')
+    expect(tonSite({ ok: null, pastille: 'modif' })).toBe('annonce')
+    expect(libellePastille('inconnue')).toBe('Pastille inconnue')
+  })
+})

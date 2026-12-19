@@ -1,6 +1,7 @@
 import { app, BrowserWindow, Notification } from 'electron'
 import { autoUpdater } from 'electron-updater'
 import { CANAUX } from '../shared/ipc'
+import { ligneJournal } from '../shared/codes'
 import type { EtatMaj } from '../shared/types'
 import { cheminIcone } from './chemins'
 import log from './journal'
@@ -83,7 +84,7 @@ export function initialiserMaj(options: { verifierAuLancement: boolean; surNotif
     notifier(info.version)
   })
   autoUpdater.on('error', (erreur) => {
-    log.warn(`[maj] état « erreur » affiché : ${messageErreur(erreur)}`)
+    log.warn(ligneJournal('CAR-600', `[maj] état « erreur » affiché : ${messageErreur(erreur)}`))
     publier({ ...etat, phase: 'erreur', message: messageErreur(erreur), derniereVerification: heure() })
   })
 

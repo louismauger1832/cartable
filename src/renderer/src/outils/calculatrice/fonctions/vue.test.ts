@@ -8,6 +8,7 @@ import {
   facteurMolette,
   formaterGraduation,
   graduations,
+  intervalleAire,
   lireNombre,
   net,
   pasPourEchelle,
@@ -238,5 +239,24 @@ describe('étiquettes des graduations jamais coupées (v3)', () => {
   it('trop large pour la zone : non écrite', () => {
     expect(placerEtiquette(10, 30, 32)).toBeNull()
     expect(placerEtiquette(NaN, 10, 800)).toBeNull()
+  })
+})
+describe('aire rognée à la fenêtre (J5c, bornes infinies)', () => {
+  // Fenêtre visible : x de −10 à 10 ; zone dessinée : une largeur de plus de chaque côté, [−30 ; 30].
+  it('borne infinie remplacée par le bord de la zone', () => {
+    expect(intervalleAire(0, Infinity, -10, 10)).toEqual([0, 30])
+    expect(intervalleAire(-Infinity, 0, -10, 10)).toEqual([-30, 0])
+    expect(intervalleAire(-Infinity, Infinity, -10, 10)).toEqual([-30, 30])
+    expect(intervalleAire(Infinity, 2, -10, 10)).toEqual([2, 30])
+  })
+  it('bornes finies inchangées, dans un sens ou l’autre', () => {
+    expect(intervalleAire(1, 3, -10, 10)).toEqual([1, 3])
+    expect(intervalleAire(3, 1, -10, 10)).toEqual([1, 3])
+  })
+  it('rien de visible, vide ou NaN : null', () => {
+    expect(intervalleAire(100, Infinity, -10, 10)).toBeNull()
+    expect(intervalleAire(-Infinity, -100, -10, 10)).toBeNull()
+    expect(intervalleAire(2, 2, -10, 10)).toBeNull()
+    expect(intervalleAire(NaN, 2, -10, 10)).toBeNull()
   })
 })

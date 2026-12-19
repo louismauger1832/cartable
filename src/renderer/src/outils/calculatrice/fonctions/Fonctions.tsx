@@ -1,29 +1,22 @@
-import { useEffect, useMemo, useState } from 'react'
-import { ChartSpline } from 'lucide-react'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { ChartSpline, Plus } from 'lucide-react'
 import 'katex/dist/katex.min.css'
 import { EclatCarte } from '../../../components/EclatCarte'
 import type { Etude, Expression } from '../logique/fonctions/contrat'
 import { comparer, etudier, integrer, lire } from '../logique/fonctions/moteur'
 import { messageErreur } from './affichage'
+import { calculerIntegrale } from './bornes'
 import { ChampFonction, type LectureVue } from './ChampFonction'
 import { PanneauEquation, SelecteurEquation } from './Equation'
-import { SELECTION_VIDE, cibleEquation, marquesDe, resoudre, type CibleEquation, type EtatMembre, type Selection } from './selectionEquation'
+import { SELECTION_VIDE, cibleEquation, marquesDe, memeCible, oublier, proposeesDe, resoudre, type CibleEquation, type FonctionEquation, type Selection } from './selectionEquation'
 import { PanneauEtude, type CalculIntegrale, type ReglageIntegrale } from './Etude'
 import { Graphe, type Aire, type Courbe, type MarquesEquation } from './Graphe'
+import { LISTE_DEPART, ajouter, changerTexte, couleurDe, exempleDe, rangEtudie, supprimable, supprimer, type FonctionSaisie } from './liste'
 import { lireNombre } from './vue'
 import { FournisseurWolfram } from './Wolfram'
 import './fonctions.css'
 
-/** f, g, h : une couleur chacune (teintes des rubriques, hors rouge/orange/vert réservés à l'état). */
-const FONCTIONS = [
-  { nom: 'f', couleur: '#8fa8d8', exemple: 'x^3 - 3x' },
-  { nom: 'g', couleur: '#7ed4c9', exemple: 'ln(x)' },
-  { nom: 'h', couleur: '#f0a3c6', exemple: 'x e^(-x)' }
-] as const
-
-const NOMS = FONCTIONS.map((d) => d.nom)
-const COULEURS = FONCTIONS.map((d) => d.couleur)
-/** Teinte des solutions (bandes, points d'intersection) : sable, distincte de f, g, h et des couleurs d'état. */
+/** Teinte des solutions (bandes, points d'intersection) : sable, distincte des courbes et des couleurs d'état. */
 const COULEUR_SOLUTIONS = '#c2a878'
 
 type Lu = { vue: LectureVue; f: Expression | null }
@@ -64,11 +57,10 @@ function etudierSur(f: Expression): { ok: true; e: Etude } | { ok: false; messag
   }
 }
 
-/** Borne d'intégrale : nombre à la française, sinon expression constante lue par le moteur (« pi/2 », « ln(2) »). */
-function lireBorne(texte: string): number | null {
+/** Expression constante lue par le moteur (« pi/2 », « ln(2) ») ; null si ce n'en est pas une. */
+function constante(texte: string): number | null {
   const n = lireNombre(texte)
   if (n !== null) return n
-  if (texte.trim() === '') return null
   try {
     const l = lire(texte)
     if (!l.ok) return null
@@ -77,18 +69,6 @@ function lireBorne(texte: string): number | null {
     return Number.isFinite(v0) && v0 === v1 ? v0 : null
   } catch {
     return null
-  }
-}
-
-function calculerIntegrale(f: Expression | null, r: ReglageIntegrale): CalculIntegrale {
-  if (!r.active || !f) return { etat: 'inactive' }
-  const a = lireBorne(r.a)
-  const b = lireBorne(r.b)
-  if (a === null || b === null) return { etat: 'bornes', message: `Borne ${a === null ? 'a' : 'b'} illisible : saisis un nombre (« 2,5 », « pi/2 »…).` }
-  try {
-    return { etat: 'calcul', a, b, r: integrer(f, a, b) }
-  } catch (e) {
-    return { etat: 'panne', message: messageErreur(e) }
   }
 }
 
@@ -106,65 +86,99 @@ function useApresPause<T>(valeur: T, ms: number): T {
   return stable
 }
 
+/** Garde l'objet précédent tant que `egal` le juge identique au nouveau (identité stable pour les mémos et la pause). */
+function useStable<T>(valeur: T, egal: (a: T, b: T) => boolean): T {
+  const ref = useRef(valeur)
+  if (!egal(ref.current, valeur)) ref.current = valeur
+  return ref.current
+}
+
 /**
- * Onglet « Fonctions » (J5a) : jusqu'à trois fonctions f, g, h tracées ensemble ; étude complète de la fonction
- * choisie (Df, f', racines, limites, tableau de variations, intégrale) ; Wolfram|Alpha proposé pour ce que le
+ * Onglet « Fonctions » (J5a, liste dynamique depuis J5c) : au départ f seule, « Ajouter une fonction » en ajoute
+ * d'autres (g, h, k…), toutes tracées ensemble ; étude complète de la fonction choisie (Df, f', racines, limites,
+ * tableau de variations, intégrale) ; équation / inéquation entre fonctions ; Wolfram|Alpha proposé pour ce que le
  * calcul local n'a pas su établir.
  */
 export function Fonctions(): React.JSX.Element {
-  const [saisies, setSaisies] = useState<string[]>([FONCTIONS[0].exemple, '', ''])
-  const [choix, setChoix] = useState(0)
+  const [liste, setListe] = useState<readonly FonctionSaisie[]>(LISTE_DEPART)
+  const [choix, setChoix] = useState('f')
+  /** Dernière fonction ajoutée : son champ prend le curseur à son apparition. */
+  const [nouvelle, setNouvelle] = useState<string | null>(null)
   const [reglage, setReglage] = useState<ReglageIntegrale>({ active: false, a: '0', b: '1' })
 
-  const lus = useMemo(() => saisies.map(lireMemo), [saisies])
+  const lus = useMemo(() => liste.map((d) => lireMemo(d.texte)), [liste])
 
   // Fonction étudiée : celle choisie si elle est lisible, sinon la première lisible.
-  const choisie = lus[choix]?.f ? choix : lus.findIndex((l) => l.f !== null)
-  const fChoisie = choisie >= 0 ? lus[choisie].f : null
+  const rang = rangEtudie(
+    liste,
+    lus.map((l) => l.f !== null),
+    choix
+  )
+  const nomChoisi = rang >= 0 ? liste[rang].nom : null
+  const fChoisie = rang >= 0 ? lus[rang].f : null
 
-  // L'étude (plus lourde que le tracé) attend 150 ms sans frappe : la saisie reste fluide. La fonction et son rang
-  // sont différés ensemble pour que le titre, la couleur et la formule du panneau restent d'accord.
-  const cible = useMemo(() => ({ rang: choisie, f: fChoisie }), [choisie, fChoisie])
+  // L'étude (plus lourde que le tracé) attend 150 ms sans frappe : la saisie reste fluide. La fonction et son nom sont
+  // différés ensemble pour que le titre, la couleur et la formule du panneau restent d'accord.
+  const cible = useMemo(() => ({ nom: nomChoisi, f: fChoisie }), [nomChoisi, fChoisie])
   const etudiee = useApresPause(cible, 150)
   const fEtudiee = etudiee.f
+  const nomEtudie = etudiee.nom
   const etude = useMemo(() => (fEtudiee ? etudierSur(fEtudiee) : null), [fEtudiee])
-  const calcul = useMemo(() => calculerIntegrale(fEtudiee, reglage), [fEtudiee, reglage])
+  // Racines affichées (x₁, x₂… de l'étude) : bornes « x1 », « r1 »… de l'intégrale.
+  const racines = etude?.ok ? etude.e.racines.valeurs : null
+  const calcul = useMemo<CalculIntegrale>(
+    () =>
+      reglage.active && fEtudiee && nomEtudie
+        ? calculerIntegrale(reglage.a, reglage.b, racines, constante, nomEtudie, (a, b) => integrer(fEtudiee, a, b), messageErreur)
+        : { etat: 'inactive' },
+    [fEtudiee, nomEtudie, reglage, racines]
+  )
 
   const courbes = useMemo<Courbe[]>(
-    () => lus.flatMap((l, i) => (l.f ? [{ nom: FONCTIONS[i].nom, couleur: FONCTIONS[i].couleur, f: l.f }] : [])),
-    [lus]
+    () => liste.flatMap((d, i) => (lus[i].f ? [{ nom: d.nom, couleur: couleurDe(d.nom), f: lus[i].f! }] : [])),
+    [liste, lus]
   )
-  const suivie = choisie >= 0 ? courbes.findIndex((c) => c.nom === FONCTIONS[choisie].nom) : -1
+  const suivie = nomChoisi ? courbes.findIndex((c) => c.nom === nomChoisi) : -1
   const aire = useMemo<Aire | null>(
     () =>
-      fEtudiee && calcul.etat === 'calcul' && calcul.r.ok && etudiee.rang >= 0
-        ? { f: fEtudiee, a: calcul.a, b: calcul.b, couleur: FONCTIONS[etudiee.rang].couleur }
+      fEtudiee && nomEtudie && calcul.etat === 'calcul' && calcul.r.ok
+        ? { f: fEtudiee, a: calcul.a, b: calcul.b, couleur: couleurDe(nomEtudie) }
         : null,
-    [fEtudiee, calcul, etudiee.rang]
+    [fEtudiee, nomEtudie, calcul]
   )
 
   // Équation / inéquation : rien par défaut ; calcul après la même pause de 150 ms que l'étude.
   const [selection, setSelection] = useState<Selection>(SELECTION_VIDE)
-  // Les expressions sont stables (lireMemo) et l'état de chaque saisie est une chaîne : la cible ne change (et le
-  // calcul n'est relancé) que si la sélection, un membre ou son état change, pas à chaque rendu.
-  const [e0, e1, e2] = lus.map<EtatMembre>((l) => l.vue.etat)
-  const [f0, f1, f2] = lus.map((l) => l.f)
-  const cibleEq = useMemo<CibleEquation | null>(
-    () => cibleEquation(selection, [e0, e1, e2], [f0, f1, f2], NOMS),
-    [selection, e0, e1, e2, f0, f1, f2]
+  const fonctionsEq = useMemo<FonctionEquation[]>(() => liste.map((d, i) => ({ nom: d.nom, etat: lus[i].vue.etat, f: lus[i].f })), [liste, lus])
+  const proposees = useMemo(() => proposeesDe(fonctionsEq), [fonctionsEq])
+  // Les expressions sont stables (lireMemo) : la cible garde la même identité (et le calcul n'est pas relancé) tant
+  // que la sélection, un membre ou son état ne change pas, même si une autre fonction est modifiée.
+  const cibleEq = useStable<CibleEquation | null>(
+    useMemo(() => cibleEquation(selection, fonctionsEq), [selection, fonctionsEq]),
+    memeCible
   )
   const eqStable = useApresPause(cibleEq, 150)
   const resultatEq = useMemo(() => (eqStable ? resoudre(eqStable, comparer, messageErreur) : null), [eqStable])
   const marques = useMemo<MarquesEquation | null>(
     () =>
       // Comme l'étude, le dernier résultat reste affiché pendant la pause ; retirer l'équation l'efface aussitôt.
-      cibleEq && resultatEq?.etat === 'ok'
-        ? { ...marquesDe(resultatEq.c), couleur: COULEUR_SOLUTIONS }
-        : null,
+      cibleEq && resultatEq?.etat === 'ok' ? { ...marquesDe(resultatEq.c), couleur: COULEUR_SOLUTIONS } : null,
     [cibleEq, resultatEq]
   )
 
-  const changerSaisie = (i: number, texte: string): void => setSaisies((s) => s.map((v, j) => (j === i ? texte : v)))
+  const changerSaisie = (nom: string, texte: string): void => setListe((l) => changerTexte(l, nom, texte))
+  const ajouterFonction = (): void => {
+    const suivante = ajouter(liste)
+    setListe(suivante)
+    setNouvelle(suivante[suivante.length - 1].nom)
+  }
+  const supprimerFonction = (nom: string): void => {
+    setListe((l) => supprimer(l, nom))
+    setSelection((s) => oublier(s, nom))
+    if (nouvelle === nom) setNouvelle(null)
+  }
+
+  const peutSupprimer = supprimable(liste)
 
   return (
     <FournisseurWolfram>
@@ -172,20 +186,28 @@ export function Fonctions(): React.JSX.Element {
         <div className="fx-gauche">
           <section className="carte fx-carte fx-saisies">
             <EclatCarte />
-            {FONCTIONS.map((d, i) => (
-              <ChampFonction
-                key={d.nom}
-                nom={d.nom}
-                couleur={d.couleur}
-                valeur={saisies[i]}
-                lecture={lus[i].vue}
-                choisie={i === choisie}
-                placeholder={`ex. ${d.exemple}`}
-                surSaisie={(t) => changerSaisie(i, t)}
-                surChoix={() => setChoix(i)}
-              />
-            ))}
-            <SelecteurEquation selection={selection} surChange={setSelection} noms={NOMS} couleurs={COULEURS} />
+            <div className="fx-liste-champs">
+              {liste.map((d, i) => (
+                <ChampFonction
+                  key={d.nom}
+                  nom={d.nom}
+                  couleur={couleurDe(d.nom)}
+                  valeur={d.texte}
+                  lecture={lus[i].vue}
+                  choisie={i === rang}
+                  placeholder={`ex. ${exempleDe(d.nom)}`}
+                  surSaisie={(t) => changerSaisie(d.nom, t)}
+                  surChoix={() => setChoix(d.nom)}
+                  surSuppression={peutSupprimer ? () => supprimerFonction(d.nom) : undefined}
+                  focusAuMontage={d.nom === nouvelle}
+                />
+              ))}
+            </div>
+            <button type="button" className="fx-ajouter" onClick={ajouterFonction}>
+              <Plus size={14} strokeWidth={2} />
+              Ajouter une fonction
+            </button>
+            <SelecteurEquation selection={selection} surChange={setSelection} noms={proposees} couleurs={proposees.map(couleurDe)} />
           </section>
           <section className="carte fx-carte fx-graphe">
             <EclatCarte />
@@ -195,18 +217,11 @@ export function Fonctions(): React.JSX.Element {
         </div>
 
         <div className="fx-droite">
-          {cibleEq && eqStable && resultatEq && (
-            <PanneauEquation
-              membres={eqStable.membres}
-              relation={eqStable.relation}
-              noms={NOMS}
-              resultat={resultatEq}
-            />
-          )}
-          {fEtudiee && etude && etudiee.rang >= 0 ? (
+          {cibleEq && eqStable && resultatEq && <PanneauEquation membres={eqStable.membres} relation={eqStable.relation} resultat={resultatEq} />}
+          {fEtudiee && etude && nomEtudie ? (
             <PanneauEtude
-              nom={FONCTIONS[etudiee.rang].nom}
-              couleur={FONCTIONS[etudiee.rang].couleur}
+              nom={nomEtudie}
+              couleur={couleurDe(nomEtudie)}
               f={fEtudiee}
               etude={etude}
               integrale={reglage}

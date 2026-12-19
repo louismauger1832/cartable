@@ -3,6 +3,7 @@ import { AnimatePresence, motion } from 'motion/react'
 import { BatteryCharging, BatteryMedium, Cpu, Globe, KeyRound, PlugZap, RefreshCw, Server, Settings, TriangleAlert, WifiOff, X } from 'lucide-react'
 import {
   ECHECS_AVANT_HORS_TENSION,
+  codeEncart,
   phraseEchecs,
   formaterHeure,
   formaterMs,
@@ -20,7 +21,9 @@ import {
   type SiteServeur,
   type SystemeServeur
 } from '../../../../shared/serveur'
+import { extraireCode } from '../../../../shared/codes'
 import { COULEUR_ETAT } from '../ServerBadge'
+import { CodeErreur } from '../CodeErreur'
 import iconeHorsReseau from '../../assets/tailscale-hors-reseau.svg'
 import './serveur.css'
 import { useRecouvrementTantQue } from '../pdf/recouvrement'
@@ -69,10 +72,13 @@ function Sites({ sites }: { sites: SiteServeur[] | null }): React.JSX.Element {
       {sites.map((s) => {
         const ton = tonSite(s)
         return (
-          <li key={s.id} className={`sv-site ${ton}`} title={s.url}>
+          <li key={s.id} className={`sv-site ${ton}`} title={s.url || undefined}>
             <span className={`sv-point ${ton}`} aria-hidden />
             <span className="sv-site-nom">{s.nom}</span>
             {ton === 'annonce' && <span className="sv-etiquette">{libellePastille(s.pastille)}</span>}
+            {ton === 'inconnu' && <span className="sv-etiquette">État inconnu</span>}
+            {/* Code envoyé par le relais pour ce site (ex. SRV-…), affiché tel quel. */}
+            <CodeErreur code={s.code_erreur} />
             <span className="sv-site-mesure">
               {s.code ?? '—'} · {formaterMs(s.ms)}
             </span>
@@ -86,8 +92,9 @@ function Sites({ sites }: { sites: SiteServeur[] | null }): React.JSX.Element {
 function Services({ services }: { services: ServiceServeur[] | null }): React.JSX.Element {
   if (!services) return <Indisponible />
   if (services.length === 0) return <p className="sv-vide">Aucun service suivi.</p>
-  const arretes = services.filter((s) => !s.actif)
-  const actifs = services.filter((s) => s.actif)
+  const arretes = services.filter((s) => s.actif === false)
+  // « actif » illisible dans la réponse (J5c) : puce grise, état inconnu.
+  const actifs = services.filter((s) => s.actif !== false)
   return (
     <>
       {arretes.length > 0 && (
@@ -103,8 +110,8 @@ function Services({ services }: { services: ServiceServeur[] | null }): React.JS
       )}
       <div className="sv-puces">
         {actifs.map((s) => (
-          <span key={s.nom} className="sv-puce" title={s.etat_brut ?? undefined}>
-            <span className="sv-point ok" aria-hidden />
+          <span key={s.nom} className="sv-puce" title={s.actif === null ? 'État inconnu' : (s.etat_brut ?? undefined)}>
+            <span className={`sv-point${s.actif ? ' ok' : ''}`} aria-hidden />
             {s.nom}
           </span>
         ))}
@@ -189,13 +196,17 @@ function Systeme({ systeme }: { systeme: SystemeServeur | null }): React.JSX.Ele
 /** Message principal selon l'état (au-dessus du détail). */
 function Message({ instantane, configurer }: { instantane: InstantaneServeur; configurer: () => void }): React.JSX.Element | null {
   const { etat, erreur, echecs, donnees, erreurSansReponse } = instantane
+  const code = codeEncart(instantane)
   switch (etat) {
     case 'inconnu':
       return (
         <div className="sv-message">
           <Settings size={17} className="sv-message-icone" />
           <div>
-            <p className="sv-message-titre">Le serveur n’est pas encore configuré</p>
+            <p className="sv-message-titre">
+              Le serveur n’est pas encore configuré
+              <CodeErreur code={code} className="sv-titre-code" />
+            </p>
             <p className="sv-message-detail">Saisis son adresse et le jeton Cartable dans les Paramètres.</p>
             <button className="bouton principal sv-message-bouton" onClick={configurer}>
               Configurer le serveur
@@ -208,7 +219,10 @@ function Message({ instantane, configurer }: { instantane: InstantaneServeur; co
         <div className="sv-message">
           <KeyRound size={17} className="sv-message-icone" />
           <div>
-            <p className="sv-message-titre">Jeton refusé</p>
+            <p className="sv-message-titre">
+              Jeton refusé
+              <CodeErreur code={code} className="sv-titre-code" />
+            </p>
             <p className="sv-message-detail">
               Le serveur répond mais n’accepte pas le jeton{erreur ? ` (${erreur.replace(/^jeton refusé /i, '')})` : ''}. Vérifie-le
               dans les Paramètres.
@@ -224,7 +238,10 @@ function Message({ instantane, configurer }: { instantane: InstantaneServeur; co
         <div className="sv-message">
           <img src={iconeHorsReseau} alt="" className="sv-message-image" />
           <div>
-            <p className="sv-message-titre">Ce PC n’est pas sur Tailscale</p>
+            <p className="sv-message-titre">
+              Ce PC n’est pas sur Tailscale
+              <CodeErreur code={code} className="sv-titre-code" />
+            </p>
             <p className="sv-message-detail">Le serveur n’est pas en cause : reconnecte Tailscale sur ce PC.</p>
           </div>
         </div>
@@ -235,7 +252,10 @@ function Message({ instantane, configurer }: { instantane: InstantaneServeur; co
           <PlugZap size={17} className="sv-message-icone" />
           <div>
             {/* « Ne répond plus » seulement en l'absence réelle de réponse ; sinon la vraie cause (HTTP 500, réponse illisible…). */}
-            <p className="sv-message-titre">{erreurSansReponse ? 'Le serveur ne répond plus' : 'Le serveur répond, mais pas comme prévu'}</p>
+            <p className="sv-message-titre">
+              {erreurSansReponse ? 'Le serveur ne répond plus' : 'Le serveur répond, mais pas comme prévu'}
+              <CodeErreur code={code} className="sv-titre-code" />
+            </p>
             <p className="sv-message-detail">{phraseEchecs(echecs, erreur)}. Nouvel essai à chaque vérification.</p>
           </div>
         </div>
@@ -245,10 +265,14 @@ function Message({ instantane, configurer }: { instantane: InstantaneServeur; co
         <div className="sv-message">
           <RefreshCw size={17} className="sv-message-icone" />
           <div>
-            <p className="sv-message-titre">Vérification en cours…</p>
+            <p className="sv-message-titre">
+              Vérification en cours…
+              <CodeErreur code="CAR-103" className="sv-titre-code" />
+            </p>
             {echecs > 0 && (
               <p className="sv-message-detail">
                 {phraseEchecs(echecs, erreur)} : rouge au {ECHECS_AVANT_HORS_TENSION}e.
+                <CodeErreur code={instantane.codeErreur} className="sv-titre-code" />
               </p>
             )}
           </div>
@@ -262,15 +286,23 @@ function Message({ instantane, configurer }: { instantane: InstantaneServeur; co
             <div className="sv-message orange">
               <TriangleAlert size={17} className="sv-message-icone" />
               <ul className="sv-problemes">
-                {donnees.problemes.map((p, i) => (
-                  <li key={i}>{p}</li>
-                ))}
+                {donnees.problemes.map((p, i) => {
+                  // Un problème qui commence par un code du relais (« SRV-101 : … ») : code affiché tel quel, à part.
+                  const { code: codeRelais, texte } = extraireCode(p)
+                  return (
+                    <li key={i}>
+                      <span>{texte}</span>
+                      <CodeErreur code={codeRelais} />
+                    </li>
+                  )
+                })}
               </ul>
             </div>
           )}
           {echecs > 0 && (
             <p className="sv-note">
               {phraseEchecs(echecs, erreur)} : rouge au {ECHECS_AVANT_HORS_TENSION}e.
+              <CodeErreur code={instantane.codeErreur} />
             </p>
           )}
         </>
@@ -292,6 +324,7 @@ export function PanneauServeur({ ouvert, instantane, fermer, configurer }: Props
       const cible = e.target as Element | null
       if (!cible || ref.current?.contains(cible)) return
       if (cible.closest('.serveur-bouton')) return // l'encart bascule lui-même le panneau
+      if (cible.closest('.code-erreur-bulle')) return // bulle d'un code (portail), ouverte depuis le panneau
       fermer()
     }
     const auClavier = (e: KeyboardEvent): void => {
@@ -311,7 +344,7 @@ export function PanneauServeur({ ouvert, instantane, fermer, configurer }: Props
   const sites = donnees?.sites ?? null
   const services = donnees?.services ?? null
   const sitesEnPanne = sites?.filter((s) => tonSite(s) === 'panne').length ?? 0
-  const servicesActifs = services?.filter((s) => s.actif).length ?? 0
+  const servicesActifs = services?.filter((s) => s.actif === true).length ?? 0
 
   return (
     <AnimatePresence>
@@ -338,7 +371,7 @@ export function PanneauServeur({ ouvert, instantane, fermer, configurer }: Props
                   {etat === 'inconnu' ? 'Serveur non configuré' : l.titre === 'Serveur' ? `Serveur : ${l.detail.toLowerCase()}` : l.titre}
                 </h2>
                 <p className="sv-entete-detail">
-                  Vérifié à {formaterHeure(instantane.derniereVerification)}
+                  <CodeErreur code={codeEncart(instantane)} className="sv-entete-code" /> Vérifié à {formaterHeure(instantane.derniereVerification)}
                   {instantane.dureeRequeteMs !== null && !perimees ? ` · ${formaterMs(instantane.dureeRequeteMs)}` : ''}
                 </p>
               </div>
@@ -365,6 +398,14 @@ export function PanneauServeur({ ouvert, instantane, fermer, configurer }: Props
             {donnees && (
               <div className={`sv-donnees${perimees ? ' perimees' : ''}`}>
                 {perimees && <p className="sv-note">Dernières données reçues à {formaterHeure(instantane.derniereReponse)}.</p>}
+                {!perimees && instantane.avertissements.length > 0 && (
+                  <p className="sv-note" title={instantane.avertissements.join('\n')}>
+                    {instantane.avertissements.length > 1
+                      ? `${instantane.avertissements.length} parties de la réponse étaient illisibles : ignorées ou « inconnues ».`
+                      : 'Une partie de la réponse était illisible : ignorée ou « inconnue ».'}
+                    <CodeErreur code="CAR-124" />
+                  </p>
+                )}
                 <Section
                   icone={<Globe size={15} />}
                   titre="Sites"

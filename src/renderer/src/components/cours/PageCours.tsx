@@ -20,7 +20,9 @@ import {
   X
 } from 'lucide-react'
 import { libelleProfesseurs, type Devoir, type DonneesCours, type EtatCours, type Matiere, type Support } from '../../../../shared/cours'
+import { codeGoogle } from '../../../../shared/codes'
 import { EclatCarte } from '../EclatCarte'
+import { CodeErreur } from '../CodeErreur'
 import { Cloud } from '../nextcloud/Cloud'
 import { useFermetureCloud } from '../nextcloud/useNextcloud'
 import { LigneDevoir, LigneSupport, Surligne } from './Elements'
@@ -138,11 +140,14 @@ function Vide({
   icone: Icone,
   titre,
   texte,
+  code,
   children
 }: {
   icone: typeof Inbox
   titre: string
   texte?: string
+  /** Code d'état (J5c). */
+  code?: string
   children?: React.ReactNode
 }): React.JSX.Element {
   return (
@@ -157,7 +162,10 @@ function Vide({
         <div className="cours-vide-icone">
           <Icone size={30} strokeWidth={1.6} />
         </div>
-        <h1 className="cours-vide-titre">{titre}</h1>
+        <h1 className="cours-vide-titre">
+          {titre}
+          <CodeErreur code={code} className="cours-code" />
+        </h1>
         {texte && <p className="cours-vide-detail">{texte}</p>}
         {children && <div className="cours-vide-actions">{children}</div>}
       </motion.section>
@@ -169,7 +177,7 @@ function NonConnecte(): React.JSX.Element {
   // La mémoire des rubriques repliées ne survit pas à la déconnexion.
   useEffect(oublierReplies, [])
   return (
-    <Vide icone={GraduationCap} titre="Connecte ton compte Google" texte="Paramètres → Connecteurs : connecte le compte du lycée pour voir tes cours Classroom ici.">
+    <Vide icone={GraduationCap} titre="Connecte ton compte Google" texte="Paramètres → Connecteurs : connecte le compte du lycée pour voir tes cours Classroom ici." code="CAR-202">
       <button className="bouton principal" onClick={() => apiCours().allerConnecteurs()}>
         <Plug size={15} strokeWidth={1.8} /> Ouvrir les Connecteurs
       </button>
@@ -181,7 +189,7 @@ function EtatSansDonnees({ etat }: { etat: EtatCours | null }): React.JSX.Elemen
   if (!etat || (!etat.connecte && !etat.reconnexion)) return <NonConnecte />
   if (etat.reconnexion) {
     return (
-      <Vide icone={GraduationCap} titre="Reconnecte Google" texte="L’autorisation de Cartable a expiré. Reconnecte le compte du lycée dans Paramètres → Connecteurs.">
+      <Vide icone={GraduationCap} titre="Reconnecte Google" texte="L’autorisation de Cartable a expiré. Reconnecte le compte du lycée dans Paramètres → Connecteurs." code="CAR-208">
         <button className="bouton principal" onClick={() => apiCours().allerConnecteurs()}>
           <Plug size={15} strokeWidth={1.8} /> Ouvrir les Connecteurs
         </button>
@@ -196,7 +204,7 @@ function EtatSansDonnees({ etat }: { etat: EtatCours | null }): React.JSX.Elemen
     )
   }
   return (
-    <Vide icone={etat.erreur.code === 'reseau' ? WifiOff : CircleAlert} titre={etat.erreur.titre} texte={etat.erreur.detail}>
+    <Vide icone={etat.erreur.code === 'reseau' ? WifiOff : CircleAlert} titre={etat.erreur.titre} texte={etat.erreur.detail} code={codeGoogle(etat.erreur.code)}>
       <button className="bouton principal" onClick={() => void apiCours().actualiser(true)}>
         <RefreshCw size={15} strokeWidth={1.8} /> Réessayer
       </button>
@@ -474,7 +482,10 @@ function Bandeau({ etat, maintenant }: { etat: EtatCours | null; maintenant: num
     return (
       <div className="cours-bandeau" role="status">
         <CircleAlert size={15} strokeWidth={1.8} />
-        <span>Reconnecte Google pour mettre à jour tes cours (affichage de la dernière copie).</span>
+        <span>
+          Reconnecte Google pour mettre à jour tes cours (affichage de la dernière copie).
+          <CodeErreur code="CAR-208" className="cours-code" />
+        </span>
         <button className="cours-lien-bouton" onClick={() => apiCours().allerConnecteurs()}>
           Connecteurs
         </button>
@@ -488,6 +499,7 @@ function Bandeau({ etat, maintenant }: { etat: EtatCours | null; maintenant: num
         <span>
           {etat.erreur.titre}
           {etat.misAJour ? ` : copie du ${ilYa(etat.misAJour, maintenant).replace(/^le /, '')}` : ''}
+          <CodeErreur code={codeGoogle(etat.erreur.code)} className="cours-code" />
         </span>
         <button className="cours-lien-bouton" onClick={() => void apiCours().actualiser(true)}>
           Réessayer
@@ -499,7 +511,10 @@ function Bandeau({ etat, maintenant }: { etat: EtatCours | null; maintenant: num
     return (
       <div className="cours-bandeau discret" role="status" title={etat.avertissements.join('\n')}>
         <CircleAlert size={14} strokeWidth={1.8} />
-        <span>Certaines données n’ont pas pu être mises à jour ({etat.avertissements.length}).</span>
+        <span>
+          Certaines données n’ont pas pu être mises à jour ({etat.avertissements.length}).
+          <CodeErreur code="CAR-504" className="cours-code" />
+        </span>
       </div>
     )
   }

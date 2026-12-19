@@ -540,3 +540,8 @@ button.drive-entete-colonne:hover,
   flex-direction: column;
   container: drive / inline-size;
 }
+
+/* Codes d'état (J5c) */
+.drive-code {
+  margin-left: 8px;
+}

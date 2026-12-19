@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom'
 import { motion } from 'motion/react'
 import { ChevronRight, CircleAlert, CircleCheck, Ellipsis, X, type LucideProps } from 'lucide-react'
 import { EclatCarte } from '../EclatCarte'
+import { CodeErreur } from '../CodeErreur'
 import { DELAI_ACTION_MS, PileBoites, clicVoulu } from './pile'
 
 const DOUX = [0.22, 1, 0.36, 1] as const
@@ -261,6 +262,8 @@ export interface Avis {
   ok: boolean
   titre: string
   detail?: string
+  /** Code stable (`CAR-…`), affiché à côté du titre (J5c). */
+  code?: string
 }
 
 export function Bandeau({ avis, surFermer, children }: { avis: Avis; surFermer?: () => void; children?: ReactNode }): React.JSX.Element {
@@ -268,7 +271,10 @@ export function Bandeau({ avis, surFermer, children }: { avis: Avis; surFermer?:
     <div className={`nc-bandeau${avis.ok ? '' : ' alerte'}`} role={avis.ok ? 'status' : 'alert'}>
       {avis.ok ? <CircleCheck size={16} strokeWidth={1.8} /> : <CircleAlert size={16} strokeWidth={1.8} />}
       <div className="nc-bandeau-texte">
-        <strong>{avis.titre}</strong>
+        <strong>
+          {avis.titre}
+          <CodeErreur code={avis.code} className="nc-code" />
+        </strong>
         {avis.detail && <span>{avis.detail}</span>}
       </div>
       {children}
@@ -290,11 +296,14 @@ export function Avancement({ valeur, libelle }: { valeur: number; libelle: strin
   )
 }
 
-export function Vide({ icone: Icone, titre, texte, children }: { icone: ComponentType<LucideProps>; titre: string; texte?: string; children?: ReactNode }): React.JSX.Element {
+export function Vide({ icone: Icone, titre, texte, code, children }: { icone: ComponentType<LucideProps>; titre: string; texte?: string; code?: string; children?: ReactNode }): React.JSX.Element {
   return (
     <div className="drive-vide">
       <Icone size={26} strokeWidth={1.6} />
-      <strong>{titre}</strong>
+      <strong>
+        {titre}
+        <CodeErreur code={code} className="nc-code" />
+      </strong>
       {texte && <span className="nc-vide-texte">{texte}</span>}
       {children}
     </div>

@@ -48,7 +48,7 @@ describe('clé', () => {
   it('sans clé : état non configuré, aucune requête', async () => {
     const s = service()
     expect(s.etat()).toEqual({ configure: false, chiffrementDisponible: true, requetesCeMois: 0, limiteMois: 2000 })
-    expect(await s.demander('2+2')).toEqual({ ok: false, erreur: MESSAGES.sansCle, lien: 'https://www.wolframalpha.com/input?i=2%2B2' })
+    expect(await s.demander('2+2')).toEqual({ ok: false, erreur: MESSAGES.sansCle, lien: 'https://www.wolframalpha.com/input?i=2%2B2', code: 'CAR-401' })
     expect((await s.tester()).ok).toBe(false)
     expect(reseau).not.toHaveBeenCalled()
   })
@@ -235,13 +235,13 @@ describe('tester', () => {
     const s = service()
     s.enregistrer(CLE)
     wolfram(REPONSE_DEUX_PLUS_DEUX)
-    expect(await s.tester()).toEqual({ ok: true, titre: 'Clé acceptée : Wolfram|Alpha répond', detail: '2 + 2 = 4. Requête comptée : 1 sur 2000 ce mois-ci.' })
+    expect(await s.tester()).toEqual({ ok: true, titre: 'Clé acceptée : Wolfram|Alpha répond', detail: '2 + 2 = 4. Requête comptée : 1 sur 2000 ce mois-ci.', code: 'CAR-414' })
   })
 
   it('clé refusée', async () => {
     const s = service()
     s.enregistrer(CLE)
     wolfram(REPONSE_CLE_INVALIDE)
-    expect(await s.tester()).toEqual({ ok: false, titre: 'Clé refusée', detail: MESSAGES.cleRefusee })
+    expect(await s.tester()).toEqual({ ok: false, titre: 'Clé refusée', detail: MESSAGES.cleRefusee, code: 'CAR-408' })
   })
 })

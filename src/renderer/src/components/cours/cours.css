@@ -1086,3 +1086,8 @@
   content-visibility: auto;
   contain-intrinsic-size: auto 34px;
 }
+
+/* Codes d'état (J5c) */
+.cours-code {
+  margin-left: 8px;
+}

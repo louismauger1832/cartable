@@ -1,4 +1,5 @@
 import { app, safeStorage } from 'electron'
+import { ligneJournal } from '../../shared/codes'
 import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { FREQUENCE_DEFAUT_S, bornerFrequence, type ConfigServeur } from '../../shared/serveur'
@@ -97,7 +98,7 @@ export function lireJeton(): string | null {
   try {
     jetonClair = safeStorage.decryptString(Buffer.from(chiffre, 'base64'))
   } catch {
-    log.warn('Serveur : jeton enregistré indéchiffrable (profil Windows changé ?) : à saisir de nouveau')
+    log.warn(ligneJournal('CAR-146', 'Serveur : jeton enregistré indéchiffrable (profil Windows changé ?) : à saisir de nouveau'))
     jetonClair = null
   }
   return jetonClair

@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { CloudDownload, Download, ExternalLink, FolderOpen, HardDriveDownload, RefreshCw, Trash2 } from 'lucide-react'
-import type { ElementCopie, EtatCopies } from '../../../../shared/nextcloud'
+import type { ElementCopie, ErreurNextcloudAffichee, EtatCopies } from '../../../../shared/nextcloud'
+import { codeNextcloud } from '../../../../shared/codes'
 import { IconeFichier } from '../drive/IconeFichier'
 import { formaterDate, formaterTaille } from '../drive/logique'
 import { BoutonMenu, FilAriane, Menu, Vide, type Action, type Avis, type Etape, type PlaceMenu } from './Commun'
@@ -48,20 +49,20 @@ export function MesFichiers({ copies, connecte, maintenant, surAvis, mettreAJour
     })
   }, [dossier, copies.revision, derniere])
 
-  const echec = (titre: string, detail?: string): void => surAvis({ ok: false, titre, detail })
+  const echec = (e: ErreurNextcloudAffichee): void => surAvis({ ok: false, titre: e.titre, detail: e.detail, code: codeNextcloud(e.code) })
   const enregistrer = async (e: ElementCopie): Promise<void> => {
     const r = await api.enregistrerCopie(e.id)
-    if (r && !r.ok) echec(r.erreur.titre, r.erreur.detail)
+    if (r && !r.ok) echec(r.erreur)
     else if (r?.valeur) surAvis({ ok: true, titre: `« ${e.nom} » est enregistré.` })
   }
   const ouvrir = async (e: ElementCopie): Promise<void> => {
     const r = await api.ouvrirCopie(e.id)
-    if (r && !r.ok && r.erreur.code !== 'annule') echec(r.erreur.titre, r.erreur.detail)
+    if (r && !r.ok && r.erreur.code !== 'annule') echec(r.erreur)
   }
   const retirer = async (e: ElementCopie): Promise<void> => {
     setARetirer(null)
     const r = await api.retirerCopie(e.id)
-    if (r && !r.ok) echec(r.erreur.titre, r.erreur.detail)
+    if (r && !r.ok) echec(r.erreur)
     else if (r) surAvis({ ok: true, titre: `« ${e.nom} » est retiré de Cartable.`, detail: 'Rien n’a changé sur ton Nextcloud.' })
   }
 

@@ -1,21 +1,12 @@
 /**
  * Logique pure de l'équation / inéquation entre fonctions (ajout J5a) : sélecteur (membres, relation), écriture de
  * l'équation, messages sur les membres manquants, points d'intersection en LaTeX, bandes des intervalles solutions
- * sur l'axe des x. Ne dépend que des types du contrat ; testée avec vitest.
+ * sur l'axe des x. Ne dépend que des types du contrat ; testée avec vitest. J5c : autant de fonctions que la liste
+ * en compte (membres désignés par leur nom), « = » entre 2 membres ou plus, inéquation entre exactement 2.
  */
 import type { Abscisse, Comparaison, Expression, Intersection, Intervalle, Relation } from '../logique/fonctions/contrat'
 import { formaterNombre, texNombre } from './affichage'
 import { versEcranX, type Vue } from './vue'
-
-/** Membres comparés, par rang dans f, g, h. */
-export type Membres = 'fg' | 'fh' | 'gh' | 'fgh'
-
-export const OPTIONS_MEMBRES: ReadonlyArray<{ id: Membres; rangs: number[] }> = [
-  { id: 'fg', rangs: [0, 1] },
-  { id: 'fh', rangs: [0, 2] },
-  { id: 'gh', rangs: [1, 2] },
-  { id: 'fgh', rangs: [0, 1, 2] }
-]
 
 export const RELATIONS: ReadonlyArray<Relation> = ['=', '<', '<=', '>', '>=']
 
@@ -25,80 +16,102 @@ const SYMBOLES_TEX: Record<Relation, string> = { '=': '=', '<': '<', '<=': '\\le
 export const symbole = (r: Relation): string => SYMBOLES[r]
 
 /**
- * Sélection courante (v3, demande de Louis) : f, g, h allumées ou non (boutons à bascule) et relation. Rien par défaut.
+ * Sélection courante (v4, J5c) : noms des fonctions allumées (un bouton à bascule par fonction définie) et relation.
+ * Rien par défaut. Les membres sont toujours pris dans l'ordre de la liste, pas dans l'ordre d'allumage.
  */
 export interface Selection {
-  allumees: readonly [boolean, boolean, boolean]
+  allumees: readonly string[]
   relation: Relation | null
 }
 
-export const SELECTION_VIDE: Selection = { allumees: [false, false, false], relation: null }
+export const SELECTION_VIDE: Selection = { allumees: [], relation: null }
 
-export const rangsDe = (m: Membres): number[] => OPTIONS_MEMBRES.find((o) => o.id === m)?.rangs ?? []
-
-/** Membres comparés : les fonctions allumées dans l'ordre f, g, h ; null s'il y en a moins de deux. */
-export function membresDe(s: Selection): Membres | null {
-  const rangs = s.allumees.flatMap((a, i) => (a ? [i] : []))
-  return OPTIONS_MEMBRES.find((o) => o.rangs.join() === rangs.join())?.id ?? null
+/**
+ * Membres comparés : les fonctions allumées parmi `proposees` (fonctions définies, dans l'ordre de la liste) ; null
+ * s'il y en a moins de deux.
+ */
+export function membresDe(s: Selection, proposees: readonly string[]): string[] | null {
+  const m = proposees.filter((nom) => s.allumees.includes(nom))
+  return m.length >= 2 ? m : null
 }
 
-/** Une relation est permise : toutes pour deux membres (ou moins), seulement « = » pour trois. */
-export function relationPermise(m: Membres | null, r: Relation): boolean {
-  return m !== 'fgh' || r === '='
+/** Une relation est permise : toutes pour deux membres (ou moins), seulement « = » dès trois. */
+export function relationPermise(nbMembres: number, r: Relation): boolean {
+  return nbMembres <= 2 || r === '='
 }
 
-/** Allume ou éteint la fonction de rang i ; une inéquation devient « = » quand les trois sont allumées. */
-export function basculer(s: Selection, i: number): Selection {
-  const allumees = s.allumees.map((a, j) => (j === i ? !a : a)) as unknown as Selection['allumees']
+/** Nombre de fonctions allumées parmi celles proposées. */
+const nbAllumees = (s: Selection, proposees: readonly string[]): number => proposees.filter((nom) => s.allumees.includes(nom)).length
+
+/** Allume ou éteint la fonction `nom` ; une inéquation devient « = » dès que trois fonctions sont allumées. */
+export function basculer(s: Selection, nom: string, proposees: readonly string[]): Selection {
+  const allumees = s.allumees.includes(nom) ? s.allumees.filter((n) => n !== nom) : [...s.allumees, nom]
   const suivante: Selection = { allumees, relation: s.relation }
-  return s.relation && !relationPermise(membresDe(suivante), s.relation) ? { allumees, relation: '=' } : suivante
+  return s.relation && !relationPermise(nbAllumees(suivante, proposees), s.relation) ? { allumees, relation: '=' } : suivante
 }
 
 /** Choix de la relation (un second clic la retire) ; refusé si elle n'est pas permise pour les fonctions allumées. */
-export function choisirRelation(s: Selection, r: Relation): Selection {
+export function choisirRelation(s: Selection, r: Relation, proposees: readonly string[]): Selection {
   if (s.relation === r) return { ...s, relation: null }
-  return relationPermise(membresDe(s), r) ? { ...s, relation: r } : s
+  return relationPermise(nbAllumees(s, proposees), r) ? { ...s, relation: r } : s
+}
+
+/** Retire une fonction supprimée de la sélection (elle ne revient pas allumée si son nom est réutilisé). */
+export function oublier(s: Selection, nom: string): Selection {
+  return s.allumees.includes(nom) ? { ...s, allumees: s.allumees.filter((n) => n !== nom) } : s
 }
 
 /** Quelque chose est choisi (pour afficher ✕). */
-export const selectionActive = (s: Selection): boolean => s.relation !== null || s.allumees.some(Boolean)
+export const selectionActive = (s: Selection, proposees: readonly string[]): boolean =>
+  s.relation !== null || proposees.some((nom) => s.allumees.includes(nom))
 
 /**
- * Aide courte sous le sélecteur : moins de deux fonctions allumées alors qu'on a commencé à choisir, ou relation
- * manquante ; null sinon (rien de choisi, ou équation complète).
+ * Aide courte sous le sélecteur : moins de deux fonctions définies, moins de deux allumées alors qu'on a commencé à
+ * choisir, ou relation manquante ; null sinon (rien de choisi, ou équation complète).
  */
-export function aideSelecteur(s: Selection): string | null {
-  if (!selectionActive(s)) return null
-  if (!membresDe(s)) return 'Choisis deux fonctions (ou trois pour f = g = h).'
-  if (!s.relation) return 'Choisis =, <, ≤, > ou ≥.'
+export function aideSelecteur(s: Selection, proposees: readonly string[]): string | null {
+  if (proposees.length < 2) return 'Ajoute et saisis une deuxième fonction pour écrire une équation ou une inéquation.'
+  if (!selectionActive(s, proposees)) return null
+  const m = membresDe(s, proposees)
+  if (!m) return 'Choisis deux fonctions (ou plus pour une égalité).'
+  if (!s.relation) return m.length > 2 ? 'Choisis = (seule relation possible dès trois fonctions).' : 'Choisis =, <, ≤, > ou ≥.'
   return null
 }
 
-/** Libellé d'un choix de membres, ex. « f et g », « f, g et h ». */
-export function libelleMembres(m: Membres, noms: readonly string[]): string {
-  const r = rangsDe(m).map((i) => noms[i])
-  return r.length === 3 ? `${r[0]}, ${r[1]} et ${r[2]}` : `${r[0]} et ${r[1]}`
+const enListe = (l: readonly string[]): string => (l.length === 1 ? l[0] : `${l.slice(0, -1).join(', ')} et ${l[l.length - 1]}`)
+
+/** Libellé des membres, ex. « f et g », « f, g et h ». */
+export function libelleMembres(noms: readonly string[]): string {
+  return enListe(noms)
 }
 
-/** L'équation en LaTeX, ex. « f(x) \leq g(x) », « f(x) = g(x) = h(x) ». */
-export function texEquation(m: Membres, r: Relation, noms: readonly string[]): string {
-  return rangsDe(m)
-    .map((i) => `${noms[i]}(x)`)
-    .join(` ${SYMBOLES_TEX[r]} `)
+/** L'équation en LaTeX, ex. « f(x) \leq g(x) », « f(x) = g(x) = h(x) = k(x) ». */
+export function texEquation(noms: readonly string[], r: Relation): string {
+  return noms.map((nom) => `${nom}(x)`).join(` ${SYMBOLES_TEX[r]} `)
 }
 
 /** État d'un membre vu par le sélecteur. */
 export type EtatMembre = 'ok' | 'vide' | 'erreur'
 
-/** Message clair si un membre manque ou est illisible ; null si tous sont prêts. */
-export function messageMembres(m: Membres, etats: readonly EtatMembre[], noms: readonly string[]): string | null {
-  const rangs = rangsDe(m)
-  const vides = rangs.filter((i) => etats[i] === 'vide').map((i) => noms[i])
-  const fausses = rangs.filter((i) => etats[i] === 'erreur').map((i) => noms[i])
-  const liste = (l: string[]): string => (l.length === 1 ? l[0] : `${l.slice(0, -1).join(', ')} et ${l[l.length - 1]}`)
-  if (vides.length > 0) return `Saisis ${liste(vides)} pour résoudre ${libelleMembres(m, noms)}.`
-  if (fausses.length > 0) return `${liste(fausses)} ${fausses.length > 1 ? 'sont illisibles' : 'est illisible'} : corrige la saisie.`
+/** Message clair si un membre manque ou est illisible ; null si tous sont prêts. `etats[i]` : état de `noms[i]`. */
+export function messageMembres(noms: readonly string[], etats: readonly EtatMembre[]): string | null {
+  const vides = noms.filter((_, i) => etats[i] === 'vide')
+  const fausses = noms.filter((_, i) => etats[i] === 'erreur')
+  if (vides.length > 0) return `Saisis ${enListe(vides)} pour résoudre ${libelleMembres(noms)}.`
+  if (fausses.length > 0) return `${enListe(fausses)} ${fausses.length > 1 ? 'sont illisibles' : 'est illisible'} : corrige la saisie.`
   return null
+}
+
+/** Une fonction vue par le sélecteur : nom, état de sa saisie, expression lue (null : vide ou illisible). */
+export interface FonctionEquation {
+  nom: string
+  etat: EtatMembre
+  f: Expression | null
+}
+
+/** Fonctions proposées par le sélecteur : celles dont la saisie n'est pas vide, dans l'ordre de la liste. */
+export function proposeesDe(fonctions: readonly FonctionEquation[]): string[] {
+  return fonctions.filter((d) => d.etat !== 'vide').map((d) => d.nom)
 }
 
 // ---------- Calcul protégé ----------
@@ -110,32 +123,48 @@ export type ResultatEquation =
   | { etat: 'ok'; c: Comparaison }
   | { etat: 'panne'; message: string }
 
-/** Équation choisie, prête à calculer : membres, relation, expressions des membres (null : absent ou illisible). */
+/** Équation choisie, prête à calculer : noms des membres, relation, expressions des membres (null : illisible). */
 export interface CibleEquation {
-  membres: Membres
+  membres: readonly string[]
   relation: Relation
   fs: ReadonlyArray<Expression | null>
   message: string | null
 }
 
 /**
- * Équation à calculer d'après la sélection et les saisies : null tant qu'il n'y a pas deux fonctions allumées (ou
- * trois) et une relation permise ; sinon les expressions des membres (dans l'ordre) et le message s'il en manque un ou s'il est illisible.
+ * Équation à calculer d'après la sélection et les fonctions : null tant qu'il n'y a pas deux fonctions définies
+ * allumées et une relation permise ; sinon les expressions des membres (dans l'ordre de la liste) et le message si
+ * l'un d'eux est illisible.
  */
-export function cibleEquation(
-  s: Selection,
-  etats: readonly EtatMembre[],
-  expressions: ReadonlyArray<Expression | null>,
-  noms: readonly string[]
-): CibleEquation | null {
-  const membres = membresDe(s)
-  if (!membres || !s.relation || !relationPermise(membres, s.relation)) return null
+export function cibleEquation(s: Selection, fonctions: readonly FonctionEquation[]): CibleEquation | null {
+  const membres = membresDe(s, proposeesDe(fonctions))
+  if (!membres || !s.relation || !relationPermise(membres.length, s.relation)) return null
+  const lignes = membres.map((nom) => fonctions.find((d) => d.nom === nom)!)
   return {
     membres,
     relation: s.relation,
-    fs: rangsDe(membres).map((i) => expressions[i] ?? null),
-    message: messageMembres(membres, etats, noms)
+    fs: lignes.map((d) => d.f),
+    message: messageMembres(
+      membres,
+      lignes.map((d) => d.etat)
+    )
   }
+}
+
+/**
+ * Même équation (mêmes membres, relation, expressions — comparées par identité — et message) : sert à garder l'objet
+ * précédent pour que le calcul ne soit pas relancé quand une autre fonction change.
+ */
+export function memeCible(a: CibleEquation | null, b: CibleEquation | null): boolean {
+  if (a === b) return true
+  if (!a || !b) return false
+  return (
+    a.relation === b.relation &&
+    a.message === b.message &&
+    a.membres.length === b.membres.length &&
+    a.membres.every((n, i) => n === b.membres[i]) &&
+    a.fs.every((f, i) => f === b.fs[i])
+  )
 }
 
 /**

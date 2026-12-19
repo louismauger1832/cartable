@@ -555,3 +555,28 @@
 }
 
 /* (T1) La pastille des non-lus Gmail (.nav-pastille) est maintenant dans theme/app.css, avec la barre. */
+
+/* Codes d'état (J5c) */
+.serveur-code {
+  margin-left: 6px;
+  height: 16px;
+  padding: 0 5px;
+  font-size: 10px;
+}
+.sv-titre-code {
+  margin-left: 8px;
+}
+.sv-site.inconnu .sv-site-nom {
+  color: var(--texte-2);
+}
+.sv-problemes li {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+}
+.sv-retour .code-erreur,
+.sv-test-titre .code-erreur,
+.sv-note .code-erreur,
+.sv-site .code-erreur {
+  margin-left: 6px;
+}

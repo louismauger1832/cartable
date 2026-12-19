@@ -457,3 +457,9 @@
     animation: none;
   }
 }
+
+/* Codes d'état (J5c) */
+.nc-code {
+  margin-left: 8px;
+  font-weight: 500;
+}

@@ -1,7 +1,8 @@
 import { CircleAlert, SquareFunction, Info, Sigma, TableProperties, TriangleAlert } from 'lucide-react'
 import { EclatCarte } from '../../../components/EclatCarte'
-import type { Echec, Etude as EtudeMoteur, Expression, Integrale, Point } from '../logique/fonctions/contrat'
+import type { Echec, Etude as EtudeMoteur, Expression, Point } from '../logique/fonctions/contrat'
 import { formaterNombre, limites, texNombre, texRacine } from './affichage'
+import type { CalculIntegrale } from './bornes'
 import { TableauVariations } from './TableauVariations'
 import { Tex } from './Tex'
 import { BoutonWolfram } from './Wolfram'
@@ -62,7 +63,7 @@ export interface ReglageIntegrale {
   b: string
 }
 
-export type CalculIntegrale = { etat: 'inactive' } | { etat: 'bornes'; message: string } | { etat: 'calcul'; a: number; b: number; r: Integrale } | { etat: 'panne'; message: string }
+export type { CalculIntegrale }
 
 /** Panneau d'étude de la fonction choisie. `etude` : résultat du moteur, ou message si le moteur a levé une erreur. */
 export function PanneauEtude({
@@ -205,12 +206,18 @@ function BlocIntegrale({
               <input className="ip-saisie" spellCheck={false} value={reglage.b} onChange={(ev) => surChange({ ...reglage, b: ev.target.value })} />
             </label>
           </div>
+          <p className="fx-bornes-aide">Nombre (« 2,5 », « pi/2 »), racine de {nom} (« x1 », « x2 »…), « -inf » ou « inf ».</p>
           {calcul.etat === 'bornes' && <Note genre="erreur">{calcul.message}</Note>}
           {calcul.etat === 'panne' && <Note genre="erreur">{calcul.message}</Note>}
           {calcul.etat === 'calcul' &&
             (calcul.r.ok ? (
               <div className="fx-integrale-resultat">
-                <Tex tex={`\\int_{${texNombre(calcul.a)}}^{${texNombre(calcul.b)}} ${nom}(x)\\,\\mathrm{d}x \\approx ${texNombre(calcul.r.valeur)}`} bloc />
+                <Tex tex={`\\int_{${calcul.texA}}^{${calcul.texB}} ${nom}(x)\\,\\mathrm{d}x \\approx ${texNombre(calcul.r.valeur)}`} bloc />
+                {(calcul.texA.startsWith('x_') || calcul.texB.startsWith('x_')) && (
+                  <span className="fx-erreur-estimee">
+                    {[calcul.texA.startsWith('x_') ? `a ≈ ${formaterNombre(calcul.a)}` : '', calcul.texB.startsWith('x_') ? `b ≈ ${formaterNombre(calcul.b)}` : ''].filter(Boolean).join(' · ')}
+                  </span>
+                )}
                 <span className="fx-erreur-estimee">erreur estimée ± {formaterNombre(calcul.r.erreur, 2)}</span>
               </div>
             ) : (

@@ -1,4 +1,6 @@
 import type { CodeErreurGoogle, ErreurAffichee } from '../../../shared/connecteurs'
+import { codeGoogle } from '../../../shared/codes'
+import { signalerCode } from '../../codes'
 
 /**
  * Erreurs Google typées (logique pure, testée) : analyse des erreurs OAuth (retour du navigateur, point de jeton)
@@ -26,7 +28,9 @@ export class ErreurGoogle extends Error {
     this.raison = options.raison
   }
 
+  /** Erreur montrée à l'écran : écrite au journal avec son code `CAR-2xx` (sans doublon rapproché, J5c). */
   affichee(): ErreurAffichee {
+    signalerCode(codeGoogle(this.code), `Google : ${this.titre} (${this.message}${this.statut ? `, HTTP ${this.statut}` : ''})`)
     return this.detail ? { code: this.code, titre: this.titre, detail: this.detail } : { code: this.code, titre: this.titre }
   }
 }

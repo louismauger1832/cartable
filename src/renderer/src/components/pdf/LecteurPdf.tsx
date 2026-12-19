@@ -27,6 +27,7 @@ import { chargerDocument } from './pdfjs'
 import { Miniatures } from './Miniatures'
 import { SelecteurZone } from './selectionZone'
 import { capturerZone } from './capture'
+import { CodeErreur } from '../CodeErreur'
 
 /** Position et zoom de chaque PDF ouvert, retrouvés quand le lecteur revient (changement de page, plein écran). */
 const memoires = new Map<string, MemoireLecteur>()
@@ -428,7 +429,10 @@ export default function LecteurPdf({ vue, pdf, mode, replie, pleinEcran }: Props
         {erreur && (
           <div className="pdf-attente pdf-erreur">
             <FileWarning size={20} strokeWidth={1.7} />
-            <span>{erreur}</span>
+            <span>
+              {erreur}
+              <CodeErreur code={/mot de passe/.test(erreur) ? 'CAR-701' : 'CAR-700'} className="decale" />
+            </span>
             {pdf.source && (
               <button className="bouton" onClick={() => window.cartable.google.ouvrirSourcePdf(pdf.id)}>
                 <ExternalLink size={15} strokeWidth={1.8} /> Ouvrir dans le navigateur

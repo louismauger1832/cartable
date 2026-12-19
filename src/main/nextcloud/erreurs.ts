@@ -1,5 +1,7 @@
 /** Erreurs du Nextcloud : un code, un message lisible (tutoiement). Jamais d'adresse, de chemin ni de mot de passe dedans. */
 import type { CodeErreurNextcloud, ErreurNextcloudAffichee } from '../../shared/nextcloud'
+import { codeNextcloud } from '../../shared/codes'
+import { signalerCode } from '../codes'
 
 const MESSAGES: Record<CodeErreurNextcloud, { titre: string; detail?: string }> = {
   adresse: { titre: 'Adresse refusée' },
@@ -50,7 +52,9 @@ export class ErreurNextcloud extends Error {
     this.statut = plus.statut
   }
 
+  /** Erreur montrée à l'écran : écrite au journal avec son code `CAR-3xx` (sans doublon rapproché, J5c). */
   affichee(): ErreurNextcloudAffichee {
+    signalerCode(codeNextcloud(this.code), `Nextcloud : ${this.titre} (${this.message})`)
     return this.detail ? { code: this.code, titre: this.titre, detail: this.detail } : { code: this.code, titre: this.titre }
   }
 }

@@ -1,5 +1,6 @@
 import { motion } from 'motion/react'
-import { libelleEncart, type EtatEncart, type InstantaneServeur } from '../../../shared/serveur'
+import { codeEncart, libelleEncart, type EtatEncart, type InstantaneServeur } from '../../../shared/serveur'
+import { CodeErreur } from './CodeErreur'
 import iconeHorsReseau from '../assets/tailscale-hors-reseau.svg'
 import './serveur/serveur.css'
 
@@ -15,9 +16,9 @@ export const COULEUR_ETAT: Record<EtatEncart, string> = {
 }
 
 /** Libellé complet, utilisé comme info-bulle et pour les lecteurs d'écran. */
-export function libelleServeur(instantane: Pick<InstantaneServeur, 'etat' | 'donnees'>): string {
+export function libelleServeur(instantane: Pick<InstantaneServeur, 'etat' | 'donnees'> & Partial<Pick<InstantaneServeur, 'codeErreur'>>): string {
   const l = libelleEncart(instantane)
-  return `${l.titre} : ${l.detail.charAt(0).toLowerCase()}${l.detail.slice(1)}`
+  return `${l.titre} : ${l.detail.charAt(0).toLowerCase()}${l.detail.slice(1)} (${codeEncart(instantane)})`
 }
 
 interface Props {
@@ -64,7 +65,11 @@ export function ServerBadge({ instantane, deplie, ouvert, surClic }: Props): Rea
         aria-live="polite"
       >
         <span className="serveur-titre">{l.titre}</span>
-        <span className={`serveur-detail${configurer ? ' accent' : ''}`}>{l.detail}</span>
+        <span className={`serveur-detail${configurer ? ' accent' : ''}`}>
+          {l.detail}
+          {/* Le code (J5c) : étiquette seule ici (on est déjà dans un bouton) ; cliquable dans le panneau. Pas en vert. */}
+          {etat !== 'ok' && <CodeErreur code={codeEncart(instantane)} interactif={false} className="serveur-code" />}
+        </span>
       </motion.span>
     </button>
   )

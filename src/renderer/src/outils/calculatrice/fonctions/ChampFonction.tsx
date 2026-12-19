@@ -1,4 +1,4 @@
-import { X } from 'lucide-react'
+import { Trash2, X } from 'lucide-react'
 import { Tex } from './Tex'
 
 /** Résultat de la lecture d'une saisie, vu par l'interface. */
@@ -28,7 +28,9 @@ export function ChampFonction({
   choisie,
   surSaisie,
   surChoix,
-  placeholder
+  surSuppression,
+  placeholder,
+  focusAuMontage = false
 }: {
   nom: string
   couleur: string
@@ -37,7 +39,11 @@ export function ChampFonction({
   choisie: boolean
   surSaisie: (texte: string) => void
   surChoix: () => void
+  /** Absent : la fonction ne peut pas être supprimée (dernière restante). */
+  surSuppression?: () => void
   placeholder: string
+  /** Fonction tout juste ajoutée : le curseur va dans son champ. */
+  focusAuMontage?: boolean
 }): React.JSX.Element {
   const style = { ['--fx-couleur' as string]: couleur } as React.CSSProperties
   return (
@@ -66,12 +72,21 @@ export function ChampFonction({
           aria-invalid={lecture.etat === 'erreur'}
           onChange={(e) => surSaisie(e.target.value)}
           onFocus={() => lecture.etat === 'ok' && surChoix()}
+          autoFocus={focusAuMontage}
         />
-        {valeur !== '' && (
-          <button type="button" className="calc-bouton-icone petit" onClick={() => surSaisie('')} title={`Effacer ${nom}`} aria-label={`Effacer ${nom}`}>
-            <X size={14} strokeWidth={1.9} />
-          </button>
-        )}
+        {/* Place toujours réservée : le champ ne change pas de largeur quand le bouton apparaît. */}
+        <span className={`fx-champ-actions${surSuppression ? ' supprimable' : ''}`}>
+          {valeur !== '' && (
+            <button type="button" className="calc-bouton-icone petit" onClick={() => surSaisie('')} title={`Effacer ${nom}`} aria-label={`Effacer ${nom}`}>
+              <X size={14} strokeWidth={1.9} />
+            </button>
+          )}
+          {surSuppression && (
+            <button type="button" className="calc-bouton-icone petit fx-supprimer" onClick={surSuppression} title={`Supprimer ${nom}`} aria-label={`Supprimer la fonction ${nom}`}>
+              <Trash2 size={14} strokeWidth={1.8} />
+            </button>
+          )}
+        </span>
       </div>
       <div className="fx-champ-apercu">
         {lecture.etat === 'ok' && <Tex tex={`${nom}(x) = ${lecture.tex}`} />}

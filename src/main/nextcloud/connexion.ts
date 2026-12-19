@@ -5,6 +5,8 @@
  */
 import { mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
 import { dirname } from 'node:path'
+import { codeNextcloud } from '../../shared/codes'
+import { signalerCode } from '../codes'
 import type { EtatNextcloud, PhaseNextcloud, ResultatTestNextcloud } from '../../shared/nextcloud'
 import { chiffrementDisponible, ouvrir, sceller } from '../chiffrement'
 import { exigerMemeOrigine, validerAdresse, type OptionsAdresse } from './adresse'
@@ -330,12 +332,15 @@ export class ConnexionNextcloud {
         ok: true,
         titre: `Ton Nextcloud répond${version ? ` (version ${version})` : ''}`,
         detail: `Corbeille : ${corbeille ? 'active' : 'non détectée'} · Versions : ${versions ? 'actives' : 'non détectées'}${corbeille || versions ? '' : '. Une suppression ou un remplacement serait définitif.'}`,
-        ms: Math.round(performance.now() - debut)
+        ms: Math.round(performance.now() - debut),
+        code: 'CAR-300'
       }
     } catch (e) {
       const brute = versErreur(e)
       const { titre, detail } = brute.code === 'injoignable' ? this.preciser(brute) : brute
-      return { ok: false, titre, detail }
+      const code = codeNextcloud(brute.code)
+      signalerCode(code, `Nextcloud : test échoué : ${titre}`, { delaiMs: 0 })
+      return { ok: false, titre, detail, code }
     }
   }
 }

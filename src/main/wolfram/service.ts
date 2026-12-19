@@ -15,6 +15,7 @@ import {
   type ReponseWolfram,
   type ResultatTestWolfram
 } from '../../shared/wolfram'
+import { CODES_WOLFRAM, ligneJournal } from '../../shared/codes'
 import { chiffrementDisponible, ouvrir, sceller } from '../chiffrement'
 import { ajouter, compteDuMois, lireCompteur, niveau, type Compteur } from './compteur'
 import {
@@ -131,7 +132,7 @@ export class ServiceWolfram {
     } catch {
       this.cle = null
     }
-    if (!this.cle) this.d.journal.warn('Wolfram : clé enregistrée illisible (profil Windows changé ?) : à saisir de nouveau')
+    if (!this.cle) this.d.journal.warn(ligneJournal('CAR-401', 'Wolfram : clé enregistrée illisible (profil Windows changé ?) : à saisir de nouveau'))
     return this.cle
   }
 
@@ -182,10 +183,10 @@ export class ServiceWolfram {
       writeFileSync(provisoire, JSON.stringify(suivant), 'utf-8')
       renameSync(provisoire, this.fichierCompteur)
     } catch {
-      this.d.journal.warn('Wolfram : compteur du mois non enregistré')
+      this.d.journal.warn(ligneJournal('CAR-323', 'Wolfram : compteur du mois non enregistré'))
     }
     if (niveau(avant) === 'normal' && niveau(suivant.n) === 'avertissement') {
-      this.d.journal.warn(`Wolfram : ${suivant.n} requêtes ce mois-ci, la limite gratuite (${LIMITE_MOIS_WOLFRAM}) approche`)
+      this.d.journal.warn(ligneJournal('CAR-403', `Wolfram : ${suivant.n} requêtes ce mois-ci, la limite gratuite (${LIMITE_MOIS_WOLFRAM}) approche`))
     }
     this.emettre()
   }
@@ -240,7 +241,7 @@ export class ServiceWolfram {
       })
     } catch (e) {
       const code = classerErreurReseau(e)
-      this.d.journal.warn(`Wolfram : ${code === 'delai' ? 'délai dépassé' : 'réseau injoignable'}`)
+      this.d.journal.warn(ligneJournal(CODES_WOLFRAM[code], `Wolfram : ${code === 'delai' ? 'délai dépassé' : 'réseau injoignable'}`))
       return { ok: false, code, message: MESSAGES[code] }
     }
 
@@ -248,23 +249,24 @@ export class ServiceWolfram {
     try {
       const octets = await lireLimite(reponse, REPONSE_MAX)
       if (!octets) {
-        this.d.journal.warn('Wolfram : réponse trop volumineuse')
+        this.d.journal.warn(ligneJournal('CAR-413', 'Wolfram : réponse trop volumineuse'))
         return { ok: false, code: 'illisible', message: MESSAGES.illisible }
       }
       corps = new TextDecoder('utf-8').decode(octets)
     } catch (e) {
       const code = classerErreurReseau(e)
+      this.d.journal.warn(ligneJournal(CODES_WOLFRAM[code], `Wolfram : lecture de la réponse interrompue (${code})`))
       return { ok: false, code, message: MESSAGES[code] }
     }
 
     if (reponse.status !== 200) {
       const code = classerStatut(reponse.status, corps.slice(0, 2000))
-      this.d.journal.warn(`Wolfram : réponse HTTP ${reponse.status}`)
+      this.d.journal.warn(ligneJournal(CODES_WOLFRAM[code], `Wolfram : réponse HTTP ${reponse.status}`))
       return { ok: false, code, message: code === 'cle' ? MESSAGES.cleRefusee : code === 'quota' ? MESSAGES.quotaWolfram : MESSAGES.illisible }
     }
     const lecture = lireReponse(corps)
     if (lecture.type !== 'pods') {
-      if (lecture.type !== 'rien') this.d.journal.warn(`Wolfram : échec (${lecture.type})`)
+      if (lecture.type !== 'rien') this.d.journal.warn(ligneJournal(CODES_WOLFRAM[lecture.type], `Wolfram : échec (${lecture.type})`))
       return { ok: false, code: lecture.type, message: messageLecture(lecture) }
     }
     return { ok: true, pods: lecture.pods }
@@ -309,16 +311,29 @@ export class ServiceWolfram {
     )
   }
 
+  /** Échecs « attendus » sans ligne de journal en amont (pas de clé, limite, file pleine) : écrits ici avec leur code. */
+  private noterRefus(code: CodeEchec, message: string): void {
+    if (code === 'sansCle' || code === 'quotaLocal' || code === 'occupe' || code === 'question') {
+      this.d.journal.warn(ligneJournal(CODES_WOLFRAM[code], `Wolfram : ${message}`))
+    }
+  }
+
   async demander(saisie: unknown): Promise<ReponseWolfram> {
     const q = validerQuestion(saisie)
     const lien = lienPage(q.ok ? q.question : typeof saisie === 'string' ? saisie : '')
-    if (!q.ok) return { ok: false, erreur: q.erreur, lien }
+    if (!q.ok) {
+      this.noterRefus('question', q.erreur)
+      return { ok: false, erreur: q.erreur, lien, code: CODES_WOLFRAM.question }
+    }
     const issue = await this.enFile(q.question)
-    if (!issue.ok) return { ok: false, erreur: issue.message, lien }
+    if (!issue.ok) {
+      this.noterRefus(issue.code, issue.message)
+      return { ok: false, erreur: issue.message, lien, code: CODES_WOLFRAM[issue.code] }
+    }
     const pods = await this.images(issue.pods)
     // Un pod sans texte dont l'image a échoué n'apporte rien.
     const utiles = pods.filter((p) => p.texte || p.image)
-    return utiles.length > 0 ? { ok: true, pods: utiles, lien } : { ok: false, erreur: MESSAGES.illisible, lien }
+    return utiles.length > 0 ? { ok: true, pods: utiles, lien } : { ok: false, erreur: MESSAGES.illisible, lien, code: CODES_WOLFRAM.illisible }
   }
 
   /** Essai de la clé avec une question simple (compte une requête). */
@@ -330,6 +345,7 @@ export class ServiceWolfram {
       return {
         ok: true,
         titre: 'Clé acceptée : Wolfram|Alpha répond',
+        code: 'CAR-414',
         detail: `${resultat ? `2 + 2 = ${resultat.texte}. ` : ''}Requête comptée : ${n} sur ${LIMITE_MOIS_WOLFRAM} ce mois-ci.`
       }
     }
@@ -345,6 +361,7 @@ export class ServiceWolfram {
       rien: 'Réponse inattendue',
       illisible: 'Réponse inattendue'
     }
-    return { ok: false, titre: titres[issue.code], detail: issue.message }
+    this.noterRefus(issue.code, issue.message)
+    return { ok: false, titre: titres[issue.code], detail: issue.message, code: CODES_WOLFRAM[issue.code] }
   }
 }

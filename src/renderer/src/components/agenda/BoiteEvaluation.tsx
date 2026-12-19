@@ -9,6 +9,7 @@ import {
   type Evaluation,
   type ResultatAgenda
 } from '../../../../shared/agenda'
+import { codeGoogle } from '../../../../shared/codes'
 import { EclatCarte } from '../EclatCarte'
 import { Message } from './Commun'
 
@@ -22,7 +23,7 @@ interface Props {
   surFinEdition: () => void
 }
 
-type Retour = { ok: boolean; titre: string; detail?: string } | null
+type Retour = { ok: boolean; titre: string; detail?: string; code?: string } | null
 
 /**
  * Boîte « Nouvelle évaluation » : matière (classes Classroom + « Autre… »), date, intitulé ; Entrée pour valider.
@@ -68,7 +69,7 @@ export function BoiteEvaluation({ matieres, aujourdhui, enEdition, surFinEdition
   const appliquer = (r: ResultatAgenda | null, succes: string): boolean => {
     if (!r) return false
     if (r.champs) setErreurs(r.champs)
-    if (r.erreur) setRetour({ ok: false, titre: r.erreur.titre, detail: r.erreur.detail })
+    if (r.erreur) setRetour({ ok: false, titre: r.erreur.titre, detail: r.erreur.detail, code: codeGoogle(r.erreur.code) })
     else if (r.ok) setRetour({ ok: true, titre: succes, detail: r.info })
     return r.ok
   }

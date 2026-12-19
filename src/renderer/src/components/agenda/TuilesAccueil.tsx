@@ -18,7 +18,9 @@ import { BOITE_RECEPTION, type EtatGmail } from '../../../../shared/gmail'
 import type { EtatGoogle } from '../../../../shared/connecteurs'
 import type { FichierDrive } from '../../../../shared/drive'
 import { aTelecharger, compteEnregistre } from '../../../../shared/nextcloud'
-import { libelleEncart } from '../../../../shared/serveur'
+import { codeEncart, libelleEncart } from '../../../../shared/serveur'
+import { codeEtatGoogle, extraireCode } from '../../../../shared/codes'
+import { CodeErreur } from '../CodeErreur'
 import { EclatCarte } from '../EclatCarte'
 import { COULEUR_ETAT } from '../ServerBadge'
 import { montrerCloud } from '../cours/PageCours'
@@ -86,10 +88,13 @@ export function Tuile({ rubrique, icone: Icone, titre, note, destination, ouvrir
 }
 
 /** État vide d'une tuile (non connecté, rien à montrer), avec une action facultative. */
-function Vide({ texte, action, surAction }: { texte: string; action?: string; surAction?: () => void }): React.JSX.Element {
+function Vide({ texte, action, surAction, code }: { texte: string; action?: string; surAction?: () => void; code?: string }): React.JSX.Element {
   return (
     <div className="ac-vide">
-      <p>{texte}</p>
+      <p>
+        {texte}
+        <CodeErreur code={code} className="ac-code" />
+      </p>
       {action && surAction && (
         <button type="button" className="bouton ac-vide-bouton" onClick={surAction}>
           <Plug size={14} strokeWidth={2} />
@@ -135,6 +140,7 @@ export function TuileAujourdhui({ etat, maintenant, aujourdhui }: { etat: EtatAg
       ) : !connecte ? (
         <Vide
           texte={etat.connexion === 'reconnecter' ? 'Reconnecte ton compte Google pour voir ta journée.' : 'Connecte ton compte Google pour voir tes cours du jour.'}
+          code={etat.connexion === 'reconnecter' ? 'CAR-208' : 'CAR-202'}
           action="Connecteurs"
           surAction={allerConnecteurs}
         />
@@ -180,7 +186,12 @@ function DerniersMails({ etat }: { etat: EtatGmail }): React.JSX.Element {
   const maintenant = Date.now()
   return (
     <>
-      {etat.connexion === 'reconnexion' && <p className="ac-alerte">Connexion expirée : mails gardés sur ce PC.</p>}
+      {etat.connexion === 'reconnexion' && (
+        <p className="ac-alerte">
+          Connexion expirée : mails gardés sur ce PC.
+          <CodeErreur code="CAR-503" className="ac-code" />
+        </p>
+      )}
       <ul className="ac-liste">
         {fils.map((f) => (
           <li key={f.id} className={`ac-mail${f.nonLu ? ' non-lu' : ''}`}>
@@ -215,7 +226,7 @@ export function TuileGmail(): React.JSX.Element {
       {!etat ? (
         <Chargement texte="Lecture de ta boîte…" />
       ) : !connecte ? (
-        <Vide texte="Connecte ton compte Google pour voir tes mails ici." action="Connecteurs" surAction={allerConnecteurs} />
+        <Vide texte="Connecte ton compte Google pour voir tes mails ici." action="Connecteurs" surAction={allerConnecteurs} code="CAR-202" />
       ) : (
         <DerniersMails etat={etat} />
       )}
@@ -280,7 +291,7 @@ export function TuileDrive(): React.JSX.Element {
       {!google ? (
         <Chargement texte="Lecture de Drive…" />
       ) : !connecte ? (
-        <Vide texte="Connecte ton compte Google pour retrouver tes fichiers récents." action="Connecteurs" surAction={allerConnecteurs} />
+        <Vide texte="Connecte ton compte Google pour retrouver tes fichiers récents." action="Connecteurs" surAction={allerConnecteurs} code={codeEtatGoogle(google)} />
       ) : !fichiers ? (
         <Chargement texte="Lecture de tes fichiers récents…" />
       ) : fichiers.length === 0 ? (
@@ -323,7 +334,7 @@ export function TuileCloud(): React.JSX.Element {
       {!etat || !copies ? (
         <Chargement texte="Lecture du Cloud…" />
       ) : !enregistre && copies.elements === 0 ? (
-        <Vide texte="Connecte ton Nextcloud pour garder tes fichiers hors ligne." action="Connecteurs" surAction={allerConnecteurs} />
+        <Vide texte="Connecte ton Nextcloud pour garder tes fichiers hors ligne." action="Connecteurs" surAction={allerConnecteurs} code="CAR-302" />
       ) : (
         <div className="ac-cloud">
           <div className="ac-chiffre">
@@ -340,9 +351,15 @@ export function TuileCloud(): React.JSX.Element {
               <CloudDownload size={14} strokeWidth={2} /> {copies.tache.libelle}
             </p>
           ) : etat.phase === 'injoignable' ? (
-            <p className="ac-cloud-etat">Nextcloud injoignable : tes copies restent lisibles.</p>
+            <p className="ac-cloud-etat">
+              Nextcloud injoignable : tes copies restent lisibles.
+              <CodeErreur code="CAR-304" className="ac-code" />
+            </p>
           ) : etat.phase === 'a_reconnecter' ? (
-            <p className="ac-cloud-etat">Reconnecte ton Nextcloud dans les Connecteurs.</p>
+            <p className="ac-cloud-etat">
+              Reconnecte ton Nextcloud dans les Connecteurs.
+              <CodeErreur code="CAR-303" className="ac-code" />
+            </p>
           ) : (
             <p className="ac-cloud-etat">
               {copies.verification.enCours
@@ -368,13 +385,16 @@ export function TuileServeur(): React.JSX.Element {
   return (
     <Tuile rubrique="outils" icone={Server} titre="Serveur" destination="serveur" ouvrir="Ouvrir le détail du serveur">
       {s.etat === 'inconnu' ? (
-        <Vide texte="Configure ton serveur dans les Paramètres pour suivre son état ici." action="Paramètres" surAction={allerConnecteurs} />
+        <Vide texte="Configure ton serveur dans les Paramètres pour suivre son état ici." action="Paramètres" surAction={allerConnecteurs} code="CAR-102" />
       ) : (
         <div className="ac-serveur">
           <div className="ac-serveur-etat">
             <span className="ac-serveur-point" style={{ ['--couleur-etat' as string]: COULEUR_ETAT[s.etat] }} aria-hidden />
             <span className="ac-ligne-textes">
-              <span className="ac-ligne-titre">{l.detail}</span>
+              <span className="ac-ligne-titre">
+                {l.detail}
+                <CodeErreur code={codeEncart(s)} className="ac-code" />
+              </span>
               <span className="ac-ligne-detail">
                 {s.derniereVerification ? `Vérifié ${ilYA(s.derniereVerification, maintenant)}` : 'Pas encore vérifié'}
                 {s.dureeRequeteMs !== null && s.etat === 'ok' ? ` · ${s.dureeRequeteMs} ms` : ''}
@@ -384,7 +404,10 @@ export function TuileServeur(): React.JSX.Element {
           {problemes.length > 0 && (
             <ul className="ac-problemes">
               {problemes.slice(0, 2).map((p) => (
-                <li key={p}>{p}</li>
+                <li key={p}>
+                  {extraireCode(p).texte}
+                  <CodeErreur code={extraireCode(p).code} className="ac-code" />
+                </li>
               ))}
             </ul>
           )}

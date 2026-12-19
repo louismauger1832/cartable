@@ -31,7 +31,8 @@ export interface BatterieServeur {
 
 export interface ServiceServeur {
   nom: string
-  actif: boolean
+  /** null : valeur illisible dans la réponse (affiché « inconnu », J5c). */
+  actif: boolean | null
   etat_brut: string | null
 }
 
@@ -41,8 +42,12 @@ export interface SiteServeur {
   url: string
   code: number | null
   ms: number | null
-  ok: boolean
+  /** null : valeur illisible dans la réponse (affiché « inconnu », J5c). */
+  ok: boolean | null
+  /** `inconnue` si la pastille reçue n'est pas du texte (J5c). */
   pastille: Pastille
+  /** Code d'erreur envoyé par le relais pour ce site (ex. `SRV-101`), affiché tel quel. Facultatif. */
+  code_erreur?: string
 }
 
 export interface SystemeServeur {
@@ -65,6 +70,8 @@ export interface ReponseCartable {
   services: ServiceServeur[] | null
   sites: SiteServeur[] | null
   systeme: SystemeServeur | null
+  /** Code d'erreur global envoyé par le relais (ex. `SRV-101`), affiché tel quel. Facultatif. */
+  code_erreur?: string
 }
 
 // ---------- État de l'encart ----------
@@ -98,6 +105,10 @@ export interface InstantaneServeur {
   erreur: string | null
   /** Le dernier échec est une vraie absence de réponse (délai, connexion refusée…), pas une réponse inutilisable. */
   erreurSansReponse: boolean
+  /** Code stable (`CAR-1xx`) de la cause du dernier échec, null après une réussite (J5c). */
+  codeErreur: string | null
+  /** Parties secondaires de la dernière réponse ignorées ou corrigées (chemins lisibles), vide si tout était bon. */
+  avertissements: string[]
   frequenceS: number
 }
 
@@ -111,6 +122,8 @@ export const INSTANTANE_VIDE: InstantaneServeur = {
   donnees: null,
   erreur: null,
   erreurSansReponse: false,
+  codeErreur: null,
+  avertissements: [],
   frequenceS: 30
 }
 
@@ -128,10 +141,12 @@ export interface ResultatTest {
   titre: string
   detail?: string
   ms?: number
+  /** Code stable du résultat (`CAR-1xx`), J5c. */
+  code?: string
 }
 
 /** Réponse des commandes d'enregistrement : la config à jour, ou un message d'erreur lisible. */
-export type ResultatConfig = { ok: true; config: ConfigServeur } | { ok: false; message: string; config: ConfigServeur }
+export type ResultatConfig = { ok: true; config: ConfigServeur } | { ok: false; message: string; code?: string; config: ConfigServeur }
 
 // ---------- Réglages : bornes ----------
 
@@ -243,16 +258,18 @@ const LIBELLES_PASTILLE: Record<string, string> = {
   modif: 'Travaux en cours',
   relance: 'Relancé',
   gardien: 'Relancé par un gardien',
-  eteint: 'Éteint par Louis'
+  eteint: 'Éteint par Louis',
+  inconnue: 'Pastille inconnue'
 }
 
 export function libellePastille(pastille: string): string {
   return LIBELLES_PASTILLE[pastille] ?? pastille
 }
 
-/** Ton d'un site dans le panneau : `annonce` (gris bleuté), `ok` (vert), `panne` (orange). */
-export function tonSite(site: Pick<SiteServeur, 'ok' | 'pastille'>): 'ok' | 'panne' | 'annonce' {
+/** Ton d'un site dans le panneau : `annonce` (gris bleuté), `ok` (vert), `panne` (orange), `inconnu` (gris : `ok` illisible). */
+export function tonSite(site: Pick<SiteServeur, 'ok' | 'pastille'>): 'ok' | 'panne' | 'annonce' | 'inconnu' {
   if (estSiteAnnonce(site)) return 'annonce'
+  if (site.ok === null) return 'inconnu'
   return site.ok ? 'ok' : 'panne'
 }
 
@@ -304,4 +321,29 @@ export function majuscule(texte: string): string {
 export function phraseEchecs(echecs: number, erreur: string | null): string {
   const essais = `${echecs} essai${echecs > 1 ? 's' : ''} en échec`
   return erreur ? `${essais} : ${erreur}` : essais
+}
+
+/**
+ * Code stable de l'état de l'encart (J5c) : un par état, et pour le rouge ou une vérification en échec, le code de la
+ * cause réelle. Un code envoyé par le relais lui-même (`code_erreur`, ex. `SRV-…`) passe avant, tel quel, en alerte.
+ */
+export function codeEncart(
+  instantane: Pick<InstantaneServeur, 'etat' | 'donnees'> & Partial<Pick<InstantaneServeur, 'codeErreur'>>
+): string {
+  switch (instantane.etat) {
+    case 'ok':
+      return 'CAR-100'
+    case 'alerte':
+      return instantane.donnees?.code_erreur ?? 'CAR-101'
+    case 'inconnu':
+      return 'CAR-102'
+    case 'attente':
+      return instantane.codeErreur ?? 'CAR-103'
+    case 'hors_tension':
+      return instantane.codeErreur ?? 'CAR-116'
+    case 'hors_reseau':
+      return 'CAR-131'
+    case 'jeton_refuse':
+      return 'CAR-130'
+  }
 }

@@ -60,6 +60,111 @@ describe('intégrale (Gauss-Kronrod adaptatif)', () => {
   })
 })
 
+describe('intégrale impropre (J5c)', () => {
+  const I = Infinity
+  const cas: [string, number, number, number][] = [
+    ['e^(-x)', 0, I, 1],
+    ['1/x^2', 1, I, 1],
+    ['e^(-x^2)', -I, I, Math.sqrt(Math.PI)],
+    ['e^x', -I, 0, 1],
+    ['1/(1+x²)', 0, I, Math.PI / 2],
+    ['1/(1+x²)', -I, I, Math.PI],
+    ['xe^(-x)', 0, I, 1],
+    ['1/x^3', 1, I, 0.5]
+  ]
+  it.each(cas)('∫ %s de %f à %f', (s, a, b, attendu) => {
+    const r = integrer(f(s), a, b)
+    if (!r.ok) throw new Error(r.raison)
+    expect(r.valeur).toBeCloseTo(attendu, 8)
+    expect(r.erreur).toBeGreaterThanOrEqual(0)
+    expect(r.erreur).toBeLessThan(1e-6)
+  })
+
+  it('bornes inversées : ∫ de +∞ à 0 de e^(−x) = −1', () => {
+    const r = integrer(f('e^(-x)'), I, 0)
+    expect(r.ok && r.valeur).toBeCloseTo(-1, 8)
+  })
+
+  it('∫₁^∞ 1/x diverge (raison établie, question Wolfram)', () => {
+    const r = integrer(f('1/x'), 1, I)
+    expect(r.ok).toBe(false)
+    if (!r.ok) {
+      expect(r.raison).toMatch(/^L'intégrale diverge/)
+      expect(r.questionWolfram).toBe('integrate 1 / x from x = 1 to infinity')
+    }
+  })
+
+  it('autres divergences : 1, x, eˣ, 1/√x vers +∞ ; x² vers −∞', () => {
+    for (const [s, a, b] of [
+      ['1', 0, I],
+      ['x', 0, I],
+      ['e^x', 0, I],
+      ['1/√x', 1, I],
+      ['x^2', -I, 0],
+      ['e^(-x^2)+1', -I, I]
+    ] as [string, number, number][]) {
+      const r = integrer(f(s), a, b)
+      expect(r.ok, s).toBe(false)
+      if (!r.ok) expect(r.raison, s).toMatch(/^L'intégrale diverge/)
+    }
+  })
+
+  it('∫₀^∞ sin x : jamais une valeur (doute ou divergence), question Wolfram', () => {
+    const r = integrer(f('sin(x)'), 0, I)
+    expect(r.ok).toBe(false)
+    if (!r.ok) {
+      expect(r.raison).toMatch(/diverge|incertaine/)
+      expect(r.questionWolfram).toBe('integrate sin(x) from x = 0 to infinity')
+    }
+  })
+
+  it('cas limites honnêtes : sin(x)/x et 1/(x ln x) → doute ; ln x sur ]0 ; +∞[ refusé', () => {
+    for (const [s, a] of [
+      ['sin(x)/x', 1],
+      ['1/(x*ln(x))', 2]
+    ] as [string, number][]) {
+      const r = integrer(f(s), a, I)
+      expect(r.ok, s).toBe(false)
+    }
+    const r = integrer(f('ln(x)'), 0, I)
+    expect(r.ok).toBe(false)
+  })
+
+  it('f non définie sur l\'intervalle infini : refus', () => {
+    for (const [s, a, b] of [
+      ['1/x', -1, I],
+      ['ln(x)', -I, 5],
+      ['√x', -I, I]
+    ] as [string, number, number][]) {
+      const r = integrer(f(s), a, b)
+      expect(r.ok, s).toBe(false)
+      if (!r.ok) expect(r.raison, s).toMatch(/définie/)
+    }
+  })
+
+  it('jamais d\'exception : NaN, même infini aux deux bornes', () => {
+    expect(integrer(f('x'), NaN, 1).ok).toBe(false)
+    expect(integrer(f('x'), I, I).ok).toBe(false)
+    expect(integrer(f('x'), -I, -I).ok).toBe(false)
+  })
+
+  it('rapide : quelques dizaines de ms au plus par intégrale impropre', { retry: 2 }, () => {
+    const fs: [string, number, number][] = [
+      ['e^(-x^2)', -I, I],
+      ['1/(1+x²)', 0, I],
+      ['1/x', 1, I],
+      ['sin(x)', 0, I]
+    ]
+    for (const [s, a, b] of fs) integrer(f(s), a, b) // échauffement
+    for (const [s, a, b] of fs) {
+      const g = f(s)
+      const t0 = performance.now()
+      integrer(g, a, b)
+      expect(performance.now() - t0, s).toBeLessThan(50)
+    }
+  })
+})
+
 describe('échantillonnage du graphe', () => {
   it('n points réguliers [x, y, …]', () => {
     const p = echantillonner(f('x^2'), -1, 1, 5)

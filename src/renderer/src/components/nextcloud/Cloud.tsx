@@ -2,7 +2,9 @@ import { useEffect, useState } from 'react'
 import { motion } from 'motion/react'
 import { Cloud as IconeCloud, CloudDownload, LoaderCircle, MessageCircleQuestion, Plug, RotateCw, X } from 'lucide-react'
 import { aTelecharger, compteEnregistre, type ElementCloud, type EtatCopies, type EtatEnvoi, type EtatNextcloud, type Reponse, type ResultatTelechargement } from '../../../../shared/nextcloud'
+import { codeEtatNextcloud, codeNextcloud } from '../../../../shared/codes'
 import { EclatCarte } from '../EclatCarte'
+import { CodeErreur } from '../CodeErreur'
 import { formaterTaille, ilYA } from '../drive/logique'
 import '../drive/drive.css'
 import { Avancement, Bandeau, Vide, type Avis } from './Commun'
@@ -48,7 +50,7 @@ export function Cloud({ maintenant }: { maintenant: number }): React.JSX.Element
     const r = await demander(jeton)
     if (!r) return false
     if (!r.ok) {
-      if (r.erreur.code !== 'annule') setAvis({ ok: false, titre: r.erreur.titre, detail: r.erreur.detail })
+      if (r.erreur.code !== 'annule') setAvis({ ok: false, titre: r.erreur.titre, detail: r.erreur.detail, code: codeNextcloud(r.erreur.code) })
       return false
     }
     const v = r.valeur
@@ -104,7 +106,7 @@ export function Cloud({ maintenant }: { maintenant: number }): React.JSX.Element
         ) : enregistre ? (
           <Parcourir maintenant={maintenant} envoisFinis={envoisFinis} surAvis={setAvis} ajouter={ajouter} />
         ) : (
-          <Vide icone={IconeCloud} titre="Nextcloud n’est pas connecté" texte="Connecte-le dans Paramètres → Connecteurs.">
+          <Vide icone={IconeCloud} titre="Nextcloud n’est pas connecté" texte="Connecte-le dans Paramètres → Connecteurs." code="CAR-302">
             <BoutonConnecteurs />
           </Vide>
         )}
@@ -177,7 +179,7 @@ function Connexion({ etat }: { etat: EtatNextcloud }): React.JSX.Element | null 
   if (etat.phase === 'connecte' || etat.phase === 'attente') return null
   const titre = etat.erreur?.titre ?? 'Nextcloud n’est pas connecté'
   return (
-    <Bandeau avis={{ ok: false, titre, detail: [etat.erreur?.detail, 'Tes copies hors ligne restent lisibles.'].filter(Boolean).join(' ') }}>
+    <Bandeau avis={{ ok: false, titre, detail: [etat.erreur?.detail, 'Tes copies hors ligne restent lisibles.'].filter(Boolean).join(' '), code: codeEtatNextcloud(etat) }}>
       {etat.phase === 'injoignable' ? (
         <button className="bouton" onClick={() => void api().tester()}>
           <RotateCw size={14} strokeWidth={1.8} /> Réessayer
@@ -197,7 +199,7 @@ function Copies({ copies, connecte, mettreAJour }: { copies: EtatCopies; connect
   if (stockage === 'index-illisible') {
     return (
       <>
-        <Bandeau avis={{ ok: false, titre: 'La liste de tes copies est illisible sur ce PC', detail: 'Rien n’a été effacé. Tes fichiers du Nextcloud ne sont pas concernés.' }}>
+        <Bandeau avis={{ ok: false, titre: 'La liste de tes copies est illisible sur ce PC', detail: 'Rien n’a été effacé. Tes fichiers du Nextcloud ne sont pas concernés.', code: 'CAR-323' }}>
           <button className="bouton" onClick={() => setRecommencer(true)}>
             Repartir de zéro…
           </button>
@@ -238,13 +240,13 @@ function Copies({ copies, connecte, mettreAJour }: { copies: EtatCopies; connect
   const verif = copies.verification.erreur
   return (
     <>
-      {copies.erreur && <Bandeau avis={{ ok: false, titre: copies.erreur.titre, detail: copies.erreur.detail }} />}
+      {copies.erreur && <Bandeau avis={{ ok: false, titre: copies.erreur.titre, detail: copies.erreur.detail, code: codeNextcloud(copies.erreur.code) }} />}
       {copies.autreCompte && (
-        <Bandeau avis={{ ok: false, titre: 'Ces copies viennent d’un autre compte Nextcloud', detail: 'Tu peux les lire, mais pas les mettre à jour. Retire-les de Cartable pour en ajouter d’autres.' }} />
+        <Bandeau avis={{ ok: false, titre: 'Ces copies viennent d’un autre compte Nextcloud', detail: 'Tu peux les lire, mais pas les mettre à jour. Retire-les de Cartable pour en ajouter d’autres.', code: 'CAR-309' }} />
       )}
       {/* Serveur injoignable ou compte refusé : déjà dit par l'état de la connexion. */}
       {verif && !['injoignable', 'reconnexion', 'maintenance', 'certificat', 'redirection', 'non_connecte'].includes(verif.code) && (
-        <Bandeau avis={{ ok: false, titre: 'Comparaison avec le Nextcloud incomplète', detail: verif.titre }} />
+        <Bandeau avis={{ ok: false, titre: 'Comparaison avec le Nextcloud incomplète', detail: verif.titre, code: codeNextcloud(verif.code) }} />
       )}
       {attente && !copies.autreCompte && (
         <div className="nc-bandeau" role="status">
@@ -272,7 +274,12 @@ function LigneEnvoi({ envoi: e, surRepondre }: { envoi: EtatEnvoi; surRepondre?:
       <div className="nc-bandeau-texte">
         <strong>Envoi vers « {e.destination} »</strong>
         <span>{[phraseEnvoi(e), e.phase === 'envoi' && e.enCours].filter(Boolean).join(' · ')}</span>
-        {e.erreur && <span>{[e.erreur.titre, e.erreur.detail].filter(Boolean).join('. ')}</span>}
+        {e.erreur && (
+          <span>
+            {[e.erreur.titre, e.erreur.detail].filter(Boolean).join('. ')}
+            <CodeErreur code={codeNextcloud(e.erreur.code)} className="nc-code" />
+          </span>
+        )}
         {e.echecs.length > 0 && (
           <ul className="nc-echecs">
             {e.echecs.map((x) => (

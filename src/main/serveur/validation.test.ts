@@ -2,6 +2,12 @@ import { describe, expect, it } from 'vitest'
 import { analyserCorps, validerReponse } from './validation'
 import { reponseAlerte, reponseOk, reponseSondesEnEchec } from './contrat.exemple'
 
+function accepte(brut: unknown): Extract<ReturnType<typeof validerReponse>, { ok: true }> {
+  const v = validerReponse(brut)
+  if (!v.ok) throw new Error(`réponse refusée à tort : ${v.raison}`)
+  return v
+}
+
 function invalide(brut: unknown): string {
   const v = validerReponse(brut)
   if (v.ok) throw new Error('réponse acceptée à tort')
@@ -64,37 +70,105 @@ describe('validerReponse', () => {
     expect(invalide({ ...reponseOk(), horodatage: 1765404180 })).toMatch(/horodatage/)
   })
 
-  it('refuse un champ manquant (même s’il pourrait être null)', () => {
+  it('champ vital manquant : réponse refusée (version, horodatage, état)', () => {
+    for (const cle of ['version', 'horodatage', 'etat']) {
+      const r = reponseOk()
+      delete r[cle]
+      expect(invalide(r), cle).toMatch(new RegExp(`${cle} : champ manquant`))
+    }
+  })
+
+  it('section ou sonde manquante : null + avertissement, le reste est gardé (J5c)', () => {
     const r = reponseOk()
     delete r.systeme
-    expect(invalide(r)).toMatch(/systeme : champ manquant/)
-    const s = reponseOk()
-    delete (s.batterie as Record<string, unknown>).puissance_w
-    expect(invalide(s)).toMatch(/batterie\.puissance_w/)
+    delete (r.batterie as Record<string, unknown>).puissance_w
+    const v = accepte(r)
+    expect(v.donnees.systeme).toBeNull()
+    expect(v.donnees.batterie?.puissance_w).toBeNull()
+    expect(v.donnees.batterie?.pourcent).toBe(87)
+    expect(v.ignores).toEqual(['systeme : champ manquant, section ignorée'])
+    expect(v.corrections).toEqual(['batterie.puissance_w'])
   })
 
-  it('refuse null là où le contrat ne le permet pas', () => {
-    expect(invalide({ ...reponseOk(), problemes: null })).toMatch(/problemes/)
+  it('pastille null (cas du 19/12, sites[4]) : site gardé, pastille « inconnue », avertissement (J5c)', () => {
     const r = reponseOk()
-    ;(r.sites as Array<Record<string, unknown>>)[0].ok = null
-    expect(invalide(r)).toMatch(/sites\[0\]\.ok/)
-    const s = reponseOk()
-    ;(s.services as Array<Record<string, unknown>>)[0].nom = null
-    expect(invalide(s)).toMatch(/services\[0\]\.nom/)
+    const sites = r.sites as Array<Record<string, unknown>>
+    sites.push(
+      { id: 'a', nom: 'A', url: 'https://a.exemple.invalid', code: 200, ms: 10, ok: true, pastille: 'normal' },
+      { id: 'b', nom: 'B', url: 'https://b.exemple.invalid', code: 200, ms: 10, ok: true, pastille: 'normal' },
+      { id: 'c', nom: 'C', url: 'https://c.exemple.invalid', code: 200, ms: 10, ok: true, pastille: null }
+    )
+    const v = accepte(r)
+    expect(v.donnees.sites).toHaveLength(5)
+    expect(v.donnees.sites?.[4]).toMatchObject({ id: 'c', ok: true, pastille: 'inconnue' })
+    expect(v.ignores).toEqual(['sites[4].pastille : texte attendu (null), rendue inconnue'])
   })
 
-  it('refuse des types faux dans la structure', () => {
-    expect(invalide({ ...reponseOk(), problemes: ['ok', 3] })).toMatch(/problemes\[1\]/)
-    expect(invalide({ ...reponseOk(), services: {} })).toMatch(/services/)
-    expect(invalide({ ...reponseOk(), sites: 'aucun' })).toMatch(/sites/)
-    expect(invalide({ ...reponseOk(), batterie: [] })).toMatch(/batterie/)
-    expect(invalide({ ...reponseOk(), systeme: 12 })).toMatch(/systeme/)
+  it('site incomplet ou invalide : ignoré seul, les autres gardés (J5c)', () => {
+    const r = reponseOk()
+    const sites = r.sites as Array<unknown>
+    sites.push('site', { nom: 'Sans id', ok: true, pastille: 'normal' }, { id: 'devis', nom: 'Doublon', url: '', code: 200, ms: 1, ok: true, pastille: 'normal' })
+    ;(sites[1] as Record<string, unknown>).ok = 'oui'
+    delete (sites[1] as Record<string, unknown>).url
+    const v = accepte(r)
+    expect(v.donnees.sites?.map((x) => x.id)).toEqual(['devis', 'orbit'])
+    expect(v.donnees.sites?.[1]).toMatchObject({ ok: null, url: '', pastille: 'modif' })
+    expect(v.ignores).toEqual([
+      'sites[1].url : texte attendu (absent), laissée vide',
+      'sites[1].ok : booléen attendu (string), rendu inconnu',
+      'sites[2] : objet attendu (string), site ignoré',
+      'sites[3].id : texte attendu (absent), site ignoré',
+      'sites[4].id : « devis » en double, site ignoré'
+    ])
+  })
+
+  it('service sans nom ignoré, « actif » illisible rendu inconnu (J5c)', () => {
+    const r = reponseOk()
+    const services = r.services as Array<Record<string, unknown>>
+    services[0].nom = null
+    services[1].actif = 'active'
+    const v = accepte(r)
+    expect(v.donnees.services).toEqual([{ nom: 'cloud-gardien', actif: null, etat_brut: 'active' }])
+    expect(v.ignores).toHaveLength(2)
+  })
+
+  it('problèmes illisibles : liste vide ou problème ignoré, sans rejeter (J5c)', () => {
+    let v = accepte({ ...reponseAlerte(), problemes: null })
+    expect(v.donnees.problemes).toEqual([])
+    expect(v.donnees.etat).toBe('alerte')
+    v = accepte({ ...reponseOk(), problemes: ['ok', 3] })
+    expect(v.donnees.problemes).toEqual(['ok'])
+    expect(v.ignores).toEqual(['problemes[1] : texte attendu (number), ignoré'])
+  })
+
+  it('sections du mauvais type : null + avertissement (J5c)', () => {
+    const v = accepte({ ...reponseOk(), services: {}, sites: 'aucun', batterie: [], systeme: 12 })
+    expect(v.donnees).toMatchObject({ services: null, sites: null, batterie: null, systeme: null })
+    expect(v.ignores).toHaveLength(4)
     const r = reponseOk()
     ;(r.batterie as Record<string, unknown>).maintien = 'maintien'
-    expect(invalide(r)).toMatch(/batterie\.maintien/)
-    const s = reponseOk()
-    ;(s.services as Array<Record<string, unknown>>)[0].actif = 'active'
-    expect(invalide(s)).toMatch(/services\[0\]\.actif/)
+    const w = accepte(r)
+    expect(w.donnees.batterie?.maintien).toBeNull()
+    expect(w.ignores).toEqual(['batterie.maintien : objet attendu (string), section ignorée'])
+  })
+
+  it('aucun avertissement sur les réponses du contrat', () => {
+    expect(accepte(reponseOk()).ignores).toEqual([])
+    expect(accepte(reponseAlerte()).ignores).toEqual([])
+    expect(accepte(reponseSondesEnEchec()).ignores).toEqual([])
+  })
+
+  it('code du relais (code_erreur) gardé tel quel s’il a la forme d’un code, ignoré sinon', () => {
+    const r = reponseAlerte()
+    r.code_erreur = 'SRV-101'
+    ;(r.sites as Array<Record<string, unknown>>)[1].code_erreur = 'SRV-204'
+    let v = accepte(r)
+    expect(v.donnees.code_erreur).toBe('SRV-101')
+    expect(v.donnees.sites?.[1].code_erreur).toBe('SRV-204')
+    expect(v.donnees.sites?.[0].code_erreur).toBeUndefined()
+    v = accepte({ ...reponseOk(), code_erreur: 'n’importe quoi' })
+    expect(v.donnees.code_erreur).toBeUndefined()
+    expect(v.ignores).toEqual(['réponse.code_erreur : code illisible, ignoré'])
   })
 
   it('sonde hors bornes : null (ou bornée), le reste de la réponse est gardé', () => {

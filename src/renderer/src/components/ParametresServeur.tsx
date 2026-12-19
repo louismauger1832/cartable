@@ -11,9 +11,10 @@ import {
   type ResultatTest
 } from '../../../shared/serveur'
 import { EclatCarte } from './EclatCarte'
+import { CodeErreur } from './CodeErreur'
 import './serveur/serveur.css'
 
-type Retour = { ok: boolean; texte: string } | null
+type Retour = { ok: boolean; texte: string; code?: string } | null
 
 /**
  * Bloc « Serveur » de la page Paramètres (jalon J2) : adresse, jeton (chiffré par le principal, jamais relu ici),
@@ -41,7 +42,7 @@ export function ParametresServeur(): React.JSX.Element {
   const appliquer = (r: ResultatConfig | null, poser: (retour: Retour) => void, succes: string): boolean => {
     if (!r) return false
     setConfig(r.config)
-    poser(r.ok ? { ok: true, texte: succes } : { ok: false, texte: r.message })
+    poser(r.ok ? { ok: true, texte: succes } : { ok: false, texte: r.message, code: r.code })
     return r.ok
   }
 
@@ -120,7 +121,12 @@ export function ParametresServeur(): React.JSX.Element {
               Enregistrer
             </button>
           </div>
-          {retourAdresse && <span className={`sv-retour${retourAdresse.ok ? '' : ' erreur'}`}>{retourAdresse.texte}</span>}
+          {retourAdresse && (
+            <span className={`sv-retour${retourAdresse.ok ? '' : ' erreur'}`}>
+              {retourAdresse.texte}
+              <CodeErreur code={retourAdresse.code} />
+            </span>
+          )}
         </div>
 
         <div className="sv-champ-groupe">
@@ -159,9 +165,17 @@ export function ParametresServeur(): React.JSX.Element {
             )}
           </div>
           {config !== null && !config.chiffrementDisponible && (
-            <span className="sv-retour erreur">Chiffrement Windows indisponible : le jeton ne peut pas être enregistré.</span>
+            <span className="sv-retour erreur">
+              Chiffrement Windows indisponible : le jeton ne peut pas être enregistré.
+              <CodeErreur code="CAR-142" />
+            </span>
           )}
-          {retourJeton && <span className={`sv-retour${retourJeton.ok ? '' : ' erreur'}`}>{retourJeton.texte}</span>}
+          {retourJeton && (
+            <span className={`sv-retour${retourJeton.ok ? '' : ' erreur'}`}>
+              {retourJeton.texte}
+              <CodeErreur code={retourJeton.code} />
+            </span>
+          )}
         </div>
 
         <div className="sv-champ-groupe">
@@ -197,6 +211,7 @@ export function ParametresServeur(): React.JSX.Element {
                 <div className="sv-test-titre">
                   {test.titre}
                   {test.ms !== undefined && <span className="sv-test-ms"> · {formaterMs(test.ms)}</span>}
+                  <CodeErreur code={test.code} />
                 </div>
                 {test.detail && <div className="sv-test-detail">{test.detail}</div>}
               </div>

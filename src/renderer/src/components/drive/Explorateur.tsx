@@ -17,6 +17,8 @@ import {
 } from 'lucide-react'
 import type { ComponentType } from 'react'
 import { ESPACES_DRIVE, MIME_RACCOURCI_DRIVE, type EspaceDrive, type FichierDrive } from '../../../../shared/drive'
+import { codeGoogle } from '../../../../shared/codes'
+import { CodeErreur } from '../CodeErreur'
 import { IconeFichier, LIBELLES_TYPES } from './IconeFichier'
 import {
   NOMS_ESPACES,
@@ -279,17 +281,24 @@ export function Explorateur(): React.JSX.Element {
             <CloudOff size={15} strokeWidth={1.7} />
             <span>
               {erreur.titre} : dernière liste connue affichée.
+              <CodeErreur code={codeGoogle(erreur.code)} className="drive-code" />
             </span>
           </div>
         )}
         {liste && !liste.complet && (
           <div className="drive-bandeau" role="status">
-            <span>Ce dossier contient plus de 1 000 éléments : seuls les 1 000 premiers sont affichés. Utilise la recherche.</span>
+            <span>
+              Ce dossier contient plus de 1 000 éléments : seuls les 1 000 premiers sont affichés. Utilise la recherche.
+              <CodeErreur code="CAR-506" className="drive-code" />
+            </span>
           </div>
         )}
         {avis && (
           <div className="drive-bandeau" role="status">
-            <span>« {avis.nom} » ne s’ouvre pas dans le lecteur (téléchargement bloqué ou type non pris en charge).</span>
+            <span>
+              « {avis.nom} » ne s’ouvre pas dans le lecteur (téléchargement bloqué ou type non pris en charge).
+              <CodeErreur code="CAR-507" className="drive-code" />
+            </span>
             <button className="bouton" onClick={() => window.cartable.drive.ouvrirNavigateur(avis.id)}>
               <ExternalLink size={14} strokeWidth={1.8} /> Ouvrir dans le navigateur
             </button>
@@ -312,7 +321,10 @@ export function Explorateur(): React.JSX.Element {
             {!liste && !chargement && erreur && (
               <div className="drive-vide">
                 <CloudOff size={26} strokeWidth={1.6} />
-                <strong>{erreur.titre}</strong>
+                <strong>
+                  {erreur.titre}
+                  <CodeErreur code={codeGoogle(erreur.code)} className="drive-code" />
+                </strong>
                 {erreur.detail && <span>{erreur.detail}</span>}
                 <button className="bouton principal" onClick={actualiser}>
                   <RotateCw size={15} strokeWidth={1.8} /> Réessayer

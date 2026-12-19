@@ -11,7 +11,8 @@ import { FENETRE_TRIGO, grilleBalayage, zerosArbre, type Fenetre } from './racin
  * - domaine commun = Df ∩ Dg (conditions d'existence de l'arbre f − g, mêmes règles que l'étude) ;
  * - égalités = zéros de D (mêmes méthodes que les racines : exact si possible, sinon Brent, `\approx` en tête) ;
  * - inéquation = signe de D entre ses zéros et les bords / valeurs interdites du domaine commun.
- * Trois membres : seulement '=', points communs = zéros de f − g où h vaut aussi (tolérance relative).
+ * Plus de deux membres (J5c : autant qu'on veut) : seulement '=', points communs = zéros de f₀ − fⱼ (premier membre
+ * non identique à f₀) où tous les autres membres valent aussi f₀(x) (tolérance relative).
  * Ne lève jamais d'exception : tout imprévu devient `certain: false` + un échec 'equation' avec question Wolfram.
  */
 
@@ -78,40 +79,54 @@ function ensembleTex(I: IntervalleNum[]): string {
 }
 
 export function comparer(membres: Expression[], relation: Relation): Comparaison {
-  const textes = membres.map((m) => m?.texte ?? '?')
-  const question =
-    membres.length === 3
-      ? `solve ${textes[0]} = ${textes[1]} and ${textes[1]} = ${textes[2]} for x`
-      : `solve ${textes[0]} ${SYMBOLE[relation] ?? relation} ${textes[1] ?? '?'} for x`
+  let question = 'solve ? for x'
   try {
-    return comparerSansGarde(membres, relation, question)
+    const liste = Array.isArray(membres) ? membres : []
+    const textes = liste.map((m) => m?.texte ?? '?')
+    question =
+      liste.length >= 3
+        ? `solve ${textes
+            .slice(1)
+            .map((t, i) => `${textes[i]} = ${t}`)
+            .join(' and ')} for x`
+        : `solve ${textes[0] ?? '?'} ${SYMBOLE[relation] ?? relation} ${textes[1] ?? '?'} for x`
+    return comparerSansGarde(liste, relation, question)
   } catch {
     return vide(relation, 'Le calcul local a échoué sur cette équation.', question)
   }
 }
 
 function comparerSansGarde(membres: Expression[], relation: Relation, question: string): Comparaison {
-  if (membres.length !== 2 && membres.length !== 3)
-    return vide(relation, 'Il faut deux ou trois fonctions à comparer.', question)
-  if (membres.length === 3 && relation !== '=')
-    return vide(relation, 'Avec trois fonctions, seule l\'égalité f = g = h a un sens ici.', question)
+  if (membres.length < 2) return vide(relation, 'Il faut au moins deux fonctions à comparer.', question)
+  if (membres.length > 2 && relation !== '=')
+    return vide(relation, 'Une inéquation compare exactement deux fonctions : avec plus de deux, seule l\'égalité a un sens.', question)
   const arbres = membres.map((m) => arbreDe(m))
   if (arbres.some((a) => a === null))
     return vide(relation, 'Une des expressions n\'est pas reconnue par le moteur local.', question)
-  const [A, B, C] = arbres as Noeud[]
-  const [f, g, h] = membres.map((m) => m.evaluer)
+  const noeuds = arbres as Noeud[]
+  const fxs = membres.map((m) => m.evaluer)
+  const [A, B] = noeuds
+  const [f, g] = fxs
 
   const echecs: Echec[] = []
   const echec = (raison: string): void => {
     if (!echecs.some((e) => e.raison === raison)) echecs.push({ point: 'equation', raison, questionWolfram: question })
   }
 
-  // Paire dont on cherche les zéros : f − g, ou f − h si f ≡ g (trois membres).
+  // Paire dont on cherche les zéros : f₀ − f₁, ou f₀ − fⱼ (premier membre non identique à f₀) s'il y en a plus de deux.
   let dArbre = moins(paren(A), paren(B))
   let D = difference(f, g)
-  // Domaine commun de tous les membres : l'arbre f − g (− h) porte toutes les conditions d'existence.
-  const tousArbre = C ? moins(dArbre, paren(C)) : dArbre
-  const tous: Fx = C ? (x) => f(x) - g(x) - h(x) : D
+  // Domaine commun de tous les membres : l'arbre f₀ − f₁ − f₂ − … porte toutes les conditions d'existence.
+  let tousArbre = dArbre
+  for (let k = 2; k < noeuds.length; k++) tousArbre = moins(tousArbre, paren(noeuds[k]))
+  const tous: Fx =
+    fxs.length === 2
+      ? D
+      : (x) => {
+          let s = fxs[0](x)
+          for (let k = 1; k < fxs.length; k++) s -= fxs[k](x)
+          return s
+        }
   const trigo = contientTrigo(tousArbre)
   const fenetre: Fenetre = trigo ? FENETRE_TRIGO : null
   const dom = domaine(tousArbre, tous)
@@ -128,12 +143,14 @@ function comparerSansGarde(membres: Expression[], relation: Relation, question: 
   const nulleSi = (a: Expression, b: Expression, n: Noeud, d: Fx): { nulle: boolean; sure: boolean } =>
     memeTexte(a, b) ? { nulle: true, sure: true } : identiquementNulle(n, d, fenetre)
   let ident = nulleSi(membres[0], membres[1], dArbre, D)
-  if (C && ident.nulle) {
-    // f ≡ g : il reste f = h
-    dArbre = moins(paren(A), paren(C))
-    D = difference(f, h)
+  // f₀ ≡ fⱼ : on passe au membre suivant (la paire retenue est la première non identique).
+  let j = 1
+  while (ident.nulle && j + 1 < membres.length) {
+    j++
     if (!ident.sure) certain = false
-    ident = nulleSi(membres[0], membres[2], dArbre, D)
+    dArbre = moins(paren(A), paren(noeuds[j]))
+    D = difference(f, fxs[j])
+    ident = nulleSi(membres[0], membres[j], dArbre, D)
   }
   if (!ident.sure) {
     certain = false
@@ -165,13 +182,15 @@ function comparerSansGarde(membres: Expression[], relation: Relation, question: 
   z.valeurs.forEach((x, i) => {
     if (!dans(I, x)) return
     const yf = f(x)
-    const yg = g(x)
+    const yg = fxs[j](x)
     if (!Number.isFinite(yf) || !Number.isFinite(yg)) return
-    if (C) {
-      const yh = h(x)
-      // valeur approchée : tolérance relative plus large (x n'est connu qu'à ~1e-12 près)
-      const tol = z.tex[i].startsWith('\\approx') ? 1e-7 : 1e-9
-      if (!Number.isFinite(yh) || Math.abs(yh - yf) > tol * Math.max(1, Math.abs(yf), Math.abs(yh))) return
+    // Les autres membres doivent valoir aussi f₀(x) ; valeur approchée : tolérance relative plus large
+    // (x n'est connu qu'à ~1e-12 près).
+    const tol = z.tex[i].startsWith('\\approx') ? 1e-7 : 1e-9
+    for (let k = 1; k < fxs.length; k++) {
+      if (k === j) continue
+      const yk = fxs[k](x)
+      if (!Number.isFinite(yk) || Math.abs(yk - yf) > tol * Math.max(1, Math.abs(yf), Math.abs(yk))) return
     }
     points.push({ x, xTex: z.tex[i], y: nettoyer(yf) })
     texParX.push({ x, tex: z.tex[i] })

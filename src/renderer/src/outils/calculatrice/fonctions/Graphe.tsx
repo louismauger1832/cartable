@@ -12,6 +12,7 @@ import {
   facteurMolette,
   formaterGraduation,
   graduations,
+  intervalleAire,
   net,
   pasPourEchelle,
   placerEtiquette,
@@ -197,9 +198,11 @@ export function Graphe({ courbes, aire, suivie, equation }: Props): React.JSX.El
 
     // Aire hachurée de l'intégrale (sous les courbes).
     const d = donneesRef.current
-    if (d.aire && Number.isFinite(d.aire.a) && Number.isFinite(d.aire.b) && d.aire.a !== d.aire.b) {
+    // Borne infinie (J5c) : l'aire est rognée à la fenêtre visible (intervalleAire), sans trait pointillé à l'infini.
+    const morceau = d.aire ? intervalleAire(d.aire.a, d.aire.b, b.xMin, b.xMax) : null
+    if (d.aire && morceau) {
       const { f, a, b: bb, couleur } = d.aire
-      const contour = contourAire((x) => f.evaluer(x), Math.max(Math.min(a, bb), b.xMin - (b.xMax - b.xMin)), Math.min(Math.max(a, bb), b.xMax + (b.xMax - b.xMin)), v, l, h)
+      const contour = contourAire((x) => f.evaluer(x), morceau[0], morceau[1], v, l, h)
       let motif = motifsRef.current.get(couleur)
       if (motif === undefined) {
         motif = motifHachures(ctx, couleur, dpr)
@@ -219,6 +222,7 @@ export function Graphe({ courbes, aire, suivie, equation }: Props): React.JSX.El
       ctx.setLineDash([4, 4])
       ctx.lineWidth = 1
       for (const x of [a, bb]) {
+        if (!Number.isFinite(x)) continue
         const px = net(versEcranX(v, x, l), dpr)
         ctx.beginPath()
         ctx.moveTo(px, 0)

@@ -99,21 +99,28 @@ export function creerMoniteur(deps: DependancesMoniteur): Moniteur {
       suivant.erreurSansReponse = false
       suivant.derniereReponse = null
       suivant.dureeRequeteMs = null
+      suivant.codeErreur = null
+      suivant.avertissements = []
     } else if (evenement.type === 'hors_reseau') {
       suivant.erreur = 'ce PC n’est pas sur Tailscale'
       suivant.erreurSansReponse = false
+      suivant.codeErreur = 'CAR-131'
     } else if (resultat?.type === 'succes') {
       suivant.donnees = resultat.donnees
       suivant.derniereReponse = heure
       suivant.dureeRequeteMs = resultat.ms
       suivant.erreur = null
       suivant.erreurSansReponse = false
+      suivant.codeErreur = null
+      suivant.avertissements = resultat.ignores
     } else if (resultat?.type === 'refus') {
       suivant.erreur = `jeton refusé (HTTP ${resultat.code})`
       suivant.erreurSansReponse = false
+      suivant.codeErreur = 'CAR-130'
     } else if (resultat?.type === 'echec') {
       suivant.erreur = resultat.message
       suivant.erreurSansReponse = resultat.sansReponse
+      suivant.codeErreur = resultat.codeErreur
     }
 
     const decision = decisionNotification(dernierNotifiable, calcul.etat, {

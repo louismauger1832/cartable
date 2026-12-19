@@ -1,7 +1,9 @@
 import { useEffect, useState } from 'react'
 import { AlertTriangle, ExternalLink, MailSearch, Plug, RefreshCw } from 'lucide-react'
 import { BOITE_RECEPTION, type EtatGmail } from '../../../../shared/gmail'
+import { codeGoogle } from '../../../../shared/codes'
 import { EclatCarte } from '../EclatCarte'
+import { CodeErreur } from '../CodeErreur'
 import { ColonneDossiers, oublierDeplies } from './ColonneDossiers'
 import { LectureFil } from './LectureFil'
 import { ListeFils } from './ListeFils'
@@ -30,7 +32,10 @@ function NonConnecte(): React.JSX.Element {
         <span className="bloc-icone">
           <Plug size={18} />
         </span>
-        <h2 className="gm-connexion-titre">Connecte ton compte Google</h2>
+        <h2 className="gm-connexion-titre">
+          Connecte ton compte Google
+          <CodeErreur code="CAR-202" className="gm-code" />
+        </h2>
         <p className="gm-connexion-texte">Ta boîte Gmail s’affichera ici, avec tes dossiers de professeurs, dès que ton compte du lycée sera connecté.</p>
         <button type="button" className="bouton principal" onClick={() => window.cartable.gmail.allerConnecteurs()}>
           Paramètres → Connecteurs
@@ -89,7 +94,10 @@ function Boite({ etat }: { etat: EtatGmail }): React.JSX.Element {
       {etat.connexion === 'reconnexion' && (
         <div className="gm-bandeau">
           <AlertTriangle size={15} />
-          <span>Ta connexion Google a expiré : tu vois les mails gardés sur ce PC.</span>
+          <span>
+            Ta connexion Google a expiré : tu vois les mails gardés sur ce PC.
+            <CodeErreur code="CAR-503" className="gm-code" />
+          </span>
           <button type="button" className="gm-lien-bouton" onClick={() => window.cartable.gmail.allerConnecteurs()}>
             Reconnecter
           </button>
@@ -101,6 +109,7 @@ function Boite({ etat }: { etat: EtatGmail }): React.JSX.Element {
           <span>
             {etat.erreur.titre}
             {etat.erreur.detail ? ` — ${etat.erreur.detail}` : ''}
+            <CodeErreur code={codeGoogle(etat.erreur.code)} className="gm-code" />
           </span>
         </div>
       )}

@@ -8,6 +8,7 @@ import { brancherMagasin, ecrireFraction, lireFraction, useLecteur } from './mag
 import { useRecouvrement } from './recouvrement'
 import { useBarreDepliee, useEtatVue, useNonLusGmail } from './useGoogle'
 import './pdf.css'
+import { CodeErreur } from '../CodeErreur'
 
 const LecteurPdf = lazy(() => import('./LecteurPdf'))
 
@@ -58,7 +59,10 @@ function FondVue({ vue, etat, instantane }: { vue: VueWeb; etat: EtatVue; instan
     return (
       <div className="google-message">
         <WifiOff size={28} strokeWidth={1.6} className="google-message-icone" />
-        <h2 className="google-message-titre">Impossible d’afficher {NOMS[vue]}</h2>
+        <h2 className="google-message-titre">
+          Impossible d’afficher {NOMS[vue]}
+          <CodeErreur code="CAR-702" className="decale" />
+        </h2>
         <p className="google-message-texte">{etat.erreur ?? 'Le chargement a échoué.'}</p>
         <div className="google-message-actions">
           <button className="bouton principal" onClick={() => g.reessayer(vue)}>
@@ -72,7 +76,10 @@ function FondVue({ vue, etat, instantane }: { vue: VueWeb; etat: EtatVue; instan
     return (
       <div className="google-message">
         <ShieldAlert size={28} strokeWidth={1.6} className="google-message-icone" />
-        <h2 className="google-message-titre">Google refuse la connexion dans Cartable</h2>
+        <h2 className="google-message-titre">
+          Google refuse la connexion dans Cartable
+          <CodeErreur code="CAR-703" className="decale" />
+        </h2>
         <p className="google-message-texte">
           Google estime que ce navigateur n’est peut-être pas sécurisé. Tu peux te connecter dans ton navigateur habituel
           pour continuer à travailler, puis réessayer ici plus tard.

@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState, type RefObject } from 'react'
 import { ChevronDown, Download, ExternalLink, FileText, ImageOff, LoaderCircle, Mail, MailOpen, Paperclip, RotateCw, WifiOff } from 'lucide-react'
 import type { MessageLu, PieceJointe, ResultatLecture } from '../../../../shared/gmail'
+import { codeGoogle } from '../../../../shared/codes'
+import { CodeErreur } from '../CodeErreur'
 import { CorpsMail } from './CorpsMail'
 import { formaterDateComplete, formaterDateListe, formaterTaille, initiale, listePersonnes, teinteDe } from './format'
 
@@ -34,7 +36,12 @@ function PieceJointeVue({ messageId, piece }: { messageId: string; piece: PieceJ
       <button type="button" className="gm-pj-bouton" onClick={() => void agir('enregistrer')} disabled={occupe !== null} title="Enregistrer sur ce PC" aria-label={`Enregistrer ${piece.nom}`}>
         {occupe === 'enregistrer' ? <LoaderCircle size={15} className="gm-tourne" /> : <Download size={15} />}
       </button>
-      {message && <span className="gm-pj-erreur">{message}</span>}
+      {message && (
+        <span className="gm-pj-erreur">
+          {message}
+          <CodeErreur code="CAR-505" className="gm-code" />
+        </span>
+      )}
     </div>
   )
 }
@@ -155,7 +162,10 @@ export function LectureFil({ filId }: { filId: string }): React.JSX.Element {
     contenu = (
       <div className="gm-etat-vide">
         <WifiOff size={26} strokeWidth={1.6} />
-        <p className="gm-etat-titre">{resultat.erreur.titre}</p>
+        <p className="gm-etat-titre">
+          {resultat.erreur.titre}
+          <CodeErreur code={codeGoogle(resultat.erreur.code)} className="gm-code" />
+        </p>
         {resultat.erreur.detail && <p className="gm-etat-detail">{resultat.erreur.detail}</p>}
         <button type="button" className="bouton" onClick={() => setEssai((n) => n + 1)}>
           <RotateCw size={15} /> Réessayer

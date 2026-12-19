@@ -91,13 +91,67 @@ describe('trois membres', () => {
   it('inéquation à trois membres : refus lisible, sans exception', () => {
     const r = comparer([f('x'), f('x^2'), f('x^3')], '<')
     expect(r.certain).toBe(false)
-    expect(r.echecs[0].raison).toMatch(/trois fonctions/)
+    expect(r.echecs[0].raison).toMatch(/exactement deux fonctions/)
     expect(r.egalites.points).toEqual([])
   })
 
   it('nombre de membres invalide : refus sans exception', () => {
     expect(comparer([f('x')], '=').certain).toBe(false)
+    expect(comparer([f('x')], '=').echecs[0].raison).toMatch(/au moins deux/)
     expect(comparer([], '=').echecs.length).toBe(1)
+    expect(comparer(null as unknown as Expression[], '=').certain).toBe(false)
+  })
+})
+
+describe('quatre membres et plus (J5c)', () => {
+  const cmpN = (rel: Relation, ...s: string[]): Comparaison => comparer(s.map(f), rel)
+
+  it('x = x² = x³ = x⁴ : 0 et 1', () => {
+    const r = cmpN('=', 'x', 'x^2', 'x^3', 'x^4')
+    expect(r.egalites.points).toEqual([
+      { x: 0, xTex: '0', y: 0 },
+      { x: 1, xTex: '1', y: 1 }
+    ])
+    expect(r.tex).toBe('S = \\left\\{0 ; 1\\right\\}')
+    expect(r.certain).toBe(true)
+  })
+
+  it('x² = 4 = |2x| = x + 2 : seul 2 convient à tous', () => {
+    expect(xs(cmpN('=', 'x^2', '4', '|2x|', 'x+2'))).toEqual([2])
+  })
+
+  it('un membre en trop exclut tout : x² = x = x³ = x + 5 → ∅', () => {
+    const r = cmpN('=', 'x^2', 'x', 'x^3', 'x+5')
+    expect(r.egalites.points).toEqual([])
+    expect(r.tex).toBe('S = \\emptyset')
+  })
+
+  it('f₀ ≡ f₁ ≡ f₂ : on passe au quatrième membre', () => {
+    expect(xs(cmpN('=', 'x^2', 'x*x', 'x^2', '9'))).toEqual([-3, 3])
+  })
+
+  it('quatre membres identiques : S = domaine commun', () => {
+    const r = cmpN('=', 'ln(x)', 'ln(x)', 'ln(x)', 'ln(x)')
+    expect(r.tex).toBe('S = \\left]0 ; +\\infty\\right[')
+  })
+
+  it('domaine commun : 1/x exclut 0 de x = x² = x³ = 1/x… (ici x³ = x : −1, 0, 1, mais 1/x)', () => {
+    expect(xs(cmpN('=', 'x^3', 'x', '1/x', 'x^5'))).toEqual([-1, 1])
+  })
+
+  it('cinq membres approchés : eˣ = x + 2 = exp(x) = e^x = x + 2', () => {
+    const r = cmpN('=', 'e^x', 'x+2', 'exp(x)', 'e^x', 'x+2')
+    expect(r.egalites.points.length).toBe(2)
+    expect(r.certain).toBe(false)
+    expect(r.echecs[0].questionWolfram).toBe(
+      'solve exp(x) = x + 2 and x + 2 = exp(x) and exp(x) = exp(x) and exp(x) = x + 2 for x'
+    )
+  })
+
+  it('inéquation à quatre membres : refus lisible', () => {
+    const r = cmpN('<=', 'x', 'x^2', 'x^3', 'x^4')
+    expect(r.certain).toBe(false)
+    expect(r.echecs[0].raison).toMatch(/exactement deux fonctions/)
   })
 })
 

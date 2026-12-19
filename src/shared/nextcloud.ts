@@ -140,6 +140,8 @@ export interface ResultatTestNextcloud {
   titre: string
   detail?: string
   ms?: number
+  /** Code stable du résultat (`CAR-3xx`), J5c. */
+  code?: string
 }
 
 // ---------- Filets de sécurité du serveur ----------

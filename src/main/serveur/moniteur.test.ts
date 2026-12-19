@@ -22,7 +22,7 @@ function banc(config: Partial<ConfigMoniteur> = {}) {
     surTailnet: () => etat.tailnet,
     interroger: async () => {
       etat.appels++
-      return etat.reponses.shift() ?? { type: 'echec', message: 'pas de réponse', sansReponse: true, ms: 0 }
+      return etat.reponses.shift() ?? { type: 'echec', message: 'pas de réponse', sansReponse: true, codeErreur: 'CAR-115', ms: 0 }
     },
     publier: (i) => etat.publies.push(i),
     notifier: (n) => etat.notifs.push(n),
@@ -31,11 +31,11 @@ function banc(config: Partial<ConfigMoniteur> = {}) {
   return { etat, moniteur }
 }
 
-const succes = (donnees: ReponseCartable): ResultatRequete => ({ type: 'succes', donnees, ms: 42 })
-const echec: ResultatRequete = { type: 'echec', message: 'délai de 5 s dépassé', sansReponse: true, ms: 5000 }
-const http500: ResultatRequete = { type: 'echec', message: 'réponse HTTP 500', sansReponse: false, code: 500, ms: 8 }
-const illisible: ResultatRequete = { type: 'echec', message: 'réponse illisible (JSON mal formé)', sansReponse: false, code: 200, ms: 8 }
-const refusee: ResultatRequete = { type: 'echec', message: 'connexion refusée', sansReponse: true, ms: 2 }
+const succes = (donnees: ReponseCartable): ResultatRequete => ({ type: 'succes', donnees, ms: 42, ignores: [], corrections: [] })
+const echec: ResultatRequete = { type: 'echec', message: 'délai de 5 s dépassé', sansReponse: true, codeErreur: 'CAR-110', ms: 5000 }
+const http500: ResultatRequete = { type: 'echec', message: 'réponse HTTP 500', sansReponse: false, code: 500, codeErreur: 'CAR-120', ms: 8 }
+const illisible: ResultatRequete = { type: 'echec', message: 'réponse illisible (JSON mal formé)', sansReponse: false, code: 200, codeErreur: 'CAR-122', ms: 8 }
+const refusee: ResultatRequete = { type: 'echec', message: 'connexion refusée', sansReponse: true, codeErreur: 'CAR-111', ms: 2 }
 
 describe('moniteur', () => {
   it('non configuré : « inconnu » sans interroger', async () => {
@@ -177,5 +177,22 @@ describe('moniteur', () => {
     moniteur.replanifier()
     await promesse
     expect(moniteur.instantane().frequenceS).toBe(60)
+  })
+
+  it('codes (J5c) : cause du dernier échec gardée, effacée par une réussite ; avertissements de la réponse transmis', async () => {
+    const { etat, moniteur } = banc()
+    etat.reponses.push(http500)
+    let i = await moniteur.verifier()
+    expect(i.codeErreur).toBe('CAR-120')
+    etat.reponses.push({ type: 'succes', donnees: ok, ms: 3, ignores: ['sites[4].pastille : texte attendu (null), rendue inconnue'], corrections: ['systeme.cpu'] })
+    i = await moniteur.verifier()
+    expect(i.codeErreur).toBeNull()
+    expect(i.avertissements).toEqual(['sites[4].pastille : texte attendu (null), rendue inconnue'])
+    etat.reponses.push({ type: 'refus', code: 401, ms: 1 })
+    i = await moniteur.verifier()
+    expect(i.codeErreur).toBe('CAR-130')
+    etat.tailnet = false
+    i = await moniteur.verifier()
+    expect(i.codeErreur).toBe('CAR-131')
   })
 })

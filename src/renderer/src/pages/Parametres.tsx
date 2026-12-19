@@ -3,6 +3,7 @@ import { motion } from 'motion/react'
 import { CheckCircle2, Download, History, Info, LoaderCircle, MousePointer2, RefreshCw, RotateCw, CloudOff, Wrench } from 'lucide-react'
 import { curseurActif, type EtatMaj, type InfosApp, type Reglages } from '../../../shared/types'
 import { Interrupteur } from '../components/Interrupteur'
+import { CodeErreur } from '../components/CodeErreur'
 import { EclatCarte } from '../components/EclatCarte'
 import { Connecteurs } from '../components/connecteurs/Connecteurs'
 import { JournalChangements } from '../components/JournalChangements'
@@ -127,7 +128,10 @@ export function Parametres({ reglages, ecrireReglages, mouvementReduit }: Props)
           <div className="maj-etat" aria-live="polite">
             {d.icone}
             <div>
-              <div className="maj-etat-titre">{d.titre}</div>
+              <div className="maj-etat-titre">
+                {d.titre}
+                {maj.phase === 'erreur' && <CodeErreur code="CAR-600" className="decale" />}
+              </div>
               {d.detail && <div className="maj-etat-detail">{d.detail}</div>}
             </div>
           </div>

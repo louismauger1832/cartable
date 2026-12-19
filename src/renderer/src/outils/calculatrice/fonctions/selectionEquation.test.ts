@@ -12,8 +12,12 @@ import {
   libelleMembres,
   marquesDe,
   membresDe,
+  memeCible,
   messageMembres,
+  oublier,
+  proposeesDe,
   selectionActive,
+  type FonctionEquation,
   type Selection,
   texteSansPoint,
   relationPermise,
@@ -33,110 +37,153 @@ function expr(t: string): Expression {
   return l.f
 }
 
-/** Sélection avec les fonctions de rangs donnés allumées. */
-const sel = (rangs: number[], relation: Relation | null = null): Selection => ({
-  allumees: [0, 1, 2].map((i) => rangs.includes(i)) as unknown as Selection['allumees'],
-  relation
-})
-const FG = (r: Relation): Selection => sel([0, 1], r)
+/** Sélection avec les fonctions nommées allumées. */
+const sel = (noms: string[], relation: Relation | null = null): Selection => ({ allumees: noms, relation })
+const FG = (r: Relation): Selection => sel(['f', 'g'], r)
+
+/** Fonctions vues par le sélecteur (toutes lues par défaut). */
+const fonctions = (etats: EtatMembre[], fs: Array<Expression | null> = etats.map(() => null), noms: string[] = NOMS): FonctionEquation[] =>
+  etats.map((etat, i) => ({ nom: noms[i], etat, f: fs[i] ?? null }))
 
 const intervalle = (de: Intervalle['de'], a: Intervalle['a'], deInclus = false, aInclus = false): Intervalle => ({ de, a, deInclus, aInclus })
 
-describe('sélecteur (v3 : f, g, h à bascule)', () => {
-  it('rien par défaut, aucune aide', () => {
-    expect(SELECTION_VIDE).toEqual({ allumees: [false, false, false], relation: null })
-    expect(membresDe(SELECTION_VIDE)).toBeNull()
-    expect(selectionActive(SELECTION_VIDE)).toBe(false)
-    expect(aideSelecteur(SELECTION_VIDE)).toBeNull()
-    expect(cibleEquation(SELECTION_VIDE, ['ok', 'ok', 'ok'], [null, null, null], NOMS)).toBeNull()
+describe('sélecteur (v4 : un bouton par fonction définie)', () => {
+  it('rien par défaut, aucune aide avec deux fonctions', () => {
+    expect(SELECTION_VIDE).toEqual({ allumees: [], relation: null })
+    expect(membresDe(SELECTION_VIDE, NOMS)).toBeNull()
+    expect(selectionActive(SELECTION_VIDE, NOMS)).toBe(false)
+    expect(aideSelecteur(SELECTION_VIDE, NOMS)).toBeNull()
+    expect(cibleEquation(SELECTION_VIDE, fonctions(['ok', 'ok', 'ok']))).toBeNull()
   })
 
-  it('membres pris dans l’ordre f, g, h parmi les fonctions allumées', () => {
-    expect(membresDe(sel([0, 1]))).toBe('fg')
-    expect(membresDe(sel([0, 2]))).toBe('fh')
-    expect(membresDe(sel([1, 2]))).toBe('gh')
-    expect(membresDe(sel([0, 1, 2]))).toBe('fgh')
+  it('une seule fonction définie : aide pour en ajouter une deuxième', () => {
+    expect(aideSelecteur(SELECTION_VIDE, ['f'])).toBe('Ajoute et saisis une deuxième fonction pour écrire une équation ou une inéquation.')
+  })
+
+  it('seules les fonctions non vides sont proposées, dans l’ordre de la liste', () => {
+    expect(proposeesDe(fonctions(['ok', 'vide', 'erreur']))).toEqual(['f', 'h'])
+  })
+
+  it('membres pris dans l’ordre de la liste parmi les fonctions allumées', () => {
+    expect(membresDe(sel(['f', 'g']), NOMS)).toEqual(['f', 'g'])
+    expect(membresDe(sel(['h', 'f']), NOMS)).toEqual(['f', 'h'])
+    expect(membresDe(sel(['f', 'g', 'h']), NOMS)).toEqual(['f', 'g', 'h'])
     // L'ordre d'allumage ne compte pas : h puis f donne f et h.
-    expect(membresDe(basculer(basculer(SELECTION_VIDE, 2), 0))).toBe('fh')
+    expect(membresDe(basculer(basculer(SELECTION_VIDE, 'h', NOMS), 'f', NOMS), NOMS)).toEqual(['f', 'h'])
+    // Une fonction allumée mais plus proposée (vidée) ne compte pas.
+    expect(membresDe(sel(['f', 'g']), ['f', 'h'])).toBeNull()
+  })
+
+  it('autant de fonctions que la liste en compte : cinq membres', () => {
+    const noms = ['f', 'g', 'h', 'k', 'p']
+    expect(membresDe(sel(['p', 'k', 'h', 'g', 'f']), noms)).toEqual(noms)
   })
 
   it('0 ou 1 fonction allumée : pas de calcul, message court', () => {
-    const aide = 'Choisis deux fonctions (ou trois pour f = g = h).'
-    expect(aideSelecteur(sel([1]))).toBe(aide)
-    expect(aideSelecteur(sel([], '<'))).toBe(aide)
-    expect(aideSelecteur(sel([2], '='))).toBe(aide)
-    expect(cibleEquation(sel([0], '='), ['ok', 'ok', 'ok'], [expr('x'), expr('x'), expr('x')], NOMS)).toBeNull()
-    expect(aideSelecteur(sel([0, 1]))).toBe('Choisis =, <, ≤, > ou ≥.')
-    expect(aideSelecteur(sel([0, 1], '<='))).toBeNull()
+    const aide = 'Choisis deux fonctions (ou plus pour une égalité).'
+    expect(aideSelecteur(sel(['g']), NOMS)).toBe(aide)
+    expect(aideSelecteur(sel([], '<'), NOMS)).toBe(aide)
+    expect(aideSelecteur(sel(['h'], '='), NOMS)).toBe(aide)
+    const x = expr('x')
+    expect(cibleEquation(sel(['f'], '='), fonctions(['ok', 'ok', 'ok'], [x, x, x]))).toBeNull()
+    expect(aideSelecteur(sel(['f', 'g']), NOMS)).toBe('Choisis =, <, ≤, > ou ≥.')
+    expect(aideSelecteur(sel(['f', 'g', 'h']), NOMS)).toBe('Choisis = (seule relation possible dès trois fonctions).')
+    expect(aideSelecteur(sel(['f', 'g'], '<='), NOMS)).toBeNull()
   })
 
   it('basculer allume puis éteint', () => {
-    const s = basculer(SELECTION_VIDE, 1)
-    expect(s).toEqual({ allumees: [false, true, false], relation: null })
-    expect(basculer(s, 1)).toEqual(SELECTION_VIDE)
+    const s = basculer(SELECTION_VIDE, 'g', NOMS)
+    expect(s).toEqual({ allumees: ['g'], relation: null })
+    expect(basculer(s, 'g', NOMS)).toEqual(SELECTION_VIDE)
   })
 
-  it('toutes les relations pour deux membres, seulement « = » pour trois', () => {
-    for (const r of ['=', '<', '<=', '>', '>='] as const) expect(relationPermise('fg', r)).toBe(true)
-    expect(relationPermise('fgh', '=')).toBe(true)
-    for (const r of ['<', '<=', '>', '>='] as const) expect(relationPermise('fgh', r)).toBe(false)
+  it('toutes les relations pour deux membres, seulement « = » dès trois', () => {
+    for (const r of ['=', '<', '<=', '>', '>='] as const) expect(relationPermise(2, r)).toBe(true)
+    for (const n of [3, 4, 7]) {
+      expect(relationPermise(n, '=')).toBe(true)
+      for (const r of ['<', '<=', '>', '>='] as const) expect(relationPermise(n, r)).toBe(false)
+    }
   })
 
   it('choisir puis rechoisir la relation la retire', () => {
-    const r = choisirRelation(sel([0, 1]), '<')
+    const r = choisirRelation(sel(['f', 'g']), '<', NOMS)
     expect(r).toEqual(FG('<'))
-    expect(choisirRelation(r, '<').relation).toBeNull()
+    expect(choisirRelation(r, '<', NOMS).relation).toBeNull()
   })
 
-  it('allumer la troisième ramène une inéquation à « = » ; une inéquation est refusée pour trois', () => {
-    const s = basculer(sel([0, 1], '<='), 2)
-    expect(s).toEqual({ allumees: [true, true, true], relation: '=' })
-    expect(choisirRelation(s, '>')).toBe(s)
+  it('allumer la troisième ramène une inéquation à « = » ; une inéquation est refusée dès trois', () => {
+    const s = basculer(sel(['f', 'g'], '<='), 'h', NOMS)
+    expect(s).toEqual({ allumees: ['f', 'g', 'h'], relation: '=' })
+    expect(choisirRelation(s, '>', NOMS)).toBe(s)
     // Éteindre l'une des trois garde « = ».
-    expect(basculer(s, 0)).toEqual({ allumees: [false, true, true], relation: '=' })
+    expect(basculer(s, 'f', NOMS)).toEqual({ allumees: ['g', 'h'], relation: '=' })
+  })
+
+  it('oublier une fonction supprimée', () => {
+    expect(oublier(sel(['f', 'g'], '<'), 'g')).toEqual(sel(['f'], '<'))
+    const s = sel(['f'])
+    expect(oublier(s, 'k')).toBe(s)
   })
 
   it('cible : membres et expressions dans l’ordre', () => {
     const [a, b, c] = [expr('x'), expr('x^2'), expr('x^3')]
-    const cible = cibleEquation(sel([2, 0], '>'), ['ok', 'ok', 'ok'], [a, b, c], NOMS)!
-    expect(cible.membres).toBe('fh')
+    const cible = cibleEquation(sel(['h', 'f'], '>'), fonctions(['ok', 'ok', 'ok'], [a, b, c]))!
+    expect(cible.membres).toEqual(['f', 'h'])
     expect(cible.fs).toEqual([a, c])
     expect(cible.message).toBeNull()
   })
 
+  it('cible à quatre membres pour « = »', () => {
+    const fs = ['x', 'x^2', 'x^3', 'x^4'].map(expr)
+    const cible = cibleEquation(sel(['f', 'g', 'h', 'k'], '='), fonctions(['ok', 'ok', 'ok', 'ok'], fs, ['f', 'g', 'h', 'k']))!
+    expect(cible.membres).toEqual(['f', 'g', 'h', 'k'])
+    expect(cible.fs).toEqual(fs)
+  })
+
+  it('même cible : identité gardée si rien d’utile ne change', () => {
+    const [a, b] = [expr('x'), expr('x^2')]
+    const c1 = cibleEquation(FG('='), fonctions(['ok', 'ok', 'vide'], [a, b, null]))
+    const c2 = cibleEquation(FG('='), fonctions(['ok', 'ok', 'ok'], [a, b, expr('x^3')]))
+    expect(memeCible(c1, c2)).toBe(true)
+    const c3 = cibleEquation(FG('='), fonctions(['ok', 'ok', 'vide'], [a, expr('x^3'), null]))
+    expect(memeCible(c1, c3)).toBe(false)
+    expect(memeCible(c1, cibleEquation(FG('<'), fonctions(['ok', 'ok', 'vide'], [a, b, null])))).toBe(false)
+    expect(memeCible(null, null)).toBe(true)
+    expect(memeCible(c1, null)).toBe(false)
+  })
+
   it('libellés et LaTeX de l’équation', () => {
-    expect(libelleMembres('gh', NOMS)).toBe('g et h')
-    expect(libelleMembres('fgh', NOMS)).toBe('f, g et h')
-    expect(texEquation('fg', '<=', NOMS)).toBe('f(x) \\leq g(x)')
-    expect(texEquation('fh', '>', NOMS)).toBe('f(x) > h(x)')
-    expect(texEquation('fgh', '=', NOMS)).toBe('f(x) = g(x) = h(x)')
+    expect(libelleMembres(['g', 'h'])).toBe('g et h')
+    expect(libelleMembres(['f', 'g', 'h'])).toBe('f, g et h')
+    expect(texEquation(['f', 'g'], '<=')).toBe('f(x) \\leq g(x)')
+    expect(texEquation(['f', 'h'], '>')).toBe('f(x) > h(x)')
+    expect(texEquation(['f', 'g', 'h', 'k'], '=')).toBe('f(x) = g(x) = h(x) = k(x)')
   })
 })
 
 describe('membres absents ou illisibles', () => {
   it('messages clairs', () => {
-    expect(messageMembres('fg', ['ok', 'vide', 'ok'], NOMS)).toBe('Saisis g pour résoudre f et g.')
-    expect(messageMembres('fgh', ['ok', 'vide', 'vide'], NOMS)).toBe('Saisis g et h pour résoudre f, g et h.')
-    expect(messageMembres('fh', ['erreur', 'ok', 'ok'], NOMS)).toBe('f est illisible : corrige la saisie.')
-    expect(messageMembres('gh', ['ok', 'erreur', 'erreur'], NOMS)).toBe('g et h sont illisibles : corrige la saisie.')
-    expect(messageMembres('fg', ['ok', 'ok', 'vide'], NOMS)).toBeNull()
+    expect(messageMembres(['f', 'g'], ['ok', 'vide'])).toBe('Saisis g pour résoudre f et g.')
+    expect(messageMembres(['f', 'g', 'h'], ['ok', 'vide', 'vide'])).toBe('Saisis g et h pour résoudre f, g et h.')
+    expect(messageMembres(['f', 'h'], ['erreur', 'ok'])).toBe('f est illisible : corrige la saisie.')
+    expect(messageMembres(['g', 'h'], ['erreur', 'erreur'])).toBe('g et h sont illisibles : corrige la saisie.')
+    expect(messageMembres(['f', 'g'], ['ok', 'ok'])).toBeNull()
   })
 
   it('la cible porte le message et résoudre ne lance pas le moteur', () => {
-    const etats: EtatMembre[] = ['ok', 'vide', 'ok']
-    const c = cibleEquation(FG('='), etats, [expr('x'), null, null], NOMS)
+    const c = cibleEquation(FG('='), fonctions(['ok', 'erreur', 'ok'], [expr('x'), null, null]))
     expect(c).not.toBeNull()
     let appels = 0
     const r = resoudre(c!, () => {
       appels++
       throw new Error('ne doit pas être appelé')
     }, messageErreur)
-    expect(r).toEqual({ etat: 'membres', message: 'Saisis g pour résoudre f et g.' })
+    expect(r).toEqual({ etat: 'membres', message: 'g est illisible : corrige la saisie.' })
     expect(appels).toBe(0)
   })
 
   it('un moteur qui lève donne une panne lisible, jamais d’exception', () => {
-    const c = cibleEquation(FG('<'), ['ok', 'ok', 'vide'], [expr('x'), expr('x^2'), null], NOMS)!
+    const c = cibleEquation(FG('<'), fonctions(['ok', 'ok', 'vide'], [expr('x'), expr('x^2'), null]))!
     const r = resoudre(c, () => {
       throw new Error('comparer : à écrire')
     }, messageErreur)
@@ -148,7 +195,7 @@ describe('membres absents ou illisibles', () => {
 
 describe('ensemble solution (avec le moteur)', () => {
   const resultat = (a: string, b: string, rel: '=' | '<' | '<=' | '>' | '>='): Comparaison => {
-    const c = cibleEquation(FG(rel), ['ok', 'ok', 'vide'], [expr(a), expr(b), null], NOMS)!
+    const c = cibleEquation(FG(rel), fonctions(['ok', 'ok', 'vide'], [expr(a), expr(b), null]))!
     const r = resoudre(c, comparer, messageErreur)
     if (r.etat !== 'ok') throw new Error(`résultat inattendu : ${JSON.stringify(r)}`)
     return r.c
@@ -177,7 +224,7 @@ describe('ensemble solution (avec le moteur)', () => {
 
 describe('verdict v1 (E1, E2)', () => {
   const resultat = (a: string, b: string, rel: '=' | '<' | '<=' | '>' | '>='): Comparaison => {
-    const c = cibleEquation(FG(rel), ['ok', 'ok', 'vide'], [expr(a), expr(b), null], NOMS)!
+    const c = cibleEquation(FG(rel), fonctions(['ok', 'ok', 'vide'], [expr(a), expr(b), null]))!
     const r = resoudre(c, comparer, messageErreur)
     if (r.etat !== 'ok') throw new Error(`résultat inattendu : ${JSON.stringify(r)}`)
     return r.c

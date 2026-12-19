@@ -759,3 +759,8 @@
     animation-duration: 3s;
   }
 }
+
+/* Codes d'état (J5c) */
+.gm-code {
+  margin-left: 8px;
+}

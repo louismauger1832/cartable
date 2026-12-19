@@ -10,7 +10,9 @@ import {
   type Evaluation,
   type PeriodeAgenda
 } from '../../../../shared/agenda'
+import { codeGoogle } from '../../../../shared/codes'
 import { EclatCarte } from '../EclatCarte'
+import { CodeErreur } from '../CodeErreur'
 import { construireJours, deplacer, enSemaines, horaire, periodeVue, type ElementJour, type Vue } from './grille'
 
 interface Props {
@@ -128,7 +130,10 @@ export function Calendrier({ etat, aujourdhui, surChoixEvaluation }: Props): Rea
       </div>
       {chargement && <p className="ag-hors-ligne ag-chargement">Chargement de la période…</p>}
       {periodeHors?.horsLigne && (
-        <p className="ag-hors-ligne">{periodeHors.erreur?.titre ?? 'Hors ligne'} : cette période n’est peut-être pas complète.</p>
+        <p className="ag-hors-ligne">
+          {periodeHors.erreur?.titre ?? 'Hors ligne'} : cette période n’est peut-être pas complète.
+          <CodeErreur code={periodeHors.erreur ? codeGoogle(periodeHors.erreur.code) : 'CAR-500'} className="ag-code" />
+        </p>
       )}
 
       <motion.div

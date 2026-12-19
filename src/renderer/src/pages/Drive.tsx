@@ -1,5 +1,7 @@
 import { HardDrive, LoaderCircle, Plug } from 'lucide-react'
 import type { EtatGoogle } from '../../../shared/connecteurs'
+import { codeEtatGoogle } from '../../../shared/codes'
+import { CodeErreur } from '../components/CodeErreur'
 import { LecteurIntegre } from '../components/pdf/LecteurIntegre'
 import { Explorateur } from '../components/drive/Explorateur'
 import { alignerMemoire, useEtatGoogle } from '../components/drive/useDrive'
@@ -11,7 +13,10 @@ function NonConnecte({ etat }: { etat: EtatGoogle }): React.JSX.Element {
   return (
     <div className="drive-non-connecte">
       <div className="drive-non-connecte-icone">{enCours ? <LoaderCircle size={28} className="tourne" /> : <HardDrive size={28} strokeWidth={1.6} />}</div>
-      <h2>{enCours ? 'Connexion à Google en cours…' : 'Connecte ton compte Google'}</h2>
+      <h2>
+        {enCours ? 'Connexion à Google en cours…' : 'Connecte ton compte Google'}
+        <CodeErreur code={codeEtatGoogle(etat)} className="drive-code" />
+      </h2>
       <p>
         {enCours
           ? 'Termine la connexion dans ton navigateur, puis reviens ici.'

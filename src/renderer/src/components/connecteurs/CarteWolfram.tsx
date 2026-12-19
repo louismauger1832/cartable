@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { CircleAlert, CircleCheck, ExternalLink, KeyRound, LoaderCircle, PlugZap, Save, Sigma, Trash2 } from 'lucide-react'
 import type { EtatWolfram } from '../../../../shared/wolfram'
 import { EclatCarte } from '../EclatCarte'
+import { CodeErreur } from '../CodeErreur'
 import './wolfram.css'
 
 /** Page d'inscription développeur de Wolfram (AppID gratuit), ouverte dans le navigateur par le gestionnaire de fenêtres. */
@@ -11,14 +12,17 @@ const SEUIL_AVERTISSEMENT = 1800
 /** Même forme que validerCle (src/main/wolfram/requete.ts) : le principal revérifie. */
 const FORME_CLE = /^[A-Za-z0-9][A-Za-z0-9-]{5,63}$/
 
-type Avis = { ok: boolean; titre: string; detail?: string }
+type Avis = { ok: boolean; titre: string; detail?: string; code?: string }
 
-function Message({ ok, titre, detail }: Avis): React.JSX.Element {
+function Message({ ok, titre, detail, code }: Avis): React.JSX.Element {
   return (
     <div className={`cx-message${ok ? ' ok' : ' erreur'}`} role="status">
       {ok ? <CircleCheck size={16} className="cx-message-icone" /> : <CircleAlert size={16} className="cx-message-icone" />}
       <div>
-        <div className="cx-message-titre">{titre}</div>
+        <div className="cx-message-titre">
+          {titre}
+          <CodeErreur code={code} />
+        </div>
         {detail && <div className="cx-message-detail">{detail}</div>}
       </div>
     </div>
@@ -64,7 +68,9 @@ export function CarteWolfram(): React.JSX.Element {
     try {
       setRetour(await action())
     } catch (e) {
-      setRetour({ ok: false, titre: messageErreur(e) })
+      const message = messageErreur(e)
+      // Erreurs levées par le principal à l'enregistrement : clé mal formée ou chiffrement indisponible.
+      setRetour({ ok: false, titre: message, code: /chiffr/i.test(message) ? 'CAR-404' : /cl[ée]/i.test(message) ? 'CAR-405' : undefined })
     } finally {
       setOccupe(null)
     }
@@ -75,25 +81,25 @@ export function CarteWolfram(): React.JSX.Element {
 
   const enregistrer = (): Promise<void> =>
     faire('autre', async () => {
-      if (!formeOk) return { ok: false, titre: 'Clé mal formée', detail: 'Un AppID Wolfram ne contient que des lettres, des chiffres et des tirets (ex. ABC123-DEF456GHIJ).' }
+      if (!formeOk) return { ok: false, code: 'CAR-405', titre: 'Clé mal formée', detail: 'Un AppID Wolfram ne contient que des lettres, des chiffres et des tirets (ex. ABC123-DEF456GHIJ).' }
       const e = await api.enregistrer(saisie)
       if (!e) return null
       setEtat(e)
       setCle('')
       setRemplacer(false)
-      return { ok: true, titre: 'Clé enregistrée, chiffrée sur ce PC.', detail: 'Clique sur « Tester » pour vérifier que Wolfram|Alpha l’accepte.' }
+      return { ok: true, code: 'CAR-400', titre: 'Clé enregistrée, chiffrée sur ce PC.', detail: 'Clique sur « Tester » pour vérifier que Wolfram|Alpha l’accepte.' }
     })
   const tester = (): Promise<void> =>
     faire('test', async () => {
       const r = await api.tester()
-      return r && { ok: r.ok, titre: r.titre, detail: r.detail }
+      return r && { ok: r.ok, titre: r.titre, detail: r.detail, code: r.code }
     })
   const oublier = (): Promise<void> =>
     faire('autre', async () => {
       const e = await api.oublier()
       if (!e) return null
       setEtat(e)
-      return { ok: true, titre: 'Clé effacée de ce PC.' }
+      return { ok: true, titre: 'Clé effacée de ce PC.', code: 'CAR-401' }
     })
 
   const configure = etat?.configure ?? false
@@ -119,6 +125,7 @@ export function CarteWolfram(): React.JSX.Element {
           <span className={`cx-statut ${configure ? (epuise ? 'erreur' : 'connecte') : 'non_configure'}`}>
             <span className="cx-statut-point" />
             {configure ? (epuise ? 'Limite du mois atteinte' : 'Configuré') : 'Non configuré'}
+            <CodeErreur code={configure ? (epuise ? 'CAR-402' : proche ? 'CAR-403' : 'CAR-400') : 'CAR-401'} />
           </span>
         )}
       </div>
@@ -175,16 +182,17 @@ export function CarteWolfram(): React.JSX.Element {
         </div>
       )}
 
-      {sansChiffrement && <Message ok={false} titre="Chiffrement Windows indisponible" detail="La clé ne peut pas être gardée sur ce PC." />}
+      {sansChiffrement && <Message ok={false} titre="Chiffrement Windows indisponible" detail="La clé ne peut pas être gardée sur ce PC." code="CAR-404" />}
       {configure && epuise && (
         <Message
           ok={false}
+          code="CAR-402"
           titre="Les questions gratuites du mois sont épuisées"
           detail="Cartable n’envoie plus rien à Wolfram|Alpha jusqu’au mois prochain. Le lien de chaque question reste utilisable dans le navigateur."
         />
       )}
       {configure && proche && (
-        <Message ok={false} titre={`Plus que ${nombre(limite - n)} questions ce mois-ci`} detail="Garde Wolfram|Alpha pour ce que la calculatrice ne sait pas faire." />
+        <Message ok={false} code="CAR-403" titre={`Plus que ${nombre(limite - n)} questions ce mois-ci`} detail="Garde Wolfram|Alpha pour ce que la calculatrice ne sait pas faire." />
       )}
       {retour && <Message {...retour} />}
 

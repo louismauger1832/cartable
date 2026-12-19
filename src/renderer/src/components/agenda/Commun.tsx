@@ -1,5 +1,7 @@
 import { CalendarCheck, CircleAlert, CircleCheck, RefreshCw } from 'lucide-react'
 import { depuisQuand, libelleEcheance, type ConnexionAgenda, type EtatAgenda } from '../../../../shared/agenda'
+import { codeGoogle } from '../../../../shared/codes'
+import { CodeErreur } from '../CodeErreur'
 
 /** Pièces communes à l'onglet Agenda et à l'Accueil (J3b-2 C). */
 
@@ -11,7 +13,10 @@ export function EtatConnexion({ connexion }: { connexion: ConnexionAgenda }): Re
       <div className="ag-connexion-icone">
         <CalendarCheck size={26} strokeWidth={1.7} />
       </div>
-      <div className="ag-connexion-titre">{reconnecter ? 'Reconnecte ton compte Google' : 'Connecte ton compte Google'}</div>
+      <div className="ag-connexion-titre">
+        {reconnecter ? 'Reconnecte ton compte Google' : 'Connecte ton compte Google'}
+        <CodeErreur code={reconnecter ? 'CAR-208' : 'CAR-202'} className="ag-code" />
+      </div>
       <p className="ag-connexion-detail">
         {reconnecter
           ? 'L’autorisation Google a expiré. Reconnecte-toi dans Paramètres → Connecteurs pour retrouver tes évaluations et ton agenda.'
@@ -39,6 +44,7 @@ export function IndicateurMaj({ etat, maintenant }: { etat: EtatAgenda; maintena
       <span className={`ag-maj-texte${etat.erreur && !etat.actualisation ? ' alerte' : ''}`} title={etat.erreur?.detail}>
         {texte}
       </span>
+      {etat.erreur && !etat.actualisation && <CodeErreur code={codeGoogle(etat.erreur.code)} />}
       <button
         type="button"
         className="ag-bouton-icone"
@@ -60,12 +66,15 @@ export function BadgeEcheance({ date, aujourdhui }: { date: string; aujourdhui: 
   return <span className={`ag-badge${classe}`}>{texte}</span>
 }
 
-export function Message({ ok, titre, detail }: { ok: boolean; titre: string; detail?: string }): React.JSX.Element {
+export function Message({ ok, titre, detail, code }: { ok: boolean; titre: string; detail?: string; code?: string }): React.JSX.Element {
   return (
     <div className={`ag-message ${ok ? 'ok' : 'erreur'}`} role="status">
       {ok ? <CircleCheck size={15} /> : <CircleAlert size={15} />}
       <div>
-        <div>{titre}</div>
+        <div>
+          {titre}
+          <CodeErreur code={code} className="ag-code" />
+        </div>
         {detail && <div className="ag-message-detail">{detail}</div>}
       </div>
     </div>

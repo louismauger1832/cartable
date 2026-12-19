@@ -8,7 +8,9 @@ import {
   type ResultatGoogle,
   type ResultatTestGoogle
 } from '../../../../shared/connecteurs'
+import { codeEtatGoogle, codeGoogle } from '../../../../shared/codes'
 import { EclatCarte } from '../EclatCarte'
+import { CodeErreur } from '../CodeErreur'
 
 const LIBELLES: Record<PhaseGoogle, string> = {
   non_configure: 'Non configuré',
@@ -18,7 +20,7 @@ const LIBELLES: Record<PhaseGoogle, string> = {
   erreur: 'Erreur'
 }
 
-type Retour = { ok: boolean; titre: string; detail?: string } | null
+type Retour = { ok: boolean; titre: string; detail?: string; code?: string } | null
 
 function useEtatGoogle(): [EtatGoogle | null, (e: EtatGoogle) => void] {
   const [etat, setEtat] = useState<EtatGoogle | null>(null)
@@ -34,12 +36,15 @@ function useEtatGoogle(): [EtatGoogle | null, (e: EtatGoogle) => void] {
   return [etat, setEtat]
 }
 
-function BlocMessage({ ok, titre, detail }: { ok: boolean; titre: string; detail?: string }): React.JSX.Element {
+function BlocMessage({ ok, titre, detail, code }: { ok: boolean; titre: string; detail?: string; code?: string }): React.JSX.Element {
   return (
     <div className={`cx-message${ok ? ' ok' : ' erreur'}`} role="status">
       {ok ? <CircleCheck size={16} className="cx-message-icone" /> : <CircleAlert size={16} className="cx-message-icone" />}
       <div>
-        <div className="cx-message-titre">{titre}</div>
+        <div className="cx-message-titre">
+          {titre}
+          <CodeErreur code={code} />
+        </div>
         {detail && <div className="cx-message-detail">{detail}</div>}
       </div>
     </div>
@@ -74,8 +79,8 @@ export function CarteGoogle(): React.JSX.Element {
   const appliquer = (r: ResultatGoogle | null, succes?: string): void => {
     if (!r) return
     setEtat(r.etat)
-    if (r.erreur) setRetour({ ok: false, titre: r.erreur.titre, detail: r.erreur.detail })
-    else if (r.ok && succes) setRetour({ ok: true, titre: succes })
+    if (r.erreur) setRetour({ ok: false, titre: r.erreur.titre, detail: r.erreur.detail, code: codeGoogle(r.erreur.code) })
+    else if (r.ok && succes) setRetour({ ok: true, titre: succes, code: codeEtatGoogle(r.etat) })
   }
 
   const lancer = async (action: () => Promise<ResultatGoogle | null>, succes?: string): Promise<void> => {
@@ -120,6 +125,7 @@ export function CarteGoogle(): React.JSX.Element {
           <span className={`cx-statut ${phase}`}>
             <span className="cx-statut-point" />
             {LIBELLES[phase]}
+            {etat && <CodeErreur code={codeEtatGoogle(etat)} />}
           </span>
         )}
       </div>
@@ -158,7 +164,10 @@ export function CarteGoogle(): React.JSX.Element {
         <div className="cx-message erreur">
           <CircleAlert size={16} className="cx-message-icone" />
           <div>
-            <div className="cx-message-titre">Autorisations non cochées</div>
+            <div className="cx-message-titre">
+              Autorisations non cochées
+              <CodeErreur code="CAR-221" />
+            </div>
             <div className="cx-message-detail">
               {etat.porteesManquantes.join(', ')}. Déconnecte puis reconnecte Google en cochant tout.
             </div>
@@ -167,16 +176,17 @@ export function CarteGoogle(): React.JSX.Element {
       )}
 
       {etat && !etat.chiffrementDisponible && phase !== 'non_configure' && (
-        <BlocMessage ok={false} titre="Chiffrement Windows indisponible" detail="La connexion ne peut pas être gardée sur ce PC." />
+        <BlocMessage ok={false} titre="Chiffrement Windows indisponible" detail="La connexion ne peut pas être gardée sur ce PC." code="CAR-217" />
       )}
 
-      {erreurEtat && <BlocMessage ok={false} titre={erreurEtat.titre} detail={erreurEtat.detail} />}
-      {retour && <BlocMessage ok={retour.ok} titre={retour.titre} detail={retour.detail} />}
+      {erreurEtat && <BlocMessage ok={false} titre={erreurEtat.titre} detail={erreurEtat.detail} code={codeGoogle(erreurEtat.code)} />}
+      {retour && <BlocMessage ok={retour.ok} titre={retour.titre} detail={retour.detail} code={retour.code} />}
       {test && (
         <BlocMessage
           ok={test.ok}
           titre={test.titre + (test.ms !== undefined ? ` · ${test.ms} ms` : '')}
           detail={test.detail}
+          code={test.code}
         />
       )}
 

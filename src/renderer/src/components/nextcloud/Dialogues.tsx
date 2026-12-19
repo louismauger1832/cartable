@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useState, type ReactNode } from 'react'
 import { ChevronRight, LoaderCircle } from 'lucide-react'
 import type { ChoixConflit, ConflitNom, DemandeSuppression, ElementCloud, ErreurNextcloudAffichee, EtatEnvoi } from '../../../../shared/nextcloud'
+import { codeNextcloud } from '../../../../shared/codes'
+import { CodeErreur } from '../CodeErreur'
 import { formaterDate, formaterTaille } from '../drive/logique'
 import { IconeFichier } from '../drive/IconeFichier'
 import { Boite, BoutonAction, FilAriane, useBoitesOuvertes, type Etape } from './Commun'
@@ -118,6 +120,7 @@ export function SaisirNom({
       {erreur && (
         <p className="nc-boite-erreur" role="alert">
           {[erreur.titre, erreur.detail].filter(Boolean).join('. ')}
+          <CodeErreur code={codeNextcloud(erreur.code)} className="nc-code" />
         </p>
       )}
       <div className="nc-boite-actions">
@@ -147,7 +150,7 @@ export function ChoisirDossier({
 }): React.JSX.Element {
   const [fil, setFil] = useState<Etape[]>([{ id: null, nom: 'Nextcloud' }])
   const [dossiers, setDossiers] = useState<ElementCloud[] | null>(null)
-  const [erreur, setErreur] = useState<string | null>(null)
+  const [erreur, setErreur] = useState<{ titre: string; code: string } | null>(null)
   const [ecriture, setEcriture] = useState(false)
   const derniere = useDerniere()
   const courant = fil[fil.length - 1].id
@@ -157,7 +160,7 @@ export function ChoisirDossier({
     setErreur(null)
     derniere(window.cartable.nextcloud.lister(courant), (r) => {
       if (!r?.ok) {
-        setErreur(r?.erreur.titre ?? 'Liste impossible')
+        setErreur(r ? { titre: r.erreur.titre, code: codeNextcloud(r.erreur.code) } : { titre: 'Liste impossible', code: 'CAR-327' })
         return
       }
       // Le dossier déplacé n'est pas proposé (le principal refuse de toute façon de le mettre dans lui-même).
@@ -172,7 +175,10 @@ export function ChoisirDossier({
       <FilAriane fil={fil} surEtape={(i) => setFil(fil.slice(0, i + 1))} />
       <div className="nc-choix-dossiers">
         {erreur ? (
-          <p className="nc-boite-erreur">{erreur}</p>
+          <p className="nc-boite-erreur">
+            {erreur.titre}
+            <CodeErreur code={erreur.code} className="nc-code" />
+          </p>
         ) : !dossiers ? (
           <p className="nc-boite-note">
             <LoaderCircle size={14} className="tourne" /> Chargement…

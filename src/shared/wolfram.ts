@@ -34,12 +34,15 @@ export interface PodWolfram {
 
 export type ReponseWolfram =
   | { ok: true; pods: PodWolfram[]; lien: string }
-  | { ok: false; erreur: string; lien: string }
+  /** `code` : code stable de l'échec (`CAR-4xx`, J5c), facultatif ; l'outil calculatrice peut l'afficher avec CodeErreur. */
+  | { ok: false; erreur: string; lien: string; code?: string }
 
 export interface ResultatTestWolfram {
   ok: boolean
   titre: string
   detail?: string
+  /** Code stable du résultat (`CAR-4xx`), J5c. */
+  code?: string
 }
 
 /** Partie « wolfram » de window.cartable (fenêtre principale et fenêtres outils). */

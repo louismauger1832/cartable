@@ -1,6 +1,7 @@
 import { createContext, useContext, useEffect, useState } from 'react'
 import { ExternalLink, KeyRound, LoaderCircle, Sparkles } from 'lucide-react'
 import type { EtatWolfram, ReponseWolfram } from '../../../../../shared/wolfram'
+import { CodeErreur } from '../../../components/CodeErreur'
 
 /** `null` : état pas encore connu (ou API absente). */
 const ContexteWolfram = createContext<EtatWolfram | null>(null)
@@ -108,7 +109,11 @@ function ReponsePods({ r }: { r: ReponseWolfram }): React.JSX.Element {
   return (
     <div className="fx-pods">
       {!r.ok ? (
-        <p className="fx-note erreur">{r.erreur}</p>
+        <p className="fx-note erreur">
+          {/* Code stable de l'échec (CAR-4xx, J5c), cliquable pour lire sa signification ; absent : rien. */}
+          <span>{r.erreur}</span>
+          <CodeErreur code={r.code} />
+        </p>
       ) : r.pods.length === 0 ? (
         <p className="fx-note">Wolfram|Alpha n’a rien renvoyé d’utile.</p>
       ) : (

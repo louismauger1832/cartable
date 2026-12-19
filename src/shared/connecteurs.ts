@@ -88,6 +88,8 @@ export interface ResultatTestGoogle {
   /** Nombre de classes renvoyées (au plus 5). */
   nombre?: number
   ms?: number
+  /** Code stable du résultat (`CAR-2xx`), J5c. */
+  code?: string
 }
 
 /** Partie « connecteurs » de window.cartable. */

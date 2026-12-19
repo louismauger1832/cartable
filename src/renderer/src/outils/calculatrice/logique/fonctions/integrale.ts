@@ -6,7 +6,9 @@ import type { Noeud } from './noeuds'
 /**
  * Intégrale de a à b par Gauss-Kronrod 7-15 adaptatif (on coupe en deux l'intervalle de plus grande erreur),
  * erreur estimée = somme des |K15 − G7|. Refus (avec question Wolfram) si f n'est pas définie sur tout [a ; b]
- * ou si la précision n'est pas atteinte (intégrale impropre, oscillations violentes).
+ * ou si la précision n'est pas atteinte (oscillations violentes, singularité intérieure).
+ * J5c : borne a = −∞ et/ou b = +∞ (intégrale impropre). Chaque côté infini est ramené à ∫₀^∞ h(u) du (h = f(a + u),
+ * f(b − u), ou f(u) + f(−u) sur ℝ), dont la queue est d'abord jugée (voir `queue`), puis calculée par u = t / (1 − t).
  */
 
 const XGK = [
@@ -85,13 +87,125 @@ export function gaussKronrod(f: Fx, a: number, b: number, tolRel = 1e-10, maxMor
   return { valeur: s * total, erreur: err, ok: err <= 1e-6 * Math.max(1, Math.abs(total)) }
 }
 
-const fmt = (v: number): string => String(Number(v.toPrecision(12)))
+const fmt = (v: number): string =>
+  v === Infinity ? 'infinity' : v === -Infinity ? '-infinity' : String(Number(v.toPrecision(12)))
+
+/** Raison rendue quand la divergence est établie (J5c). */
+export const RAISON_DIVERGE = 'L\'intégrale diverge.'
+
+type Verdict = 'converge' | 'diverge' | 'doute' | 'indefinie'
+
+/**
+ * Comportement de h(u) quand u → +∞ (h = f(a + u) ou f(b − u)) : on prend, décennie par décennie à partir de l'échelle s,
+ * le maximum de |h| (M_k sur [s·10^k ; s·10^(k+1)]) et l'exposant apparent p = log10(M_k / M_(k+1)) sur les dernières
+ * décennies (10^5 à 10^9 fois s). Signe constant : p > 1,1 partout → converge (comparaison à 1/u^p) ; p ≤ 1,01 partout →
+ * diverge (comparaison à 1/u, ou f ne tend pas vers 0). Signe qui change (oscillations) : seule une décroissance en
+ * 1/u^p avec p > 1,1 conclut (convergence absolue) ; sinon doute. |h| infini (dépassement) → diverge ; NaN → indéfinie.
+ */
+function queue(h: Fx, s: number): Verdict {
+  const DEC = 9
+  const N = 40
+  const M: number[] = []
+  let positifs = 0
+  let negatifs = 0
+  for (let k = 0; k < DEC; k++) {
+    let m = 0
+    for (let i = 0; i <= N; i++) {
+      const u = s * 10 ** (k + i / N)
+      const v = h(u)
+      if (Number.isNaN(v)) return 'indefinie'
+      if (!Number.isFinite(v)) return 'diverge'
+      const av = Math.abs(v)
+      if (av > m) m = av
+      if (k >= 5) {
+        if (v > 0) positifs++
+        else if (v < 0) negatifs++
+      }
+    }
+    M.push(m)
+  }
+  const p: number[] = []
+  for (let k = 5; k + 1 < DEC; k++) {
+    if (M[k + 1] === 0) p.push(Infinity)
+    else if (M[k] === 0) return 'doute'
+    else p.push(Math.log10(M[k] / M[k + 1]))
+  }
+  const min = Math.min(...p)
+  const max = Math.max(...p)
+  if (min > 1.1) return 'converge'
+  const oscille = positifs > 0 && negatifs > 0
+  if (!oscille && max <= 1.01) return 'diverge'
+  return 'doute'
+}
+
+/** ∫₀^∞ h(u) du par le changement u = t / (1 − t), t ∈ [0 ; 1[. */
+function versUnite(h: Fx): Fx {
+  return (t) => {
+    const w = 1 - t
+    return h(t / w) / (w * w)
+  }
+}
+
+/** Intégrale impropre : a = −∞ et/ou b = +∞ (lo < hi). */
+function integrerImpropre(F: Fx, arbre: Noeud | null, lo: number, hi: number, question: string): Integrale {
+  const doute = (raison: string): Integrale => ({ ok: false, raison, questionWolfram: question })
+  const indefinie: Integrale = doute('f n\'est pas définie sur tout l\'intervalle d\'intégration.')
+  if (Number.isFinite(lo) && !Number.isFinite(F(lo))) return doute('f n\'est pas définie à une borne de l\'intervalle.')
+  if (Number.isFinite(hi) && !Number.isFinite(F(hi))) return doute('f n\'est pas définie à une borne de l\'intervalle.')
+  if (arbre) {
+    try {
+      const d = domaine(arbre, F)
+      const [wlo, whi] = d.fenetre ?? [-Infinity, Infinity]
+      // Fonctions trigonométriques : Df n'est établi que sur la fenêtre ; le reste est contrôlé par l'échantillonnage.
+      const de = Math.max(lo, wlo)
+      const a = Math.min(hi, whi)
+      const couvre = d.intervalles.some(
+        (i) => (i.de < de || (i.de === de && (i.deInclus || de === -Infinity))) && (i.a > a || (i.a === a && (i.aInclus || a === Infinity)))
+      )
+      if (!couvre) return indefinie
+    } catch {
+      // contrôle par l'échantillonnage seulement
+    }
+  }
+  // Côtés infinis ramenés à des intégrales sur [0 ; +∞[
+  const cotes: { h: Fx; s: number }[] = []
+  if (hi === Infinity) {
+    const base = Number.isFinite(lo) ? lo : 0
+    cotes.push({ h: (u) => F(base + u), s: Math.max(1, Math.abs(base)) })
+  }
+  if (lo === -Infinity) {
+    const base = Number.isFinite(hi) ? hi : 0
+    cotes.push({ h: (u) => F(base - u), s: Math.max(1, Math.abs(base)) })
+  }
+  const verdicts = cotes.map((c) => queue(c.h, c.s))
+  if (verdicts.includes('diverge')) return doute(RAISON_DIVERGE)
+  if (verdicts.includes('indefinie')) return doute('Calcul local impossible loin de 0 (valeurs non définies ou trop grandes).')
+  if (verdicts.includes('doute'))
+    return doute('Convergence incertaine : le calcul local ne sait pas conclure (oscillations ou décroissance trop lente).')
+  const h: Fx = cotes.length === 2 ? (u) => cotes[0].h(u) + cotes[1].h(u) : cotes[0].h
+  const r = gaussKronrod(versUnite(h), 0, 1, 1e-10, 2000)
+  if (Number.isNaN(r.valeur)) return indefinie
+  if (!r.ok && !(Number.isFinite(r.erreur) && r.erreur <= 1e-7 * Math.max(1, Math.abs(r.valeur))))
+    return doute('Précision insuffisante sur l\'intégrale impropre.')
+  return { ok: true, valeur: r.valeur, erreur: r.erreur }
+}
 
 export function integrerArbre(f: Expression, arbre: Noeud | null, a: number, b: number): Integrale {
   const question = `integrate ${f.texte} from x = ${fmt(a)} to ${fmt(b)}`
-  if (!Number.isFinite(a) || !Number.isFinite(b))
+  if (Number.isNaN(a) || Number.isNaN(b) || typeof a !== 'number' || typeof b !== 'number')
     return { ok: false, raison: 'Les bornes doivent être des nombres.', questionWolfram: question }
-  if (a === b) return { ok: true, valeur: 0, erreur: 0 }
+  if (a === b) {
+    if (!Number.isFinite(a)) return { ok: false, raison: 'Les deux bornes sont le même infini.', questionWolfram: question }
+    return { ok: true, valeur: 0, erreur: 0 }
+  }
+  if (!Number.isFinite(a) || !Number.isFinite(b)) {
+    try {
+      const r = integrerImpropre(f.evaluer, arbre, Math.min(a, b), Math.max(a, b), question)
+      return r.ok && a > b ? { ...r, valeur: -r.valeur } : r
+    } catch {
+      return { ok: false, raison: 'Le calcul local a échoué sur cette intégrale.', questionWolfram: question }
+    }
+  }
   const lo = Math.min(a, b)
   const hi = Math.max(a, b)
   const F = f.evaluer

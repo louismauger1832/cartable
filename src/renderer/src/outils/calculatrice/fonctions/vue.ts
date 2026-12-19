@@ -209,6 +209,19 @@ export function contourAire(evaluer: (x: number) => number, a: number, b: number
   return contour
 }
 
+/**
+ * Partie de [a ; b] (ou [b ; a]) à hachurer, rognée à la fenêtre visible élargie d'une largeur de chaque côté (le
+ * glisser reste juste) : une borne infinie (J5c) est remplacée par le bord de cette zone. null : rien de visible,
+ * intervalle vide, ou borne NaN.
+ */
+export function intervalleAire(a: number, b: number, xMin: number, xMax: number): [number, number] | null {
+  if (Number.isNaN(a) || Number.isNaN(b) || a === b) return null
+  const marge = xMax - xMin
+  const de = Math.max(Math.min(a, b), xMin - marge)
+  const fin = Math.min(Math.max(a, b), xMax + marge)
+  return fin > de ? [de, fin] : null
+}
+
 /** Arrondi au pixel physique, décalé d'un demi-pixel : un trait d'un pixel reste net quel que soit devicePixelRatio. */
 export function net(px: number, dpr: number): number {
   return (Math.round(px * dpr) + 0.5) / dpr

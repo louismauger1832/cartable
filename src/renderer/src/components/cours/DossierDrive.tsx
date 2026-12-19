@@ -3,6 +3,8 @@ import { motion } from 'motion/react'
 import { ChevronRight, ExternalLink, Folder, FolderOpen, LoaderCircle } from 'lucide-react'
 import type { ErreurAffichee } from '../../../../shared/connecteurs'
 import type { FichierDrive, ListeDrive } from '../../../../shared/drive'
+import { codeGoogle } from '../../../../shared/codes'
+import { CodeErreur } from '../CodeErreur'
 import { IconeFichier, LIBELLES_TYPES } from '../drive/IconeFichier'
 import '../drive/drive.css'
 
@@ -56,7 +58,10 @@ export function DossierDrive({ id, nom, ouvertAuDepart = false }: { id: string; 
         <motion.div className="cours-dossier-contenu" initial={{ opacity: 0, y: -4 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.16, ease: [0.22, 1, 0.36, 1] }}>
           {erreur && (
             <p className="cours-dossier-message">
-              <span>{erreur.detail ? `${erreur.titre}. ${erreur.detail}` : erreur.titre}</span>
+              <span>
+                {erreur.detail ? `${erreur.titre}. ${erreur.detail}` : erreur.titre}
+                <CodeErreur code={codeGoogle(erreur.code)} className="cours-code" />
+              </span>
               <button className="cours-lien-bouton" onClick={() => void charger()}>
                 Réessayer
               </button>

@@ -1,3 +1,4 @@
+import { codeGoogle, ligneJournal } from '../../../shared/codes'
 import { app, net, shell } from 'electron'
 import { join } from 'node:path'
 import type { EtatGoogle, ResultatTestGoogle } from '../../../shared/connecteurs'
@@ -91,11 +92,12 @@ export async function testerGoogle(): Promise<ResultatTestGoogle> {
           ? `Classroom répond : ${n} classes ou plus`
           : `Classroom répond : ${n} classe${n > 1 ? 's' : ''} trouvée${n > 1 ? 's' : ''}`
     log.info(`Google : test Classroom réussi (${n} classe(s), ${ms} ms)`)
-    return { ok: true, titre, nombre: n, ms, detail: n === 0 ? 'Le compte est peut-être inscrit à aucune classe active.' : undefined }
+    return { ok: true, titre, nombre: n, ms, detail: n === 0 ? 'Le compte est peut-être inscrit à aucune classe active.' : undefined, code: 'CAR-200' }
   } catch (e) {
     const err = versErreurGoogle(e)
-    log.warn(`Google : test Classroom échoué (${err.message})`)
-    return { ok: false, titre: err.titre, detail: err.detail }
+    const code = codeGoogle(err.code)
+    log.warn(ligneJournal(code, `Google : test Classroom échoué (${err.message})`))
+    return { ok: false, titre: err.titre, detail: err.detail, code }
   }
 }
 

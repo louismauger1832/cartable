@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { CloudOff, Download, ExternalLink, FileUp, FolderInput, FolderOpen, FolderPlus, FolderUp, HardDriveDownload, LoaderCircle, Pencil, RefreshCw, RotateCw, Trash2, Upload } from 'lucide-react'
 import type { ConflitNom, DemandeSuppression, ElementCloud, ErreurNextcloudAffichee, ListeCloud, Reponse, ResultatDeplacement } from '../../../../shared/nextcloud'
+import { codeNextcloud } from '../../../../shared/codes'
 import { IconeFichier } from '../drive/IconeFichier'
 import { formaterDate, formaterTaille } from '../drive/logique'
 import { BoutonMenu, FilAriane, Menu, Vide, type Action, type Avis, type Etape, type PlaceMenu } from './Commun'
@@ -65,7 +66,7 @@ export function Parcourir({ maintenant, envoisFinis, surAvis, ajouter }: Props):
   useEffect(charger, [charger, envoisFinis])
 
   const echec = (e: ErreurNextcloudAffichee): void => {
-    if (e.code !== 'annule') surAvis({ ok: false, titre: e.titre, detail: e.detail })
+    if (e.code !== 'annule') surAvis({ ok: false, titre: e.titre, detail: e.detail, code: codeNextcloud(e.code) })
   }
 
   /** Suite d'un renommage ou d'un déplacement : terminé, question sur le nom, ou échec affiché (jamais réessayé seul). */
@@ -225,7 +226,7 @@ export function Parcourir({ maintenant, envoisFinis, surAvis, ajouter }: Props):
             </p>
           )}
           {!liste && !chargement && erreur && (
-            <Vide icone={CloudOff} titre={erreur.titre} texte={erreur.detail}>
+            <Vide icone={CloudOff} titre={erreur.titre} texte={erreur.detail} code={codeNextcloud(erreur.code)}>
               <button className="bouton principal" onClick={charger}>
                 <RotateCw size={15} strokeWidth={1.8} /> Réessayer
               </button>

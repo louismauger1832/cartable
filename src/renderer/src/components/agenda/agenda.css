@@ -929,3 +929,9 @@ button.ag-el.evaluation:hover {
 .ag-carte-connexion {
   max-width: 560px;
 }
+
+/* Codes d'état (J5c) : tuiles de l'Accueil, Agenda. */
+.ac-code,
+.ag-code {
+  margin-left: 6px;
+}
