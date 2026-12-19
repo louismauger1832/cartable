@@ -12,29 +12,31 @@ import {
   rangEtudie,
   supprimable,
   supprimer,
+  voisin,
   type FonctionSaisie
 } from './liste'
 
 const noms = (l: readonly FonctionSaisie[]): string[] => l.map((d) => d.nom)
 
 describe('noms des fonctions', () => {
-  it('f, g, h, k, p, q, r, s, t, v, w puis f₁, g₁…', () => {
-    expect(Array.from({ length: 11 }, (_, k) => nomDeRang(k))).toEqual(['f', 'g', 'h', 'k', 'p', 'q', 'r', 's', 't', 'v', 'w'])
-    expect(nomDeRang(11)).toBe('f₁')
-    expect(nomDeRang(12)).toBe('g₁')
-    expect(nomDeRang(21)).toBe('w₁')
-    expect(nomDeRang(22)).toBe('f₂')
-    expect(nomDeRang(110)).toBe('f₁₀')
+  it('f, g, h, p, q, r, s, t, v, w puis f₁, g₁… (sans k)', () => {
+    expect(Array.from({ length: 10 }, (_, k) => nomDeRang(k))).toEqual(['f', 'g', 'h', 'p', 'q', 'r', 's', 't', 'v', 'w'])
+    expect(nomDeRang(10)).toBe('f₁')
+    expect(nomDeRang(11)).toBe('g₁')
+    expect(nomDeRang(19)).toBe('w₁')
+    expect(nomDeRang(20)).toBe('f₂')
+    expect(nomDeRang(100)).toBe('f₁₀')
   })
 
-  it('aucune lettre réservée (e, i, n, u, x, y)', () => {
+  it('aucune lettre réservée (e, i, k, n, u, x, y)', () => {
     const premiers = Array.from({ length: 40 }, (_, k) => nomDeRang(k)[0])
-    for (const c of 'einuxy') expect(premiers).not.toContain(c)
+    for (const c of 'eiknuxy') expect(premiers).not.toContain(c)
   })
 
   it('rang ↔ nom', () => {
     for (const k of [0, 3, 10, 11, 25, 110, 131]) expect(rangDeNom(nomDeRang(k))).toBe(k)
     expect(rangDeNom('x')).toBe(-1)
+    expect(rangDeNom('k')).toBe(-1)
     expect(rangDeNom('f₀')).toBe(-1)
     expect(rangDeNom('fa')).toBe(-1)
   })
@@ -62,7 +64,7 @@ describe('ajout et suppression', () => {
   it('ajouter : premier nom libre, saisie vide, sans plafond', () => {
     let l: readonly FonctionSaisie[] = LISTE_DEPART
     for (let i = 0; i < 14; i++) l = ajouter(l)
-    expect(noms(l)).toEqual(['f', 'g', 'h', 'k', 'p', 'q', 'r', 's', 't', 'v', 'w', 'f₁', 'g₁', 'h₁', 'k₁'])
+    expect(noms(l)).toEqual(['f', 'g', 'h', 'p', 'q', 'r', 's', 't', 'v', 'w', 'f₁', 'g₁', 'h₁', 'p₁', 'q₁'])
     expect(l[1].texte).toBe('')
   })
 
@@ -86,6 +88,15 @@ describe('ajout et suppression', () => {
     expect(supprimer(l, 'z')).toBe(l)
   })
 
+  it('voisin qui prend le focus après suppression : suivant, sinon précédent', () => {
+    const l = ajouter(ajouter(LISTE_DEPART)) // f, g, h
+    expect(voisin(l, 'f')).toBe('g')
+    expect(voisin(l, 'g')).toBe('h')
+    expect(voisin(l, 'h')).toBe('g')
+    expect(voisin(LISTE_DEPART, 'f')).toBeNull()
+    expect(voisin(l, 'z')).toBeNull()
+  })
+
   it('changer une saisie ne touche pas les autres', () => {
     const l = changerTexte(ajouter(LISTE_DEPART), 'g', 'ln(x)')
     expect(l).toEqual([
@@ -106,7 +117,7 @@ describe('fonction étudiée', () => {
   })
   it('sinon la première lisible (choisie illisible ou supprimée)', () => {
     expect(rangEtudie(l, [false, true, true], 'f')).toBe(1)
-    expect(rangEtudie(l, [false, true, true], 'k')).toBe(1)
+    expect(rangEtudie(l, [false, true, true], 'p')).toBe(1)
   })
   it('aucune lisible : −1', () => {
     expect(rangEtudie(l, [false, false, false], 'g')).toBe(-1)

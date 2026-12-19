@@ -56,6 +56,15 @@ export function choisirRelation(s: Selection, r: Relation, proposees: readonly s
   return relationPermise(nbAllumees(s, proposees), r) ? { ...s, relation: r } : s
 }
 
+/**
+ * Sélection cohérente avec les fonctions proposées (verdict J5c) : une inéquation qui se retrouve avec trois membres
+ * ou plus (ex. h vidée, « < » choisi, h ressaisie) repasse à « = », comme quand on allume une troisième fonction.
+ * Rend `s` lui-même s'il n'y a rien à corriger (comparaison par identité possible).
+ */
+export function normaliser(s: Selection, proposees: readonly string[]): Selection {
+  return s.relation && !relationPermise(nbAllumees(s, proposees), s.relation) ? { ...s, relation: '=' } : s
+}
+
 /** Retire une fonction supprimée de la sélection (elle ne revient pas allumée si son nom est réutilisé). */
 export function oublier(s: Selection, nom: string): Selection {
   return s.allumees.includes(nom) ? { ...s, allumees: s.allumees.filter((n) => n !== nom) } : s
@@ -85,7 +94,7 @@ export function libelleMembres(noms: readonly string[]): string {
   return enListe(noms)
 }
 
-/** L'équation en LaTeX, ex. « f(x) \leq g(x) », « f(x) = g(x) = h(x) = k(x) ». */
+/** L'équation en LaTeX, ex. « f(x) \leq g(x) », « f(x) = g(x) = h(x) = p(x) ». */
 export function texEquation(noms: readonly string[], r: Relation): string {
   return noms.map((nom) => `${nom}(x)`).join(` ${SYMBOLES_TEX[r]} `)
 }
@@ -136,8 +145,10 @@ export interface CibleEquation {
  * allumées et une relation permise ; sinon les expressions des membres (dans l'ordre de la liste) et le message si
  * l'un d'eux est illisible.
  */
-export function cibleEquation(s: Selection, fonctions: readonly FonctionEquation[]): CibleEquation | null {
-  const membres = membresDe(s, proposeesDe(fonctions))
+export function cibleEquation(sel: Selection, fonctions: readonly FonctionEquation[]): CibleEquation | null {
+  const proposees = proposeesDe(fonctions)
+  const s = normaliser(sel, proposees)
+  const membres = membresDe(s, proposees)
   if (!membres || !s.relation || !relationPermise(membres.length, s.relation)) return null
   const lignes = membres.map((nom) => fonctions.find((d) => d.nom === nom)!)
   return {

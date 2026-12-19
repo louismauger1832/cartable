@@ -18,7 +18,6 @@
 }
 button.code-erreur {
   cursor: pointer;
-  transition: border-color var(--duree) var(--courbe), color var(--duree) var(--courbe);
 }
 button.code-erreur:hover,
 button.code-erreur[aria-expanded='true'] {

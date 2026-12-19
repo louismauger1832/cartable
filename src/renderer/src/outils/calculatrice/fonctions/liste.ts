@@ -1,11 +1,11 @@
 /**
  * Logique pure de la liste des fonctions (J5c, demande de Louis du 19/12 : « comme GeoGebra ») : au départ seulement f,
- * bouton « Ajouter une fonction », pas de plafond. Noms f, g, h, k, p, q, r, s, t, v, w puis f₁, g₁… (e, i, n, u, x, y
- * réservés) ; couleurs en boucle ; chaque fonction supprimable sauf la dernière restante. Testée avec vitest.
+ * bouton « Ajouter une fonction », pas de plafond. Noms f, g, h, p, q, r, s, t, v, w puis f₁, g₁… (e, i, k, n, u, x, y
+ * réservés ; k retiré au verdict J5c : D_k se confond avec k ∈ ℤ) ; couleurs en boucle ; chaque fonction supprimable sauf la dernière restante. Testée avec vitest.
  */
 
-/** Ordre des noms proposés (sans e, i, n, u, x, y : constantes, variable ou lettres ambiguës). */
-export const NOMS_DE_BASE = ['f', 'g', 'h', 'k', 'p', 'q', 'r', 's', 't', 'v', 'w'] as const
+/** Ordre des noms proposés (sans e, i, k, n, u, x, y : constantes, variable, entier k ou lettres ambiguës). */
+export const NOMS_DE_BASE = ['f', 'g', 'h', 'p', 'q', 'r', 's', 't', 'v', 'w'] as const
 
 /**
  * Couleurs des courbes, en boucle (teintes des rubriques, hors rouge/orange/vert réservés à l'état et hors sable,
@@ -24,7 +24,7 @@ const indice = (n: number): string =>
     .map((c) => INDICES[Number(c)])
     .join('')
 
-/** Nom de rang k dans la suite f, g, h, k, p, q, r, s, t, v, w, f₁, g₁, …, w₁, f₂… */
+/** Nom de rang k dans la suite f, g, h, p, q, r, s, t, v, w, f₁, g₁, …, w₁, f₂… */
 export function nomDeRang(k: number): string {
   const n = NOMS_DE_BASE.length
   const tour = Math.floor(k / n)
@@ -85,6 +85,13 @@ export const supprimable = (liste: readonly FonctionSaisie[]): boolean => liste.
 export function supprimer(liste: readonly FonctionSaisie[], nom: string): readonly FonctionSaisie[] {
   if (!supprimable(liste) || !liste.some((d) => d.nom === nom)) return liste
   return liste.filter((d) => d.nom !== nom)
+}
+
+/** Fonction qui prend le focus après la suppression de `nom` : la suivante, sinon la précédente ; null sinon. */
+export function voisin(liste: readonly FonctionSaisie[], nom: string): string | null {
+  const i = liste.findIndex((d) => d.nom === nom)
+  if (i < 0 || liste.length < 2) return null
+  return (liste[i + 1] ?? liste[i - 1]).nom
 }
 
 /** Change la saisie de la fonction `nom`. */

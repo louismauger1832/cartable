@@ -183,7 +183,7 @@ export class ServiceWolfram {
       writeFileSync(provisoire, JSON.stringify(suivant), 'utf-8')
       renameSync(provisoire, this.fichierCompteur)
     } catch {
-      this.d.journal.warn(ligneJournal('CAR-323', 'Wolfram : compteur du mois non enregistré'))
+      this.d.journal.warn(ligneJournal('CAR-415', 'Wolfram : compteur du mois non enregistré'))
     }
     if (niveau(avant) === 'normal' && niveau(suivant.n) === 'avertissement') {
       this.d.journal.warn(ligneJournal('CAR-403', `Wolfram : ${suivant.n} requêtes ce mois-ci, la limite gratuite (${LIMITE_MOIS_WOLFRAM}) approche`))

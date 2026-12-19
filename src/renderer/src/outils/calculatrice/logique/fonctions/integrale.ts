@@ -51,14 +51,33 @@ function gk15(f: Fx, a: number, b: number): Morceau {
   return { a, b, k: k * h, err: Math.abs((k - g) * h) }
 }
 
-/** Intégration adaptative brute (sans contrôle de domaine). */
-export function gaussKronrod(f: Fx, a: number, b: number, tolRel = 1e-10, maxMorceaux = 2000): { valeur: number; erreur: number; ok: boolean } {
+/**
+ * Nombre de morceaux de départ utilisé par `integrer` (v2, verdict J5c M1) : [a ; b] est d'abord coupé en DEPART
+ * morceaux égaux (15 000 points denses), pour qu'une fonction concentrée loin du milieu (N(50 ; 1) sur ℝ, e^(−x) sur
+ * [0 ; 10⁶]) ne passe pas entre les nœuds d'un seul Gauss-Kronrod (K15 = G7 ≈ 0 annoncé sûr).
+ */
+export const DEPART = 1000
+
+/** Intégration adaptative brute (sans contrôle de domaine), à partir de `depart` morceaux égaux. */
+export function gaussKronrod(
+  f: Fx,
+  a: number,
+  b: number,
+  tolRel = 1e-10,
+  maxMorceaux = 2000,
+  depart = 1
+): { valeur: number; erreur: number; ok: boolean } {
   if (a === b) return { valeur: 0, erreur: 0, ok: true }
   const s = a < b ? 1 : -1
   const lo = Math.min(a, b)
   const hi = Math.max(a, b)
-  const morceaux: Morceau[] = [gk15(f, lo, hi)]
-  if (Number.isNaN(morceaux[0].k)) return { valeur: NaN, erreur: NaN, ok: false }
+  const n = Math.max(1, Math.floor(depart))
+  const morceaux: Morceau[] = []
+  for (let i = 0; i < n; i++) {
+    const m = gk15(f, i === 0 ? lo : lo + ((hi - lo) * i) / n, i === n - 1 ? hi : lo + ((hi - lo) * (i + 1)) / n)
+    if (Number.isNaN(m.k)) return { valeur: NaN, erreur: NaN, ok: false }
+    morceaux.push(m)
+  }
   for (let it = 0; it < maxMorceaux; it++) {
     let total = 0
     let err = 0
@@ -138,11 +157,17 @@ function queue(h: Fx, s: number): Verdict {
   return 'doute'
 }
 
-/** ∫₀^∞ h(u) du par le changement u = t / (1 − t), t ∈ [0 ; 1[. */
-function versUnite(h: Fx): Fx {
+/**
+ * ∫_s^∞ h(u) du par u = s·e^v puis v = t / (1 − t), t ∈ [0 ; 1[ (v2, verdict J5c M2) : une queue en 1/u^p devient
+ * e^(−(p−1)v), sans singularité en t = 1 (1/x^1,5, x^(−4/3), 1/x^1,2 calculées). t = 1 ou u infini → 0.
+ */
+function versUnite(h: Fx, s: number): Fx {
   return (t) => {
     const w = 1 - t
-    return h(t / w) / (w * w)
+    if (w <= 0) return 0
+    const u = s * Math.exp(t / w)
+    if (!Number.isFinite(u)) return 0
+    return (h(u) * u) / (w * w)
   }
 }
 
@@ -182,12 +207,19 @@ function integrerImpropre(F: Fx, arbre: Noeud | null, lo: number, hi: number, qu
   if (verdicts.includes('indefinie')) return doute('Calcul local impossible loin de 0 (valeurs non définies ou trop grandes).')
   if (verdicts.includes('doute'))
     return doute('Convergence incertaine : le calcul local ne sait pas conclure (oscillations ou décroissance trop lente).')
+  // Deux côtés : base 0 et s = 1 pour les deux, donc une seule fonction u ↦ f(u) + f(−u).
   const h: Fx = cotes.length === 2 ? (u) => cotes[0].h(u) + cotes[1].h(u) : cotes[0].h
-  const r = gaussKronrod(versUnite(h), 0, 1, 1e-10, 2000)
-  if (Number.isNaN(r.valeur)) return indefinie
-  if (!r.ok && !(Number.isFinite(r.erreur) && r.erreur <= 1e-7 * Math.max(1, Math.abs(r.valeur))))
-    return doute('Précision insuffisante sur l\'intégrale impropre.')
-  return { ok: true, valeur: r.valeur, erreur: r.erreur }
+  const s = cotes[0].s
+  const insuffisante = doute('Précision insuffisante sur l\'intégrale impropre.')
+  // ∫₀^s h (morceau fini) + ∫_s^∞ h (changement de variable). Un NaN ici n'est jamais « non définie » : le domaine a
+  // déjà été contrôlé, c'est le calcul qui n'a pas abouti.
+  const r1 = gaussKronrod(h, 0, s, 1e-10, 2000, DEPART)
+  const r2 = gaussKronrod(versUnite(h, s), 0, 1, 1e-10, 2000, DEPART)
+  const valeur = r1.valeur + r2.valeur
+  const erreur = r1.erreur + r2.erreur
+  if (!Number.isFinite(valeur) || !Number.isFinite(erreur)) return insuffisante
+  if (!(r1.ok && r2.ok) && !(erreur <= 1e-7 * Math.max(1, Math.abs(valeur)))) return insuffisante
+  return { ok: true, valeur, erreur }
 }
 
 export function integrerArbre(f: Expression, arbre: Noeud | null, a: number, b: number): Integrale {
@@ -221,7 +253,7 @@ export function integrerArbre(f: Expression, arbre: Noeud | null, a: number, b: 
       // contrôle par les nœuds d'intégration seulement
     }
   }
-  const r = gaussKronrod(F, lo, hi)
+  const r = gaussKronrod(F, lo, hi, 1e-10, 2000, DEPART)
   if (Number.isNaN(r.valeur))
     return { ok: false, raison: 'f n\'est pas définie sur tout l\'intervalle [a ; b].', questionWolfram: question }
   if (!r.ok)

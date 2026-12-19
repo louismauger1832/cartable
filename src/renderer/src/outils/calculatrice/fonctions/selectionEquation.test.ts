@@ -13,6 +13,7 @@ import {
   marquesDe,
   membresDe,
   memeCible,
+  normaliser,
   messageMembres,
   oublier,
   proposeesDe,
@@ -75,8 +76,8 @@ describe('sélecteur (v4 : un bouton par fonction définie)', () => {
   })
 
   it('autant de fonctions que la liste en compte : cinq membres', () => {
-    const noms = ['f', 'g', 'h', 'k', 'p']
-    expect(membresDe(sel(['p', 'k', 'h', 'g', 'f']), noms)).toEqual(noms)
+    const noms = ['f', 'g', 'h', 'p', 'q']
+    expect(membresDe(sel(['q', 'p', 'h', 'g', 'f']), noms)).toEqual(noms)
   })
 
   it('0 ou 1 fonction allumée : pas de calcul, message court', () => {
@@ -119,10 +120,24 @@ describe('sélecteur (v4 : un bouton par fonction définie)', () => {
     expect(basculer(s, 'f', NOMS)).toEqual({ allumees: ['g', 'h'], relation: '=' })
   })
 
+  it('verdict J5c : h vidée, « < » choisi, h ressaisie → retour à « = »', () => {
+    let s = sel(['f', 'g', 'h'], '=')
+    // h vidée : seules f et g sont proposées, « < » devient possible.
+    s = choisirRelation(s, '<', ['f', 'g'])
+    expect(s).toEqual(sel(['f', 'g', 'h'], '<'))
+    expect(normaliser(s, ['f', 'g'])).toBe(s)
+    // h ressaisie : trois membres, l'inéquation repasse à « = ».
+    expect(normaliser(s, NOMS)).toEqual(sel(['f', 'g', 'h'], '='))
+    const x = expr('x')
+    const cible = cibleEquation(s, fonctions(['ok', 'ok', 'ok'], [x, expr('x^2'), expr('x^3')]))!
+    expect(cible.relation).toBe('=')
+    expect(cible.membres).toEqual(['f', 'g', 'h'])
+  })
+
   it('oublier une fonction supprimée', () => {
     expect(oublier(sel(['f', 'g'], '<'), 'g')).toEqual(sel(['f'], '<'))
     const s = sel(['f'])
-    expect(oublier(s, 'k')).toBe(s)
+    expect(oublier(s, 'p')).toBe(s)
   })
 
   it('cible : membres et expressions dans l’ordre', () => {
@@ -135,8 +150,8 @@ describe('sélecteur (v4 : un bouton par fonction définie)', () => {
 
   it('cible à quatre membres pour « = »', () => {
     const fs = ['x', 'x^2', 'x^3', 'x^4'].map(expr)
-    const cible = cibleEquation(sel(['f', 'g', 'h', 'k'], '='), fonctions(['ok', 'ok', 'ok', 'ok'], fs, ['f', 'g', 'h', 'k']))!
-    expect(cible.membres).toEqual(['f', 'g', 'h', 'k'])
+    const cible = cibleEquation(sel(['f', 'g', 'h', 'p'], '='), fonctions(['ok', 'ok', 'ok', 'ok'], fs, ['f', 'g', 'h', 'p']))!
+    expect(cible.membres).toEqual(['f', 'g', 'h', 'p'])
     expect(cible.fs).toEqual(fs)
   })
 
@@ -157,7 +172,7 @@ describe('sélecteur (v4 : un bouton par fonction définie)', () => {
     expect(libelleMembres(['f', 'g', 'h'])).toBe('f, g et h')
     expect(texEquation(['f', 'g'], '<=')).toBe('f(x) \\leq g(x)')
     expect(texEquation(['f', 'h'], '>')).toBe('f(x) > h(x)')
-    expect(texEquation(['f', 'g', 'h', 'k'], '=')).toBe('f(x) = g(x) = h(x) = k(x)')
+    expect(texEquation(['f', 'g', 'h', 'p'], '=')).toBe('f(x) = g(x) = h(x) = p(x)')
   })
 })
 

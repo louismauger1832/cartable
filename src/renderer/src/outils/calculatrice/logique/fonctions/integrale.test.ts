@@ -80,6 +80,32 @@ describe('intégrale impropre (J5c)', () => {
     expect(r.erreur).toBeLessThan(1e-6)
   })
 
+  // v2 (verdict J5c) : M1 fonction concentrée loin de 0, M2 exposants non entiers
+  const v2: [string, number, number, number][] = [
+    ['1/sqrt(2pi) e^(-(x-50)^2/2)', -I, I, 1],
+    ['1/sqrt(2pi) e^(-(x-10)^2/2)', -I, I, 1],
+    ['1/sqrt(2pi) e^(-(x-20)^2/2)', 0, I, 1],
+    ['1/sqrt(2pi) e^(-(x+30)^2/2)', -I, 0, 1],
+    ['e^(-(x-50)^2)', -I, I, Math.sqrt(Math.PI)],
+    ['e^(-(x-3)^2)', -I, I, Math.sqrt(Math.PI)],
+    ['1/sqrt(2pi) e^(-(x-50)^2/2)', -100, 100, 1],
+    ['1/sqrt(2pi) e^(-(x-50)^2/2)', 0, 1000, 1],
+    ['e^(-x)', 0, 1e6, 1],
+    ['0.5e^(-0.5x)', 0, I, 1],
+    ['1/x^1.5', 1, I, 2],
+    ['1/(x sqrt(x))', 1, I, 2],
+    ['x^(-4/3)', 1, I, 3],
+    ['1/x^1.2', 1, I, 5],
+    ['1/x^2.5', 2, I, 2 ** -1.5 / 1.5],
+    ['1/(1+x^2)^0.75', -I, I, (Math.sqrt(Math.PI) * 3.625609908221908) / 1.225416702465178] // √π Γ(1/4) / Γ(3/4)
+  ]
+  it.each(v2)('v2 : ∫ %s de %f à %f', (s, a, b, attendu) => {
+    const r = integrer(f(s), a, b)
+    if (!r.ok) throw new Error(r.raison)
+    expect(r.valeur).toBeCloseTo(attendu, 7)
+    expect(r.erreur).toBeLessThan(1e-6)
+  })
+
   it('bornes inversées : ∫ de +∞ à 0 de e^(−x) = −1', () => {
     const r = integrer(f('e^(-x)'), I, 0)
     expect(r.ok && r.valeur).toBeCloseTo(-1, 8)

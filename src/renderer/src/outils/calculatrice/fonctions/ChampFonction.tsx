@@ -73,6 +73,7 @@ export function ChampFonction({
           onChange={(e) => surSaisie(e.target.value)}
           onFocus={() => lecture.etat === 'ok' && surChoix()}
           autoFocus={focusAuMontage}
+          data-nom={nom}
         />
         {/* Place toujours réservée : le champ ne change pas de largeur quand le bouton apparaît. */}
         <span className={`fx-champ-actions${surSuppression ? ' supprimable' : ''}`}>

@@ -1,8 +1,9 @@
-import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { EtatWolfram } from '../../shared/wolfram'
+import { CODES, estCodeCartable } from '../../shared/codes'
 import { REPONSE_CLE_INVALIDE, REPONSE_DERIVEE, REPONSE_DEUX_PLUS_DEUX, REPONSE_RIEN } from './exemples'
 import { MESSAGES } from './requete'
 import { ServiceWolfram, type Recuperateur } from './service'
@@ -227,6 +228,16 @@ describe('compteur mensuel', () => {
     maintenant = new Date(2027, 0, 1, 8)
     expect(plein.etat().requetesCeMois).toBe(0)
     expect((await plein.demander('2+2')).ok).toBe(true)
+  })
+  it('compteur non enregistrable : avertissement au journal avec un code de la plage Wolfram (CAR-415)', async () => {
+    const s = service()
+    s.enregistrer(CLE)
+    // Un dossier à la place du fichier provisoire : l'écriture du compteur échoue.
+    mkdirSync(join(dossier, 'wolfram-compteur.json.tmp'))
+    wolfram(REPONSE_DEUX_PLUS_DEUX)
+    expect((await s.demander('2+2')).ok).toBe(true)
+    expect(journal).toContain('[CAR-415] Wolfram : compteur du mois non enregistré')
+    expect(estCodeCartable('CAR-415') && CODES['CAR-415'].titre).toMatch(/Wolfram/)
   })
 })
 

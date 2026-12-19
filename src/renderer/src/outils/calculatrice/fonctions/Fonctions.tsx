@@ -8,10 +8,10 @@ import { messageErreur } from './affichage'
 import { calculerIntegrale } from './bornes'
 import { ChampFonction, type LectureVue } from './ChampFonction'
 import { PanneauEquation, SelecteurEquation } from './Equation'
-import { SELECTION_VIDE, cibleEquation, marquesDe, memeCible, oublier, proposeesDe, resoudre, type CibleEquation, type FonctionEquation, type Selection } from './selectionEquation'
+import { SELECTION_VIDE, cibleEquation, marquesDe, memeCible, normaliser, oublier, proposeesDe, resoudre, type CibleEquation, type FonctionEquation, type Selection } from './selectionEquation'
 import { PanneauEtude, type CalculIntegrale, type ReglageIntegrale } from './Etude'
 import { Graphe, type Aire, type Courbe, type MarquesEquation } from './Graphe'
-import { LISTE_DEPART, ajouter, changerTexte, couleurDe, exempleDe, rangEtudie, supprimable, supprimer, type FonctionSaisie } from './liste'
+import { LISTE_DEPART, ajouter, changerTexte, couleurDe, exempleDe, rangEtudie, supprimable, supprimer, voisin, type FonctionSaisie } from './liste'
 import { lireNombre } from './vue'
 import { FournisseurWolfram } from './Wolfram'
 import './fonctions.css'
@@ -95,7 +95,7 @@ function useStable<T>(valeur: T, egal: (a: T, b: T) => boolean): T {
 
 /**
  * Onglet « Fonctions » (J5a, liste dynamique depuis J5c) : au départ f seule, « Ajouter une fonction » en ajoute
- * d'autres (g, h, k…), toutes tracées ensemble ; étude complète de la fonction choisie (Df, f', racines, limites,
+ * d'autres (g, h, p…), toutes tracées ensemble ; étude complète de la fonction choisie (Df, f', racines, limites,
  * tableau de variations, intégrale) ; équation / inéquation entre fonctions ; Wolfram|Alpha proposé pour ce que le
  * calcul local n'a pas su établir.
  */
@@ -104,6 +104,16 @@ export function Fonctions(): React.JSX.Element {
   const [choix, setChoix] = useState('f')
   /** Dernière fonction ajoutée : son champ prend le curseur à son apparition. */
   const [nouvelle, setNouvelle] = useState<string | null>(null)
+  /** Champ à focaliser après une suppression (lu par l'effet ci-dessous, aucun rendu). */
+  const aFocaliser = useRef<string | null>(null)
+  const listeRef = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    const nom = aFocaliser.current
+    if (!nom) return
+    aFocaliser.current = null
+    const champ = listeRef.current?.querySelector<HTMLInputElement>(`input[data-nom="${CSS.escape(nom)}"]`)
+    champ?.focus({ preventScroll: false })
+  }, [liste])
   const [reglage, setReglage] = useState<ReglageIntegrale>({ active: false, a: '0', b: '1' })
 
   const lus = useMemo(() => liste.map((d) => lireMemo(d.texte)), [liste])
@@ -151,6 +161,10 @@ export function Fonctions(): React.JSX.Element {
   const [selection, setSelection] = useState<Selection>(SELECTION_VIDE)
   const fonctionsEq = useMemo<FonctionEquation[]>(() => liste.map((d, i) => ({ nom: d.nom, etat: lus[i].vue.etat, f: lus[i].f })), [liste, lus])
   const proposees = useMemo(() => proposeesDe(fonctionsEq), [fonctionsEq])
+  // Inéquation devenue à 3 membres ou plus (une fonction ressaisie) : retour à « = », corrigé pendant le rendu
+  // (ajustement d'état recommandé par React, un seul rendu de plus, seulement quand la sélection change de sens).
+  const selectionCoherente = normaliser(selection, proposees)
+  if (selectionCoherente !== selection) setSelection(selectionCoherente)
   // Les expressions sont stables (lireMemo) : la cible garde la même identité (et le calcul n'est pas relancé) tant
   // que la sélection, un membre ou son état ne change pas, même si une autre fonction est modifiée.
   const cibleEq = useStable<CibleEquation | null>(
@@ -173,6 +187,8 @@ export function Fonctions(): React.JSX.Element {
     setNouvelle(suivante[suivante.length - 1].nom)
   }
   const supprimerFonction = (nom: string): void => {
+    // Le focus part sur le champ voisin (suivant, sinon précédent) une fois la liste mise à jour.
+    aFocaliser.current = voisin(liste, nom)
     setListe((l) => supprimer(l, nom))
     setSelection((s) => oublier(s, nom))
     if (nouvelle === nom) setNouvelle(null)
@@ -186,7 +202,7 @@ export function Fonctions(): React.JSX.Element {
         <div className="fx-gauche">
           <section className="carte fx-carte fx-saisies">
             <EclatCarte />
-            <div className="fx-liste-champs">
+            <div className="fx-liste-champs" ref={listeRef}>
               {liste.map((d, i) => (
                 <ChampFonction
                   key={d.nom}

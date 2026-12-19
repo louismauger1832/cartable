@@ -171,6 +171,19 @@ describe('validerReponse', () => {
     expect(v.ignores).toEqual(['réponse.code_erreur : code illisible, ignoré'])
   })
 
+  it('code du relais en CAR- : refusé (préfixe réservé à Cartable), avec avertissement', () => {
+    const r = reponseOk()
+    r.code_erreur = 'CAR-100'
+    ;(r.sites as Array<Record<string, unknown>>)[0].code_erreur = 'CAR-124'
+    const v = accepte(r)
+    expect(v.donnees.code_erreur).toBeUndefined()
+    expect(v.donnees.sites?.[0].code_erreur).toBeUndefined()
+    expect(v.ignores).toEqual([
+      'sites[0].code_erreur : préfixe CAR- réservé à Cartable, ignoré',
+      'réponse.code_erreur : préfixe CAR- réservé à Cartable, ignoré'
+    ])
+  })
+
   it('sonde hors bornes : null (ou bornée), le reste de la réponse est gardé', () => {
     const r = reponseOk()
     const b = r.batterie as Record<string, unknown>

@@ -153,7 +153,12 @@ const FORME_CODE_EXTERNE = /^[A-Z]{2,5}-\d{3,4}$/
 
 function codeExterne(o: Objet, chemin: string, s: Sondes): string | undefined {
   if (!('code_erreur' in o) || o.code_erreur === null || o.code_erreur === undefined) return undefined
-  if (typeof o.code_erreur === 'string' && FORME_CODE_EXTERNE.test(o.code_erreur)) return o.code_erreur
+  if (typeof o.code_erreur === 'string' && FORME_CODE_EXTERNE.test(o.code_erreur)) {
+    // Le préfixe CAR- est réservé à Cartable : un code du relais ne doit pas pouvoir imiter une de nos fiches.
+    if (!o.code_erreur.startsWith('CAR-')) return o.code_erreur
+    s.ignorer(`${chemin}.code_erreur : préfixe CAR- réservé à Cartable, ignoré`)
+    return undefined
+  }
   s.ignorer(`${chemin}.code_erreur : code illisible, ignoré`)
   return undefined
 }

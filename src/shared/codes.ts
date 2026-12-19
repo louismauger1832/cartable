@@ -126,6 +126,7 @@ const FICHES = {
   'CAR-411': f('erreur', 'Wolfram|Alpha injoignable', 'Cartable n’arrive pas à joindre Wolfram|Alpha.', 'Vérifie ta connexion à Internet.'),
   'CAR-412': f('info', 'Pas de réponse utile', 'Wolfram|Alpha n’a rien trouvé pour cette question.', 'Reformule la question en anglais.'),
   'CAR-413': f('erreur', 'Réponse illisible de Wolfram|Alpha', 'La réponse de Wolfram|Alpha n’a pas pu être lue.', 'Ouvre la question dans le navigateur avec le lien.'),
+  'CAR-415': f('avertissement', 'Compteur Wolfram|Alpha non enregistré', 'Le nombre de questions du mois n’a pas pu être écrit sur ce PC : il pourrait repartir trop bas.', 'Vérifie la place libre et les droits du dossier de Cartable ; garde un œil sur ta limite du mois.'),
   'CAR-414': f('info', 'Clé Wolfram|Alpha acceptée', 'Wolfram|Alpha a répondu à la question de test.', 'Rien à faire.'),
 
   // ---------- 5xx : pages (Cours, Gmail, Drive, Agenda, Accueil) ----------
