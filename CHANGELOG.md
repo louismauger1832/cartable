@@ -2,6 +2,24 @@
 
 Toutes les versions de Cartable, de la plus récente à la plus ancienne.
 
+## 0.5.2 · 19/12/2026
+
+La calculatrice étudie les suites.
+
+### Nouveautés
+
+- **Onglet Suites** : suite explicite (uₙ en fonction de n) ou récurrente (uₙ₊₁ en fonction de uₙ, et de n si
+  besoin), avec le premier terme et le rang de départ.
+- **Table des termes** : jusqu'à 100 termes, à copier d'un clic pour les coller dans un tableur.
+- **Nuage de points** et, pour une récurrente, **toile d'araignée** (courbe, droite y = x, escalier des termes).
+- **Étude** : nature (arithmétique ou géométrique, avec la raison), sens de variation (à partir de quel rang),
+  limite et points fixes ; « estimé » quand le résultat ne vient que des termes calculés, avec Wolfram|Alpha en
+  secours.
+
+### Corrections
+
+- **Fonctions** : les puissances comme (x − 2)³⁰ gardent une dérivée factorisée et un tableau de variations juste.
+
 ## 0.5.1 · 19/12/2026
 
 Choix plus simple des équations.

@@ -1,7 +1,7 @@
 {
   "name": "cartable",
   "productName": "Cartable",
-  "version": "0.5.1",
+  "version": "0.5.2",
   "description": "Cartable : le quotidien des cours de Louis (Classroom, Gmail, outils) dans une appli Windows.",
   "main": "./out/main/index.js",
   "author": "Louis",
