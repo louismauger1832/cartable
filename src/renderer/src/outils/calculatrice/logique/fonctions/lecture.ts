@@ -9,9 +9,33 @@ import { cst, divise, fois, fonction, moins, oppose, plus, puissance, sym, type 
 
 export type ResultatLecture = { ok: true; noeud: Noeud } | { ok: false; erreur: string; position?: number }
 
+/**
+ * Options de lecture (ajout J5b, suites) : lettres acceptées comme variables (symboles de même nom dans l'arbre) et
+ * messages qui nomment la variable. Par défaut : la variable x des fonctions (comportement de J5a inchangé).
+ * `ⁿ` (exposant n) est accepté quand `n` est une variable.
+ */
+export interface OptionsLecture {
+  variables: string[]
+  /** Fin du message pour une lettre inconnue : « la variable s'écrit x ». */
+  aide: string
+  /** Message pour une saisie vide : « Écris une expression en x ». */
+  vide: string
+  /** Message pour un « = » : « Pas de « = » : écris seulement l'expression de f(x) ». */
+  egal: string
+}
+
+const OPTIONS_X: OptionsLecture = {
+  variables: ['x'],
+  aide: "la variable s'écrit x",
+  vide: 'Écris une expression en x',
+  egal: 'Pas de « = » : écris seulement l\'expression de f(x)'
+}
+
 type Jeton =
   | { t: 'nombre'; v: number; p: number; brut: string }
-  | { t: 'x' | 'e' | 'pi'; p: number; brut: string }
+  | { t: 'x'; nom: string; p: number; brut: string }
+  | { t: 'e' | 'pi'; p: number; brut: string }
+  | { t: 'exposantVar'; nom: string; p: number; brut: string }
   | { t: 'fonction'; nom: string; p: number; brut: string }
   | { t: 'op'; op: '+' | '-' | '*' | '/' | '^'; p: number; brut: string }
   | { t: '(' | ')' | '|' | 'racine' | 'racine3'; p: number; brut: string }
@@ -42,7 +66,17 @@ const FONCTIONS: Record<string, string> = {
   cbrt: 'cbrt'
 }
 
-const MOTS = [...Object.keys(FONCTIONS), 'pi', 'π', 'x', 'e'].sort((a, b) => b.length - a.length)
+const motsCache = new Map<string, string[]>()
+/** Mots reconnus (fonctions, constantes, variables), du plus long au plus court. */
+function mots(variables: string[]): string[] {
+  const cle = variables.join(',')
+  let m = motsCache.get(cle)
+  if (!m) {
+    m = [...Object.keys(FONCTIONS), 'pi', 'π', ...variables, 'e'].sort((a, b) => b.length - a.length)
+    motsCache.set(cle, m)
+  }
+  return m
+}
 
 const EXPOSANTS: Record<string, string> = {
   '⁰': '0',
@@ -80,12 +114,19 @@ const echec = (message: string, position: number): never => {
   throw new ErreurLecture(`${message} (caractère ${position + 1})`, position)
 }
 
-function decouper(s: string): Jeton[] {
+function decouper(s: string, o: OptionsLecture): Jeton[] {
   const jetons: Jeton[] = []
+  const MOTS = mots(o.variables)
   let i = 0
   while (i < s.length) {
     const c = s[i]
     if (/\s/.test(c)) {
+      i++
+      continue
+    }
+    if (c === 'ⁿ') {
+      if (!o.variables.includes('n')) echec(`« ${c} » inconnu : ${o.aide}`, i)
+      jetons.push({ t: 'exposantVar', nom: 'n', p: i, brut: c })
       i++
       continue
     }
@@ -125,7 +166,7 @@ function decouper(s: string): Jeton[] {
           const lettre = mot[k]
           echec(
             /[a-z]/.test(lettre)
-              ? `« ${s[debut + k]} » inconnu : la variable s'écrit x`
+              ? `« ${s[debut + k]} » inconnu : ${o.aide}`
               : `Caractère « ${s[debut + k]} » inconnu`,
             debut + k
           )
@@ -133,7 +174,7 @@ function decouper(s: string): Jeton[] {
         const t = trouve as string
         const p = debut + k
         const brut = s.slice(p, p + t.length)
-        if (t === 'x') jetons.push({ t: 'x', p, brut })
+        if (o.variables.includes(t)) jetons.push({ t: 'x', nom: t, p, brut })
         else if (t === 'e') jetons.push({ t: 'e', p, brut })
         else if (t === 'pi' || t === 'π') jetons.push({ t: 'pi', p, brut })
         else jetons.push({ t: 'fonction', nom: FONCTIONS[t], p, brut })
@@ -190,7 +231,7 @@ function decouper(s: string): Jeton[] {
         echec('Virgule inattendue : la virgule sert aux nombres décimaux (2,5)', p)
         break
       case '=':
-        echec('Pas de « = » : écris seulement l\'expression de f(x)', p)
+        echec(o.egal, p)
         break
       default:
         echec(`Caractère « ${c} » inconnu`, p)
@@ -204,7 +245,10 @@ class Analyseur {
   private i = 0
   private abs = 0
 
-  constructor(private readonly j: Jeton[]) {}
+  constructor(
+    private readonly j: Jeton[],
+    private readonly o: OptionsLecture
+  ) {}
 
   private get courant(): Jeton {
     return this.j[this.i]
@@ -291,12 +335,13 @@ class Analyseur {
 
   private postfixe(): Noeud {
     let n = this.primaire()
-    while (this.courant.t === 'exposant') {
-      const c = this.courant as { v: number }
+    for (;;) {
+      const c = this.courant
+      if (c.t === 'exposant') n = puissance(n, cst(c.v))
+      else if (c.t === 'exposantVar') n = puissance(n, sym(c.nom))
+      else return n
       this.i++
-      n = puissance(n, cst(c.v))
     }
-    return n
   }
 
   private manque(apres: Jeton): never {
@@ -338,7 +383,7 @@ class Analyseur {
         return cst(c.v)
       case 'x':
         this.i++
-        return sym('x')
+        return sym(c.nom)
       case 'e':
         this.i++
         return sym('e')
@@ -380,7 +425,7 @@ class Analyseur {
       }
       case 'fin': {
         const prec = this.j[this.i - 1]
-        if (!prec) return echec('Écris une expression en x', 0)
+        if (!prec) return echec(this.o.vide, 0)
         return this.manque(prec)
       }
       case ')':
@@ -388,6 +433,7 @@ class Analyseur {
       case '|':
         return echec('Il manque un terme avant « | »', c.p)
       case 'exposant':
+      case 'exposantVar':
         return echec('Exposant sans rien avant', c.p)
       case 'op':
         if (c.op === '^') return echec('Il manque la base avant « ^ »', c.p)
@@ -396,12 +442,12 @@ class Analyseur {
   }
 }
 
-export function lireArbre(saisie: string): ResultatLecture {
-  if (saisie.trim() === '') return { ok: false, erreur: 'Écris une expression en x.', position: 0 }
+export function lireArbre(saisie: string, options: OptionsLecture = OPTIONS_X): ResultatLecture {
+  if (saisie.trim() === '') return { ok: false, erreur: `${options.vide}.`, position: 0 }
   if (saisie.length > 500) return { ok: false, erreur: 'Expression trop longue (500 caractères au plus).', position: 500 }
   try {
-    const jetons = decouper(saisie)
-    return { ok: true, noeud: new Analyseur(jetons).analyser() }
+    const jetons = decouper(saisie, options)
+    return { ok: true, noeud: new Analyseur(jetons, options).analyser() }
   } catch (e) {
     if (e instanceof ErreurLecture) return { ok: false, erreur: e.message + '.', position: e.position }
     return { ok: false, erreur: 'Expression illisible.' }

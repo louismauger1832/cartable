@@ -23,6 +23,7 @@ import {
   ajouter,
   degre,
   deriverPoly,
+  EXPOSANT_MAX,
   fractionDe,
   multiplicite,
   multiplier,
@@ -78,6 +79,45 @@ export function polyVersNoeud(pBrut: Poly, variable: Noeud = sym('x')): Noeud {
 function xMoins(a: number): Noeud {
   if (a === 0) return sym('x')
   return a > 0 ? moins(sym('x'), coefNoeud(a)) : plus(sym('x'), coefNoeud(-a))
+}
+
+/**
+ * Puissance de polynôme c·u^k (k entier, 3 ≤ k ≤ EXPOSANT_MAX, u non monôme) : f' = c·k·u'·u^(k−1) gardée
+ * factorisée (reprise J5a pour J5b). Développée, (x − 2)^30 donne des coefficients ≈ 1e17 arrondis en flottant et de
+ * faux zéros de f' ; factorisée, les zéros viennent de u' et de u, exacts. Null si f n'a pas cette forme.
+ */
+function deriveePuissancePoly(f: Noeud): Noeud | null {
+  let s = sansParentheses(f)
+  let c = 1
+  if (s.type === 'OperatorNode' && s.fn === 'unaryMinus' && s.args) {
+    c = -1
+    s = sansParentheses(s.args[0])
+  } else if (s.type === 'OperatorNode' && (s.fn === 'multiply' || s.fn === 'divide') && s.args?.length === 2) {
+    const [a, b] = s.args
+    if (s.fn === 'multiply' && !contientX(a)) {
+      c = valeurConstante(a)
+      s = sansParentheses(b)
+    } else if (!contientX(b)) {
+      const v = valeurConstante(b)
+      c = s.fn === 'multiply' ? v : 1 / v
+      s = sansParentheses(a)
+    } else return null
+    if (!Number.isFinite(c) || c === 0) return null
+  }
+  if (s.type !== 'OperatorNode' || s.fn !== 'pow' || !s.args) return null
+  const u = sansParentheses(s.args[0])
+  const k = valeurConstante(s.args[1])
+  if (!Number.isInteger(k) || k < 3 || k > EXPOSANT_MAX) return null
+  const fu = fractionDe(u)
+  if (!fu) return null
+  const fr = normaliserFraction(fu)
+  if (degre(fr.den) > 0) return null
+  const U = fr.num
+  if (degre(U) < 1 || U.filter((v) => v !== 0).length < 2) return null
+  const dU = deriverPoly(U)
+  const reste = puissance(u, cst(k - 1))
+  if (dU.filter((v) => v !== 0).length === 1) return fois(polyVersNoeud(dU.map((v) => v * k * c)), reste)
+  return fois(fois(coefNoeud(k * c), polyVersNoeud(dU)), reste)
 }
 
 function deriveeRationnelle(f: Noeud): Noeud | null {
@@ -226,6 +266,8 @@ function deriveeBrute(n: Noeud): Noeud {
 export function deriver(f: Noeud): Noeud | null {
   try {
     if (!contientX(f)) return cst(0)
+    const pp = deriveePuissancePoly(f)
+    if (pp) return marquerImplicites(pp)
     const rat = deriveeRationnelle(f)
     if (rat) return marquerImplicites(rat)
     const { g, restaurer } = preparer(f)

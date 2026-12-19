@@ -76,7 +76,18 @@ function unaire(nom: string): ((u: number) => number) | null {
   }
 }
 
-export function compiler(n: Noeud): Fx {
+/**
+ * Symboles supplémentaires (ajout J5b, suites) : nom → lecture de sa valeur courante (ex. le rang n d'une récurrente
+ * uₙ₊₁ = f(uₙ, n), où x tient lieu de uₙ). Sans eux, seul x est une variable.
+ */
+export type Symboles = Record<string, () => number>
+
+export function compiler(n: Noeud, symboles?: Symboles): Fx {
+  return compilerAvec(n, symboles ?? null)
+}
+
+function compilerAvec(n: Noeud, symboles: Symboles | null): Fx {
+  const compiler = (m: Noeud): Fx => compilerAvec(m, symboles)
   switch (n.type) {
     case 'ConstantNode': {
       const v = Number(n.value)
@@ -84,6 +95,8 @@ export function compiler(n: Noeud): Fx {
     }
     case 'SymbolNode': {
       if (n.name === 'x') return (x) => x
+      const lu = symboles && n.name !== undefined && Object.prototype.hasOwnProperty.call(symboles, n.name) ? symboles[n.name] : null
+      if (lu) return () => lu()
       if (n.name === 'e') return () => Math.E
       if (n.name === 'pi') return () => Math.PI
       if (n.name === 'ln10') return () => Math.LN10

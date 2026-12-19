@@ -1,0 +1,199 @@
+/* Onglet Suites de la calculatrice (J5b). Reprend la mise en page et les classes de l'onglet Fonctions (fonctions.css :
+   .fx, .fx-carte, .fx-graphe, .fx-rubrique…) et de calculatrice.css (.ip-saisie, .ip-table, .calc-seg). Variables du
+   thème en lecture seule. 240 Hz : seules transform et opacity sont animées ; pas de backdrop-filter ; le graphe est un
+   canvas redessiné en rAF seulement quand la vue change. */
+
+/* ---------- Saisie ---------- */
+
+.su-saisies {
+  flex: none;
+  display: grid;
+  gap: 8px;
+}
+.su-haut {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 12px;
+}
+.su-aide {
+  font-size: 12px;
+  color: var(--texte-3);
+}
+.su-champs {
+  display: grid;
+  gap: 6px;
+}
+.su-rangs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 14px;
+}
+.su-rangs > .su-champ:not(.etroit) {
+  flex: 1;
+  min-width: 200px;
+}
+.su-champ {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.su-champ-egal {
+  flex: none;
+  min-width: 52px;
+  font-family: var(--calc-mono);
+  font-size: 13px;
+  color: var(--texte-2);
+}
+.su-champ.etroit .su-champ-egal {
+  min-width: 0;
+}
+.su-champ-saisie {
+  flex: 1;
+  min-width: 0;
+}
+.su-champ.etroit .su-champ-saisie {
+  flex: none;
+  width: 84px;
+}
+.su-apercu {
+  padding-left: 60px;
+}
+
+/* ---------- Graphe ---------- */
+
+.su-graphe-haut {
+  flex: none;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px 12px;
+  padding: 2px 2px 0;
+}
+.su-legende {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  font-size: 11.5px;
+  color: var(--texte-3);
+}
+.su-legende-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.su-legende-item::before {
+  content: '';
+  flex: none;
+}
+.su-legende-item.suite::before {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--su-suite);
+}
+.su-legende-item.escalier::before {
+  width: 14px;
+  height: 0;
+  border-top: 1.5px solid var(--su-escalier);
+}
+.su-legende-item.limite::before {
+  width: 14px;
+  height: 0;
+  border-top: 1.5px dashed var(--su-escalier);
+}
+.su-legende-item.diagonale::before {
+  width: 14px;
+  height: 0;
+  border-top: 1.5px dashed rgba(230, 232, 235, 0.42);
+}
+.su-legende-item.fixes::before {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--su-fixes);
+}
+
+/* ---------- Étude ---------- */
+
+.su-etude .ip-entete-icone {
+  color: #8fa8d8;
+  background: rgba(143, 168, 216, 0.13);
+  border-color: rgba(143, 168, 216, 0.32);
+}
+.su-ligne {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 6px 10px;
+}
+.su-sous-libelle {
+  font-size: 12px;
+  color: var(--texte-3);
+}
+.su-estime {
+  align-self: center;
+  padding: 0 6px;
+  border-radius: 5px;
+  font-size: 10.5px;
+  font-weight: 600;
+  line-height: 17px;
+  letter-spacing: 0.02em;
+  color: var(--calc-hote);
+  background: rgba(194, 168, 120, 0.1);
+  border: 1px solid rgba(194, 168, 120, 0.3);
+}
+
+/* ---------- Table des termes ---------- */
+
+.su-table-carte {
+  display: grid;
+  gap: 8px;
+}
+.su-table-haut {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.su-table-haut .ip-entete {
+  flex: 1;
+  margin-bottom: 0;
+}
+.su-nombre {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 12px;
+  color: var(--texte-2);
+}
+.su-nombre-saisie {
+  width: 70px;
+  padding: 4px 8px;
+  font-size: 13px;
+}
+.su-table-zone {
+  max-height: 420px;
+  overflow: auto;
+  border-radius: var(--rayon-petit);
+}
+.su-table th {
+  position: sticky;
+  top: 0;
+  background: var(--carte);
+}
+.su-table td:last-child,
+.su-table th:last-child {
+  text-align: right;
+}
+.su-table td.su-inexistant {
+  color: var(--texte-3);
+}
+.su-environ {
+  color: var(--texte-3);
+}
+.su-table-vide {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
