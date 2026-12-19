@@ -55,10 +55,29 @@ function gk15(f: Fx, a: number, b: number): Morceau {
  * Nombre de morceaux de départ utilisé par `integrer` (v2, verdict J5c M1) : [a ; b] est d'abord coupé en DEPART
  * morceaux égaux (15 000 points denses), pour qu'une fonction concentrée loin du milieu (N(50 ; 1) sur ℝ, e^(−x) sur
  * [0 ; 10⁶]) ne passe pas entre les nœuds d'un seul Gauss-Kronrod (K15 = G7 ≈ 0 annoncé sûr).
+ * v3 : les deux morceaux extrêmes sont en plus coupés géométriquement vers chaque borne (L/2, L/4… jusqu'à L·2⁻²⁰ ≈
+ * 1e-6·L), pour une fonction concentrée contre une borne d'un très grand intervalle (e^(−x) de 0 à 10⁹).
+ * LIMITE (acceptée, verdict v2) : une bosse plus étroite que ~1/15 000 de l'intervalle étudié et loin des bornes
+ * (N(10⁴ ; 1) sur ℝ, après changement de variable) peut encore passer entre tous les nœuds : f y vaut 0 en flottant
+ * partout où l'on regarde, rien ne la signale sans calcul symbolique.
  */
 export const DEPART = 1000
 
-/** Intégration adaptative brute (sans contrôle de domaine), à partir de `depart` morceaux égaux. */
+/** Points de coupe de départ : n morceaux égaux, plus la coupe géométrique vers les deux bornes si n > 1. */
+function coupesDepart(lo: number, hi: number, n: number): number[] {
+  const L = hi - lo
+  const pts: number[] = [lo, hi]
+  for (let i = 1; i < n; i++) pts.push(lo + (L * i) / n)
+  if (n > 1)
+    for (let k = 1; k <= 20; k++) {
+      const d = L * 2 ** -k
+      pts.push(lo + d, hi - d)
+    }
+  pts.sort((x, y) => x - y)
+  return pts.filter((x, i) => x >= lo && x <= hi && (i === 0 || x > pts[i - 1]))
+}
+
+/** Intégration adaptative brute (sans contrôle de domaine), à partir de `depart` morceaux égaux (+ coupe géométrique). */
 export function gaussKronrod(
   f: Fx,
   a: number,
@@ -71,10 +90,10 @@ export function gaussKronrod(
   const s = a < b ? 1 : -1
   const lo = Math.min(a, b)
   const hi = Math.max(a, b)
-  const n = Math.max(1, Math.floor(depart))
+  const coupes = coupesDepart(lo, hi, Math.max(1, Math.floor(depart)))
   const morceaux: Morceau[] = []
-  for (let i = 0; i < n; i++) {
-    const m = gk15(f, i === 0 ? lo : lo + ((hi - lo) * i) / n, i === n - 1 ? hi : lo + ((hi - lo) * (i + 1)) / n)
+  for (let i = 0; i + 1 < coupes.length; i++) {
+    const m = gk15(f, coupes[i], coupes[i + 1])
     if (Number.isNaN(m.k)) return { valeur: NaN, erreur: NaN, ok: false }
     morceaux.push(m)
   }
@@ -162,13 +181,41 @@ function queue(h: Fx, s: number): Verdict {
  * e^(−(p−1)v), sans singularité en t = 1 (1/x^1,5, x^(−4/3), 1/x^1,2 calculées). t = 1 ou u infini → 0.
  */
 function versUnite(h: Fx, s: number): Fx {
+  const controle = ZONE_QUEUE * s
   return (t) => {
     const w = 1 - t
     if (w <= 0) return 0
     const u = s * Math.exp(t / w)
     if (!Number.isFinite(u)) return 0
-    return (h(u) * u) / (w * w)
+    const y = (h(u) * u) / (w * w)
+    // v3 (M3) : au-delà de la zone jugée par `queue` (décroissance établie), une valeur non finie vient d'un
+    // dépassement de capacité (x² e^(−x) : ∞·0, x²/(1+x⁴) : ∞/∞) ; la contribution vraie y est négligeable → 0.
+    if (!Number.isFinite(y) && u > controle) return 0
+    return y
   }
+}
+
+/** Fin de la zone échantillonnée par `queue` : s·10⁹. */
+const ZONE_QUEUE = 1e9
+
+/**
+ * v3 (M4) : majorant de la masse perdue là où l'intégrande cesse d'être calculable (u = s·e^v vers ~1e308, ou plus tôt
+ * si l'évaluation de h dépasse la capacité et rend 0 ou NaN, ex. x·ln²x). On cherche, en descendant depuis v ≈ 700 par
+ * pas de 5, le dernier v où g(v) = u·h(u) est fini et non nul, et on rend |g|·v (≈ ∫_v^∞ g pour une queue en 1/v²,
+ * majorant pour une queue plus rapide). Si g est nul partout au-delà de la zone de `queue` (u > 10⁹·s), la décroissance
+ * est réelle (sous-dépassement) : 0. Si ce reste n'est pas négligeable devant 1e-7·|valeur| (ex. 1/(x ln²x)), le
+ * résultat n'est pas sûr.
+ */
+function resteCoupe(h: Fx, s: number): number {
+  const V = Math.min(700, 709 - Math.log(s) - 1)
+  const vMin = Math.log(ZONE_QUEUE)
+  if (!(V > vMin)) return Infinity
+  for (let v = V; v > vMin; v -= 5) {
+    const u = s * Math.exp(v)
+    const g = u * h(u)
+    if (Number.isFinite(g) && g !== 0) return Math.abs(g) * v
+  }
+  return 0
 }
 
 /** Intégrale impropre : a = −∞ et/ou b = +∞ (lo < hi). */
@@ -219,6 +266,7 @@ function integrerImpropre(F: Fx, arbre: Noeud | null, lo: number, hi: number, qu
   const erreur = r1.erreur + r2.erreur
   if (!Number.isFinite(valeur) || !Number.isFinite(erreur)) return insuffisante
   if (!(r1.ok && r2.ok) && !(erreur <= 1e-7 * Math.max(1, Math.abs(valeur)))) return insuffisante
+  if (!(resteCoupe(h, s) <= 1e-7 * Math.max(1e-300, Math.abs(valeur)))) return insuffisante
   return { ok: true, valeur, erreur }
 }
 

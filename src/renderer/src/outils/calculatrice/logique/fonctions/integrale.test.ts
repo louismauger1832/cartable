@@ -106,6 +106,38 @@ describe('intégrale impropre (J5c)', () => {
     expect(r.erreur).toBeLessThan(1e-6)
   })
 
+  // v3 (verdict J5c v2) : M3 dépassements de capacité loin de 0, coupe géométrique vers les bornes
+  const v3: [string, number, number, number][] = [
+    ['x e^(-x)', 0, I, 1],
+    ['x^2 e^(-x)', 0, I, 2],
+    ['x^3 e^(-x)', 0, I, 6],
+    ['(x+1)^2 e^(-x)', 0, I, 5],
+    ['x^2 e^(-2x)', 0, I, 0.25],
+    ['x e^x', -I, 0, -1],
+    ['x^2 e^x', -I, 0, 2],
+    ['x^2 e^(-x^2)', -I, I, Math.sqrt(Math.PI) / 2],
+    ['x^2 e^(-x^2)', 0, I, Math.sqrt(Math.PI) / 4],
+    ['x^2/(1+x^4)', 0, I, Math.PI / (2 * Math.SQRT2)],
+    ['e^(-x)/x', 1, I, 0.21938393439552029], // E₁(1)
+    ['1/x^1.11', 1, I, 1 / 0.11],
+    ['e^(-x)', 0, 1e9, 1],
+    ['e^(x-1000000000)', 0, 1e9, 1]
+  ]
+  it.each(v3)('v3 : ∫ %s de %f à %f', (s, a, b, attendu) => {
+    const r = integrer(f(s), a, b)
+    if (!r.ok) throw new Error(r.raison)
+    expect(r.valeur).toBeCloseTo(attendu, 7)
+    expect(r.erreur).toBeLessThan(1e-6)
+  })
+
+  it('v3 (M4) : queue logarithmique coupée → précision insuffisante, jamais une valeur fausse', () => {
+    for (const s of ['1/(x ln(x)^2)', '1/(x ln(x)^3)', '1/(x ln(x)^1.5)']) {
+      const r = integrer(f(s), 3, I)
+      if (r.ok) expect(r.valeur, s).toBeCloseTo(s.endsWith('^2)') ? 1 / Math.log(3) : s.endsWith('^3)') ? 0.5 / Math.log(3) ** 2 : 2 / Math.sqrt(Math.log(3)), 7)
+      else expect(r.questionWolfram, s).toMatch(/^integrate .+ to infinity$/)
+    }
+  })
+
   it('bornes inversées : ∫ de +∞ à 0 de e^(−x) = −1', () => {
     const r = integrer(f('e^(-x)'), I, 0)
     expect(r.ok && r.valeur).toBeCloseTo(-1, 8)
