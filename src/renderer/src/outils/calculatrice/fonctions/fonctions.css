@@ -831,3 +831,7 @@
   font-size: 11.5px;
   color: var(--texte-3);
 }
+/* Code d'échec Wolfram (CodeErreur, J5c) : à côté du message, jamais écrasé. */
+.fx-note > .code-erreur {
+  flex: none;
+}
