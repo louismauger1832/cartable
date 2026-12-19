@@ -143,6 +143,16 @@ describe('suites explicites', () => {
     expect(e.limite.valeur).toBe('+inf')
   })
 
+  it('verdict v1 : n² − 1 000 000n → croissante à partir du rang 500 000, certain et rapide', () => {
+    const t0 = performance.now()
+    const e = etude(expl('n² - 1000000n'))
+    expect(performance.now() - t0).toBeLessThan(200)
+    expect(e.sens).toEqual({ valeur: 'croissante', aPartirDe: 500000, certain: true })
+    expect(e.limite.valeur).toBe('+inf')
+    // retour vers n0 borné : rang vrai mais pas forcément minimal quand la monotonie remonte très loin
+    expect(etude(expl('(n - 2000000)³', 0)).sens).toMatchObject({ valeur: 'croissante', certain: true })
+  })
+
   it('uₙ = (2n + 1)/(n + 3) : croissante, limite 2 exactes', () => {
     const e = etude(expl('(2n+1)/(n+3)'))
     expect(e.sens).toEqual({ valeur: 'croissante', aPartirDe: 0, certain: true })
@@ -212,6 +222,23 @@ describe('suites récurrentes', () => {
     const o = etude(rec('-0,5u + 3', '0'))
     expect(o.sens.valeur).toBe('non monotone')
     expect(o.limite).toEqual({ valeur: 2, tex: '2', certain: true })
+  })
+
+  it('verdict v1 S1 : 0,5uₙ + 3 avec u0 = 6 → arithmétique de raison 0, constante, sans échec', () => {
+    const e = etude(rec('0,5u + 3', '6'))
+    expect(e.nature).toEqual({ type: 'arithmetique', raison: 0, raisonTex: '0' })
+    expect(e.sens).toEqual({ valeur: 'constante', aPartirDe: 0, certain: true })
+    expect(e.limite).toEqual({ valeur: 6, tex: '6', certain: true })
+    expect(e.echecs).toEqual([])
+  })
+
+  it('verdict v1 : √(uₙ + 2) avec u0 = 2 (point fixe) → arithmétique de raison 0, constante, sans échec', () => {
+    const e = etude(rec('√(u+2)', '2'))
+    expect(e.termes.every((t) => t.valeur === 2)).toBe(true)
+    expect(e.nature).toEqual({ type: 'arithmetique', raison: 0, raisonTex: '0' })
+    expect(e.sens).toEqual({ valeur: 'constante', aPartirDe: 0, certain: true })
+    expect(e.limite).toEqual({ valeur: 2, tex: '2', certain: true })
+    expect(e.echecs).toEqual([])
   })
 
   it('uₙ₊₁ = 2uₙ : géométrique de raison 2', () => {

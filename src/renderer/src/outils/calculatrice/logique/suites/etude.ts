@@ -45,6 +45,8 @@ const TERMES_ESTIMATION = 200
 const TERMES_MAX = 10_000
 /** Rangs vérifiés un à un au plus (extension du sens vers n0). */
 const VERIF_MAX = 100_000
+/** Rang au-delà duquel on ne conclut plus sur le signe (précision des flottants). */
+const RANG_LOIN = 1e12
 
 type SensCalcule = { valeur: Sens; aPartirDe: number; certain: boolean }
 type LimiteCalculee = { valeur: Valeur; tex: string; certain: boolean }
@@ -174,7 +176,8 @@ function signeFraction(
   const racines = [...racinesNumeriques(P), ...racinesNumeriques(Q)].map((r) => r.valeur).concat(interdits)
   const M = racines.length ? Math.max(...racines) : -Infinity
   let depart = Math.max(n0, Math.floor(M) + 1)
-  if (!Number.isFinite(depart) || depart - n0 > VERIF_MAX) return null
+  // au-delà de 1e12, les rangs voisins ne se distinguent plus assez en flottant pour conclure
+  if (!Number.isFinite(depart) || depart > RANG_LOIN) return null
   const signeEn = (j: number): number => {
     const p = evaluerPoly(P, j)
     const echelle = P.reduce((s, c, i) => s + Math.abs(c) * Math.abs(j) ** i, 0)
@@ -184,7 +187,8 @@ function signeFraction(
   }
   const s = signeEn(depart)
   if (!(s === 1 || s === -1)) return null
-  while (depart > n0) {
+  // retour vers n0 rang par rang, borné : si la borne est atteinte, le rang trouvé reste vrai (seulement pas minimal)
+  for (let k = 0; depart > n0 && k < VERIF_MAX; k++) {
     const j = depart - 1
     const sj = signeEn(j)
     if (!existe(j) || Number.isNaN(sj) || (sj !== 0 && sj !== s)) break
@@ -255,10 +259,10 @@ function sensParVariations(info: Info, n0: number): SensCalcule | null {
   if (a === '-inf') depart = n0
   else if (a === '+inf') return null
   else depart = Math.max(n0, noeuds[i].interdit && Number.isInteger(a) ? a + 1 : Math.ceil(a))
-  if (depart - n0 > VERIF_MAX) return null
+  if (depart > RANG_LOIN) return null
   const s = sensF === 'monte' ? 1 : sensF === 'descend' ? -1 : 0
-  // extension vers n0 : uⱼ₊₁ − uⱼ du même signe (ou nul)
-  while (depart > n0) {
+  // extension vers n0 : uⱼ₊₁ − uⱼ du même signe (ou nul), bornée (le rang trouvé reste vrai)
+  for (let k = 0; depart > n0 && k < VERIF_MAX; k++) {
     const j = depart - 1
     const a0 = info.brut(j)
     const a1 = info.brut(j + 1)
@@ -418,7 +422,15 @@ function formeRecurrente(info: Info, n0: number): Forme {
   const u0 = info.u0
   if (!info.avecN) {
     const af = affine(info.arbreX)
-    if (!af) return forme
+    if (!af) {
+      // u0 point fixe exact de f (f(u0) = u0 en flottant, ex. √(2 + 2) = 2) : tous les termes sont égaux à u0
+      if (info.F(u0) === u0) {
+        forme.nature = { type: 'arithmetique', raison: 0, raisonTex: '0' }
+        forme.sens = { valeur: 'constante', aPartirDe: n0, certain: true }
+        forme.limite = exacte(propre(u0))
+      }
+      return forme
+    }
     const a = propre(af[0])
     const b = propre(af[1])
     if (a === 1) {
@@ -437,6 +449,8 @@ function formeRecurrente(info: Info, n0: number): Forme {
     const l = propre(b / (1 - a))
     const c = u0 - l
     const cc = Math.abs(c) <= 1e-12 * Math.max(1, Math.abs(l)) ? 0 : c
+    // u0 = l (point fixe) : suite constante, donc arithmétique de raison 0 (verdict v1, S1)
+    if (cc === 0) forme.nature = { type: 'arithmetique', raison: 0, raisonTex: '0' }
     forme.sens = sensGeometrique(cc, a, n0)
     const lim = cc === 0 || Math.abs(a) < 1 ? l : a > 1 ? (cc > 0 ? '+inf' : '-inf') : 'aucune'
     forme.limite = exacte(lim)
