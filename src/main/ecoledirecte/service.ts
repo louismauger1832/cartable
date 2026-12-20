@@ -27,6 +27,8 @@ export interface DependancesED {
   journal(code: string, message: string): void
   surEtat(etat: EtatED): void
   ajouterActualites(nouvelles: NouvelleActualite[]): void
+  /** Retire les actualités École Directe (à la déconnexion : rien de l'ancien compte ne reste). */
+  retirerActualites(): void
   /** Réservé aux tests. */
   maintenant?: () => Date
 }
@@ -408,7 +410,8 @@ export class ServiceED {
     this.question = null
     this.erreur = null
     this.phase = 'non_configure'
-    this.d.journal('CAR-601', 'École Directe : identifiants, clés et copie locale effacés')
+    this.d.retirerActualites()
+    this.d.journal('CAR-601', 'École Directe : identifiants, clés, copie locale et actualités effacés')
     return this.emettre()
   }
 

@@ -124,8 +124,7 @@ describe('Accueil : tuile « Actualités »', () => {
 
   it('destination du clic', () => {
     expect(destinationDe(a('1', false, { outil: 'ecole-directe' }))).toEqual({ genre: 'outil', outil: 'ecole-directe' })
-    expect(destinationDe(a('1', false, { page: 'gmail', idMail: 'f1' }))).toEqual({ genre: 'page', page: 'gmail', idMail: 'f1' })
-    expect(destinationDe(a('1', false, { page: 'agenda' }))).toEqual({ genre: 'page', page: 'agenda', idMail: null })
+    expect(destinationDe(a('1', false, { page: 'agenda' }))).toEqual({ genre: 'page', page: 'agenda' })
     expect(destinationDe(a('1', false, null))).toBeNull()
   })
 

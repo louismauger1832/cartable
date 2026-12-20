@@ -1,6 +1,6 @@
 import { app, BrowserWindow, ipcMain } from 'electron'
 import { CANAUX_ED as C, type EtatED } from '../../shared/ecoledirecte'
-import { ajouterActualites } from '../actualites'
+import { ajouterActualites, retirerActualites } from '../actualites'
 import { signalerCode } from '../codes'
 import { expediteurValide } from '../ipc'
 import { creerClientBlocks } from './client'
@@ -32,7 +32,8 @@ export function demarrerEcoleDirecte(principale: BrowserWindow): void {
       signalerCode(code, message)
     },
     surEtat: diffuser,
-    ajouterActualites
+    ajouterActualites,
+    retirerActualites: () => retirerActualites('ecoledirecte')
   })
   service = s
 

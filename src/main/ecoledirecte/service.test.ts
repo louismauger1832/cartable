@@ -17,6 +17,7 @@ let dossier: string
 let journal: [string, string][]
 let etats: EtatED[]
 let actualites: NouvelleActualite[][]
+let retraits = 0
 let maintenant: Date
 let faux: ReturnType<typeof fauxClient>
 let creations: number
@@ -44,6 +45,9 @@ function service(): ServiceED {
     journal: (code, message) => journal.push([code, message]),
     surEtat: (e) => etats.push(e),
     ajouterActualites: (a) => actualites.push(a),
+    retirerActualites: () => {
+      retraits++
+    },
     maintenant: () => maintenant
   })
 }
@@ -55,6 +59,7 @@ beforeEach(() => {
   journal = []
   etats = []
   actualites = []
+  retraits = 0
   maintenant = new Date(2026, 11, 21, 7, 30) // lundi 21/12/2026
   faux = fauxClient()
   creations = 0
@@ -323,6 +328,7 @@ describe('déconnexion et fichiers', () => {
     expect(readdirSync(dossier)).toEqual([])
     expect(faux.oublier).toHaveBeenCalled()
     expect(s.donnees()).toBeNull()
+    expect(retraits).toBe(1) // les actualités École Directe partent avec le compte
   })
 
   it('identifiants illisibles (autre profil Windows) : CAR-613', () => {

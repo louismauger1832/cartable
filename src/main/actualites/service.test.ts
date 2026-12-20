@@ -48,8 +48,9 @@ describe('service des actualités', () => {
   it('refuse ce qui est mal formé', () => {
     const s = creer()
     expect(s.ajouter([null, { id: 'x' }, { ...actu('y'), type: 'pub' }, { ...actu('z'), date: 'hier' }, { ...actu('w'), cible: { page: 'inconnue' } }])).toBe(0)
-    expect(lireActualite({ ...actu('m'), cible: { page: 'gmail', idMail: 'abc"<' } })?.cible).toEqual({ page: 'gmail' })
-    expect(lireActualite({ ...actu('m'), cible: { page: 'gmail', idMail: '18c2f0a1b2' } })?.cible).toEqual({ page: 'gmail', idMail: '18c2f0a1b2' })
+    expect(lireActualite({ ...actu('m'), cible: { page: 'agenda', idMail: 'abc"<' } })?.cible).toEqual({ page: 'agenda' })
+    expect(lireActualite({ ...actu('m'), source: 'gmail' })).toBeNull()
+    expect(lireActualite({ ...actu('m'), type: 'prof_absent' })).toBeNull()
   })
 
   it('60 au plus et 30 jours au plus', () => {
@@ -74,21 +75,21 @@ describe('service des actualités', () => {
 
   it('fichier chiffré : relu au lancement, rien en clair sur le disque', () => {
     const s = creer()
-    s.ajouter([actu('a', 1, { titre: 'Mme Durand absente vendredi', source: 'gmail', type: 'prof_absent', cible: { page: 'gmail', idMail: 'f1' } })])
+    s.ajouter([actu('a', 1, { titre: 'Nouvelle note en Mathématiques : 15,5/20', cible: { outil: 'ecole-directe' } })])
     s.marquerLues(['a'])
-    expect(readFileSync(chemin).toString('utf-8')).not.toMatch(/Durand/)
+    expect(readFileSync(chemin).toString('utf-8')).not.toMatch(/Math/)
     const relu = creer()
-    expect(relu.lister()).toEqual([expect.objectContaining({ id: 'a', lue: true, titre: 'Mme Durand absente vendredi' })])
+    expect(relu.lister()).toEqual([expect.objectContaining({ id: 'a', lue: true, titre: 'Nouvelle note en Mathématiques : 15,5/20' })])
     expect(relu.ajouter([actu('a')])).toBe(0)
   })
 
   it('retirer une source (déconnexion) : ses actualités partent, elles pourront revenir', () => {
     const s = creer()
-    s.ajouter([actu('ed'), actu('gm', 2, { source: 'gmail', type: 'prof_absent', cible: { page: 'gmail' } })])
-    s.retirerSource('gmail')
-    expect(s.lister().map((a) => a.id)).toEqual(['ed'])
-    expect(creer().lister().map((a) => a.id)).toEqual(['ed'])
-    expect(s.ajouter([actu('gm', 2, { source: 'gmail', type: 'prof_absent', cible: { page: 'gmail' } })])).toBe(1)
+    s.ajouter([actu('ed'), actu('ed2', 2, { type: 'edt' })])
+    s.retirerSource('ecoledirecte')
+    expect(s.lister()).toEqual([])
+    expect(creer().lister()).toEqual([])
+    expect(s.ajouter([actu('ed2', 2, { type: 'edt' })])).toBe(1)
   })
 
   it('fichier illisible : CAR-651, liste vide ; chiffrement indisponible : CAR-650, en mémoire, rien d’écrit', () => {

@@ -23,7 +23,7 @@ export function actualitesTuile(liste: readonly Actualite[] | null): Actualite[]
 }
 
 export type Aller =
-  | { genre: 'page'; page: PageId; idMail: string | null }
+  | { genre: 'page'; page: PageId }
   | { genre: 'outil'; outil: 'ecole-directe' }
   | null
 
@@ -32,12 +32,12 @@ export function destinationDe(a: Pick<Actualite, 'cible'>): Aller {
   const c = a.cible
   if (!c) return null
   if ('outil' in c) return { genre: 'outil', outil: c.outil }
-  return { genre: 'page', page: c.page, idMail: c.idMail ?? null }
+  return { genre: 'page', page: c.page }
 }
 
 /** Libellé court du type (lecteurs d'écran, info-bulle). */
 export function libelleType(a: Pick<Actualite, 'type'>): string {
-  return a.type === 'note' ? 'Nouvelle note' : a.type === 'edt' ? 'Emploi du temps' : 'Professeur absent'
+  return a.type === 'note' ? 'Nouvelle note' : 'Emploi du temps'
 }
 
 /**

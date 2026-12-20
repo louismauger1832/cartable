@@ -13,7 +13,6 @@ import {
   Mail,
   Plug,
   Server,
-  UserX,
   type LucideProps
 } from 'lucide-react'
 import { partiesParis, type EtatAgenda } from '../../../../shared/agenda'
@@ -33,7 +32,7 @@ import { useEtatGmail, useFils, useNonLusGmail } from '../gmail/useGmail'
 import { useServeur } from '../serveur/useServeur'
 import { elementsDuJour } from './accueil'
 import { actualitesTuile, dateAVenir, destinationDe, libelleType, noteActualites, nonLues } from './actualites'
-import { aller, ouvrirMail, type Destination } from './aller'
+import { aller, type Destination } from './aller'
 import { useActualites, useDonneesEcoleDirecte, useEtatEcoleDirecte } from './useEcoleDirecte'
 import '../drive/drive.css'
 
@@ -209,8 +208,7 @@ export function TuileAujourdhui({ etat, maintenant, aujourdhui }: { etat: EtatAg
 
 const ICONES_ACTUALITE: Record<Actualite['type'], ComponentType<LucideProps>> = {
   note: GraduationCap,
-  edt: CalendarX2,
-  prof_absent: UserX
+  edt: CalendarX2
 }
 
 function ouvrirActualite(a: Actualite): void {
@@ -218,7 +216,6 @@ function ouvrirActualite(a: Actualite): void {
   const d = destinationDe(a)
   if (!d) return
   if (d.genre === 'outil') void window.cartable.outils.ouvrir(d.outil)
-  else if (d.page === 'gmail' && d.idMail) ouvrirMail(d.idMail)
   else aller(d.page)
 }
 

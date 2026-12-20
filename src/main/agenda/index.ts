@@ -57,8 +57,15 @@ export function demarrerAgenda(principale: BrowserWindow): void {
   ipcMain.handle(C.modifier, (e, id: unknown, saisie: unknown) => (valide(e) ? service.modifier(id, saisie) : null))
   ipcMain.handle(C.supprimer, (e, id: unknown) => (valide(e) ? service.supprimer(id) : null))
   ipcMain.handle(C.ouvrirPage, (e, page: unknown) => {
-    if (!valide(e) || (page !== 'parametres' && page !== 'agenda' && page !== 'cours')) return
+    // Fenêtre principale ou fenêtre outil (École Directe, J6) ; jamais une fenêtre de capture (expediteurValide).
+    if (!expediteurValide(e) || principale.isDestroyed() || (page !== 'parametres' && page !== 'agenda' && page !== 'cours')) return
     principale.webContents.send(CANAUX.navigationAller, page)
+    // Demandé depuis une fenêtre outil (École Directe, J6) : la fenêtre principale revient au premier plan.
+    if (!principale.isDestroyed() && !fenetresCachees()) {
+      if (principale.isMinimized()) principale.restore()
+      principale.show()
+      principale.focus()
+    }
   })
   ipcMain.handle(C.ouvrirGoogleAgenda, async (e) => {
     if (!valide(e)) return

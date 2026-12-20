@@ -43,7 +43,7 @@ export function demarrerActualites(principale: BrowserWindow): void {
 
 /**
  * Ajoute des actualités (appelé par le module École Directe pour une nouvelle note ou un changement d'emploi du
- * temps, et par la détection Gmail des professeurs absents). Un id déjà connu n'est pas ajouté deux fois.
+ * temps). Un id déjà connu n'est pas ajouté deux fois.
  * Signature figée par l'engineer : ne pas la changer.
  */
 export function ajouterActualites(nouvelles: Omit<Actualite, 'lue'>[]): void {
@@ -53,8 +53,8 @@ export function ajouterActualites(nouvelles: Omit<Actualite, 'lue'>[]): void {
 }
 
 /**
- * Retire toutes les actualités d'une source : à appeler à la déconnexion du compte (Google pour « gmail », École
- * Directe pour « ecoledirecte »), pour que rien de l'ancien compte ne reste sur le PC.
+ * Retire toutes les actualités d'une source : à appeler à la déconnexion d'École Directe, pour que rien de l'ancien
+ * compte ne reste sur le PC.
  */
 export function retirerActualites(source: Actualite['source']): void {
   if (service) service.retirerSource(source)

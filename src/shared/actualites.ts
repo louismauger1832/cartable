@@ -1,8 +1,8 @@
 /**
  * Bloc « Actualités » de l'Accueil (jalon J6) : contrat figé par l'engineer, LECTURE SEULE.
  * Remplace la tuile Cloud. Aucune notification système (décision de Louis) : seulement ce bloc.
- * Sources : École Directe (nouvelle note, changement d'emploi du temps) et Gmail (professeur absent : ces annonces
- * arrivent par mail, pas par l'emploi du temps).
+ * Source : École Directe (nouvelle note, changement d'emploi du temps). La détection des professeurs absents dans les
+ * mails a été abandonnée (décision de Louis, 20/12/2026).
  */
 import type { PageId } from './types'
 
@@ -12,20 +12,20 @@ export const CANAUX_ACTUALITES = {
   changement: 'actualites:changement'
 } as const
 
-export type TypeActualite = 'note' | 'edt' | 'prof_absent'
+export type TypeActualite = 'note' | 'edt'
 
 export interface Actualite {
   /** Stable : la même actualité garde le même id d'une actualisation à l'autre (pas de doublon). */
   id: string
   type: TypeActualite
-  source: 'ecoledirecte' | 'gmail'
-  /** Ex. « Nouvelle note en Mathématiques : 15,5/20 », « Cours d'anglais annulé jeudi 10 h », « M. X absent vendredi ». */
+  source: 'ecoledirecte'
+  /** Ex. « Nouvelle note en Mathématiques : 15,5/20 », « Cours d'anglais annulé jeudi 10 h ». */
   titre: string
   detail: string | null
   /** Moment de l'événement ou de sa découverte (ISO). */
   date: string
   /** Où aller au clic : une page de la fenêtre principale, ou la fenêtre École Directe. */
-  cible: { page: PageId; idMail?: string } | { outil: 'ecole-directe' } | null
+  cible: { page: PageId } | { outil: 'ecole-directe' } | null
   lue: boolean
 }
 

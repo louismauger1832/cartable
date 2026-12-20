@@ -18,8 +18,8 @@ export const DUREE_MAX_MS = 30 * 24 * 3600 * 1000
 export const MAX_IDS_CONNUS = 1000
 const VERSION = 1
 
-const TYPES: readonly TypeActualite[] = ['note', 'edt', 'prof_absent']
-const SOURCES: readonly Actualite['source'][] = ['ecoledirecte', 'gmail']
+const TYPES: readonly TypeActualite[] = ['note', 'edt']
+const SOURCES: readonly Actualite['source'][] = ['ecoledirecte']
 const PAGES: readonly PageId[] = ['accueil', 'cours', 'gmail', 'agenda', 'drive', 'parametres']
 
 export interface OptionsService {
@@ -42,9 +42,7 @@ function lireCible(v: unknown): Actualite['cible'] | undefined {
   const o = v as Record<string, unknown>
   if (o['outil'] === 'ecole-directe') return { outil: 'ecole-directe' }
   if (typeof o['page'] === 'string' && (PAGES as readonly string[]).includes(o['page'])) {
-    const page = o['page'] as PageId
-    const idMail = texte(o['idMail'], 100)
-    return idMail && /^[\w-]+$/.test(idMail) ? { page, idMail } : { page }
+    return { page: o['page'] as PageId }
   }
   return undefined
 }

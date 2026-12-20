@@ -6,7 +6,7 @@
  * Règles :
  * - un code publié ne change jamais de sens : on en ajoute, on n'en renumérote pas ;
  * - plages : 1xx serveur (relais Monitoring), 2xx Google, 3xx Nextcloud, 4xx Wolfram|Alpha, 5xx pages (Cours, Gmail,
- *   Drive, Agenda, Accueil), 6xx mises à jour, 7xx lecteur PDF ;
+ *   Drive, Agenda, Accueil), 600 mises à jour, 601-649 École Directe, 650-699 Actualités (J6), 7xx lecteur PDF ;
  * - un code venu d'ailleurs (ex. `SRV-…` du relais) est affiché tel quel, avec une fiche générique ;
  * - aucun secret, aucune adresse dans les fiches.
  */
@@ -139,7 +139,7 @@ const FICHES = {
   'CAR-507': f('info', 'Fichier non pris en charge', 'Ce fichier ne s’ouvre pas dans le lecteur de Cartable (téléchargement bloqué ou type non pris en charge).', 'Ouvre-le dans le navigateur.'),
   'CAR-503': f('avertissement', 'Connexion Gmail expirée', 'Gmail n’est plus autorisé : les mails gardés sur ce PC restent visibles.', 'Reconnecte Google dans Paramètres → Connecteurs.'),
 
-  // ---------- 6xx : mises à jour ----------
+  // ---------- 600 : mises à jour ; 601-649 : École Directe ; 650-699 : Actualités (J6) ----------
   'CAR-600': f('avertissement', 'Mise à jour impossible', 'Cartable n’a pas pu vérifier ou télécharger une mise à jour.', 'Vérifie ta connexion à Internet, puis clique sur « Vérifier ».'),
   // École Directe (J6, travailleur ED : CAR-601 à CAR-649 ; CAR-600 était déjà pris par les mises à jour)
   'CAR-601': f('info', 'École Directe non configuré', 'Aucun identifiant École Directe n’est enregistré sur ce PC.', 'Saisis ton identifiant et ton mot de passe dans Paramètres → Connecteurs → École Directe.'),
