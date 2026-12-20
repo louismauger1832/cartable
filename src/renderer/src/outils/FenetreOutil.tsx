@@ -10,6 +10,7 @@ import { useMouvementReduit } from '../hooks/useMouvementReduit'
 import { useCompteurFps } from '../hooks/useCompteurFps'
 import { CompteurFps } from '../components/CompteurFps'
 import { Calculatrice } from './calculatrice/Calculatrice'
+import { EcoleDirecte } from './ecole-directe/EcoleDirecte'
 
 const CONTENU: Record<OutilId, { icone: ComponentType<LucideProps>; aVenir: string[] }> = {
   calculatrice: {
@@ -50,7 +51,7 @@ export function FenetreOutil({ id }: { id: OutilId }): React.JSX.Element {
     <div className="fenetre">
       <BarreTitre sousTitre={def.titre} />
       <main className="contenu-outil">
-        {(id === 'calculatrice' && <Calculatrice />) || (
+        {(id === 'calculatrice' && <Calculatrice />) || (id === 'ecole-directe' && <EcoleDirecte />) || (
           <PageAttente icone={contenu.icone} titre={def.titre} jalon={def.jalon} description={def.description} aVenir={contenu.aVenir} />
         )}
       </main>

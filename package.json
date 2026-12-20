@@ -19,6 +19,7 @@
     "test": "vitest run"
   },
   "dependencies": {
+    "@blockshub/blocksdirecte": "0.0.9-alpha",
     "electron-log": "^5.4.4",
     "electron-updater": "^6.8.11"
   },

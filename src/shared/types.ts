@@ -8,6 +8,8 @@ import type { ApiConnecteurs } from './connecteurs'
 import type { ApiNextcloud } from './nextcloud'
 import type { ApiCaptures } from './captures'
 import type { ApiWolfram } from './wolfram'
+import type { ApiEcoleDirecte } from './ecoledirecte'
+import type { ApiActualites } from './actualites'
 /** Types partagés entre le principal, le preload et le rendu. */
 
 export type PageId = 'accueil' | 'cours' | 'gmail' | 'agenda' | 'drive' | 'parametres'
@@ -118,4 +120,8 @@ export interface CartableApi {
   captures: ApiCaptures
   /** Wolfram|Alpha en secours de la calculatrice (J5a). */
   wolfram: ApiWolfram
+  /** École Directe (J6). */
+  ecoleDirecte: ApiEcoleDirecte
+  /** Bloc Actualités de l'Accueil (J6). */
+  actualites: ApiActualites
 }

@@ -10,6 +10,8 @@ import { apiConnecteurs } from './connecteurs'
 import { apiNextcloud } from './nextcloud'
 import { apiCaptures } from './captures'
 import { apiWolfram } from './wolfram'
+import { apiEcoleDirecte } from './ecoledirecte'
+import { apiActualites } from './actualites'
 import { CANAUX } from '../shared/ipc'
 import type { CartableApi, EtatMaj, OutilId, PageId, Reglages } from '../shared/types'
 
@@ -50,7 +52,9 @@ const api: CartableApi = {
   connecteurs: apiConnecteurs,
   nextcloud: apiNextcloud,
   captures: apiCaptures,
-  wolfram: apiWolfram
+  wolfram: apiWolfram,
+  ecoleDirecte: apiEcoleDirecte,
+  actualites: apiActualites
 }
 
 // Les fenêtres de capture (P1) ont leur propre preload (capture.ts) : celui-ci n'y est jamais chargé.
