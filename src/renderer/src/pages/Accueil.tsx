@@ -4,13 +4,13 @@ import { construireASuivre, dateCourte, dateLongue, JOURS_A_SUIVRE, salutation }
 import { BadgeEcheance, EtatConnexion, IndicateurMaj } from '../components/agenda/Commun'
 import { useAgenda, useHorloge } from '../components/agenda/useAgenda'
 import { aller } from '../components/agenda/aller'
-import { Tuile, TuileAujourdhui, TuileCloud, TuileDrive, TuileGmail, TuileServeur } from '../components/agenda/TuilesAccueil'
+import { Tuile, TuileActualites, TuileAujourdhui, TuileDrive, TuileGmail, TuileServeur } from '../components/agenda/TuilesAccueil'
 import '../components/agenda/agenda.css'
 
 /**
  * Accueil (page affichée au lancement) en tableau de bord (T1) : bonjour et date, puis des tuiles qui mènent chacune
  * à sa page : la journée (cours, évaluations, devoirs du jour), « À suivre » (évaluations des 14 prochains jours +
- * devoirs Classroom à rendre), Gmail, Drive, Cloud et serveur.
+ * devoirs Classroom à rendre), Gmail, Drive, Actualités (J6 : remplace le Cloud) et serveur.
  */
 export function Accueil(): React.JSX.Element {
   const etat = useAgenda()
@@ -97,7 +97,7 @@ export function Accueil(): React.JSX.Element {
 
         <TuileGmail />
         <TuileDrive />
-        <TuileCloud />
+        <TuileActualites />
         <TuileServeur />
       </div>
     </div>

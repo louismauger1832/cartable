@@ -1,37 +1,40 @@
 import { useEffect, useMemo, useState, type ComponentType } from 'react'
 import {
   ArrowUpRight,
+  Bell,
   BookOpenCheck,
   CalendarDays,
+  CalendarX2,
+  CheckCheck,
   ClipboardCheck,
-  Cloud,
-  CloudDownload,
+  GraduationCap,
   HardDrive,
   LoaderCircle,
   Mail,
   Plug,
   Server,
+  UserX,
   type LucideProps
 } from 'lucide-react'
 import { partiesParis, type EtatAgenda } from '../../../../shared/agenda'
 import { BOITE_RECEPTION, type EtatGmail } from '../../../../shared/gmail'
 import type { EtatGoogle } from '../../../../shared/connecteurs'
 import type { FichierDrive } from '../../../../shared/drive'
-import { aTelecharger, compteEnregistre } from '../../../../shared/nextcloud'
+import type { Actualite } from '../../../../shared/actualites'
 import { codeEncart, libelleEncart } from '../../../../shared/serveur'
 import { codeEtatGoogle, extraireCode } from '../../../../shared/codes'
 import { CodeErreur } from '../CodeErreur'
 import { EclatCarte } from '../EclatCarte'
 import { COULEUR_ETAT } from '../ServerBadge'
-import { montrerCloud } from '../cours/PageCours'
 import { IconeFichier } from '../drive/IconeFichier'
-import { formaterTaille, ilYA } from '../drive/logique'
+import { ilYA } from '../drive/logique'
 import { formaterDateListe, initiale, teinteDe } from '../gmail/format'
 import { useEtatGmail, useFils, useNonLusGmail } from '../gmail/useGmail'
-import { useCopies, useEtatNextcloud } from '../nextcloud/useNextcloud'
 import { useServeur } from '../serveur/useServeur'
 import { elementsDuJour } from './accueil'
-import { aller, type Destination } from './aller'
+import { actualitesTuile, dateAVenir, destinationDe, libelleType, noteActualites, nonLues } from './actualites'
+import { aller, ouvrirMail, type Destination } from './aller'
+import { useActualites, useDonneesEcoleDirecte, useEtatEcoleDirecte } from './useEcoleDirecte'
 import '../drive/drive.css'
 
 /**
@@ -48,27 +51,31 @@ interface PropsTuile {
   titre: string
   /** Petit texte à droite du titre (compte, état). */
   note?: string | null
-  destination: Destination
+  /** Page ouverte au clic ; absente : la tuile n'est pas un lien (ses lignes font leur propre action). */
+  destination?: Destination
   /** Libellé lu par les lecteurs d'écran pour le bouton d'ouverture. */
-  ouvrir: string
+  ouvrir?: string
+  /** Bouton d'action à la place de la flèche d'ouverture (ex. « Tout marquer lu »). */
+  action?: React.ReactNode
   /** Avant d'aller à la page (ex. : section Cloud de la page Cours). */
   avant?: () => void
   className?: string
   children: React.ReactNode
 }
 
-export function Tuile({ rubrique, icone: Icone, titre, note, destination, ouvrir, avant, className, children }: PropsTuile): React.JSX.Element {
+export function Tuile({ rubrique, icone: Icone, titre, note, destination, ouvrir, action, avant, className, children }: PropsTuile): React.JSX.Element {
   const y = (): void => {
+    if (!destination) return
     avant?.()
     aller(destination)
   }
   return (
     <section
       className={`carte ac-tuile rub-${rubrique}${className ? ` ${className}` : ''}`}
-      data-cursor="lien"
+      data-cursor={destination ? 'lien' : undefined}
       onClick={(e) => {
         // Les boutons et liens de la tuile font leur propre action.
-        if (!(e.target as HTMLElement).closest('button, a, input, select, textarea')) y()
+        if (destination && !(e.target as HTMLElement).closest('button, a, input, select, textarea')) y()
       }}
     >
       <EclatCarte />
@@ -78,9 +85,12 @@ export function Tuile({ rubrique, icone: Icone, titre, note, destination, ouvrir
         </span>
         <h2 className="ac-tuile-titre">{titre}</h2>
         {note && <span className="ac-tuile-note">{note}</span>}
-        <button type="button" className="ac-tuile-aller" onClick={y} aria-label={ouvrir} title={ouvrir}>
-          <ArrowUpRight size={16} strokeWidth={2} />
-        </button>
+        {action}
+        {destination && (
+          <button type="button" className="ac-tuile-aller" onClick={y} aria-label={ouvrir} title={ouvrir}>
+            <ArrowUpRight size={16} strokeWidth={2} />
+          </button>
+        )}
       </header>
       <div className="ac-tuile-corps">{children}</div>
     </section>
@@ -119,50 +129,159 @@ const allerConnecteurs = (): void => aller('parametres')
 
 export function TuileAujourdhui({ etat, maintenant, aujourdhui }: { etat: EtatAgenda | null; maintenant: Date; aujourdhui: string }): React.JSX.Element {
   const heure = partiesParis(maintenant).heure
-  const elements = useMemo(
-    () => (etat ? elementsDuJour(etat.evenements, etat.evaluations, etat.devoirs, aujourdhui, heure) : []),
-    [etat, aujourdhui, heure]
-  )
+  const ed = useEtatEcoleDirecte()
+  const donneesED = useDonneesEcoleDirecte(ed)
   const connecte = etat?.connexion === 'connecte'
-  const restants = elements.filter((e) => !e.passe).length
+  // Cours du jour de l'emploi du temps École Directe (cache, sans réseau), à côté de l'agenda Google.
+  const coursED = donneesED?.edt ?? null
+  const elements = useMemo(
+    () =>
+      connecte && etat
+        ? elementsDuJour(etat.evenements, etat.evaluations, etat.devoirs, aujourdhui, heure, coursED ?? [])
+        : elementsDuJour([], [], null, aujourdhui, heure, coursED ?? []),
+    [connecte, etat, aujourdhui, heure, coursED]
+  )
+  const avecED = coursED !== null
+  const restants = elements.filter((e) => !e.passe && !e.annule).length
   return (
     <Tuile
       rubrique="agenda"
       icone={CalendarDays}
       titre="Aujourd’hui"
-      note={connecte && elements.length ? (restants ? `${restants} à venir` : 'Journée finie') : null}
+      note={(connecte || avecED) && elements.length ? (restants ? `${restants} à venir` : 'Journée finie') : null}
       destination="agenda"
       ouvrir="Ouvrir l’Agenda"
       className="ac-aujourdhui"
     >
-      {!etat ? (
+      {!etat && !avecED ? (
         <Chargement texte="Lecture de ton agenda…" />
-      ) : !connecte ? (
-        <Vide
-          texte={etat.connexion === 'reconnecter' ? 'Reconnecte ton compte Google pour voir ta journée.' : 'Connecte ton compte Google pour voir tes cours du jour.'}
-          code={etat.connexion === 'reconnecter' ? 'CAR-208' : 'CAR-202'}
-          action="Connecteurs"
-          surAction={allerConnecteurs}
-        />
       ) : elements.length === 0 ? (
-        <Vide texte={etat.majLe === null ? 'Lecture de ton agenda Google…' : 'Rien de prévu aujourd’hui.'} />
+        etat && !connecte && !avecED ? (
+          <Vide
+            texte={etat.connexion === 'reconnecter' ? 'Reconnecte ton compte Google pour voir ta journée.' : 'Connecte ton compte Google pour voir tes cours du jour.'}
+            code={etat.connexion === 'reconnecter' ? 'CAR-208' : 'CAR-202'}
+            action="Connecteurs"
+            surAction={allerConnecteurs}
+          />
+        ) : (
+          <Vide texte={connecte && etat?.majLe === null ? 'Lecture de ton agenda Google…' : 'Rien de prévu aujourd’hui.'} />
+        )
       ) : (
-        <ul className="ac-liste">
-          {elements.map((e) => (
-            <li key={e.cle} className={`ac-jour ${e.type}${e.enCours ? ' en-cours' : ''}${e.passe ? ' passe' : ''}`}>
-              <span className="ac-jour-heure">{e.heure}</span>
-              {e.type !== 'cours' && (
-                <span className={`pastille petite ${e.type === 'evaluation' ? 'rub-agenda' : 'rub-cours'}`} aria-hidden>
-                  {e.type === 'evaluation' ? <ClipboardCheck size={14} strokeWidth={2} /> : <BookOpenCheck size={14} strokeWidth={2} />}
+        <>
+          {etat && !connecte && (
+            <p className="ac-alerte-douce">Emploi du temps École Directe seulement : Google n’est pas connecté.</p>
+          )}
+          <ul className="ac-liste">
+            {elements.map((e) => (
+              <li
+                key={e.cle}
+                className={`ac-jour ${e.type}${e.enCours ? ' en-cours' : ''}${e.passe ? ' passe' : ''}${e.annule ? ' annule' : ''}${e.modifie ? ' modifie' : ''}`}
+                style={e.couleur ? { ['--matiere' as string]: e.couleur } : undefined}
+              >
+                <span className="ac-jour-heure">{e.heure}</span>
+                {e.type === 'edt' && <span className="ac-jour-matiere" aria-hidden />}
+                {(e.type === 'evaluation' || e.type === 'devoir') && (
+                  <span className={`pastille petite ${e.type === 'evaluation' ? 'rub-agenda' : 'rub-cours'}`} aria-hidden>
+                    {e.type === 'evaluation' ? <ClipboardCheck size={14} strokeWidth={2} /> : <BookOpenCheck size={14} strokeWidth={2} />}
+                  </span>
+                )}
+                <span className="ac-ligne-textes">
+                  <span className="ac-ligne-titre">{e.titre}</span>
+                  {e.detail && <span className="ac-ligne-detail">{e.detail}</span>}
                 </span>
-              )}
-              <span className="ac-ligne-textes">
-                <span className="ac-ligne-titre">{e.titre}</span>
-                {e.detail && <span className="ac-ligne-detail">{e.detail}</span>}
-              </span>
-              {e.enCours && <span className="ac-maintenant">En ce moment</span>}
-            </li>
-          ))}
+                {e.annule ? (
+                  <span className="ac-etiquette annule">Annulé</span>
+                ) : e.modifie ? (
+                  <span className="ac-etiquette modifie">Modifié</span>
+                ) : (
+                  e.enCours && <span className="ac-maintenant">En ce moment</span>
+                )}
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
+    </Tuile>
+  )
+}
+
+// ---------- Actualités ----------
+
+const ICONES_ACTUALITE: Record<Actualite['type'], ComponentType<LucideProps>> = {
+  note: GraduationCap,
+  edt: CalendarX2,
+  prof_absent: UserX
+}
+
+function ouvrirActualite(a: Actualite): void {
+  if (!a.lue) void window.cartable.actualites.marquerLues([a.id]).catch(() => undefined)
+  const d = destinationDe(a)
+  if (!d) return
+  if (d.genre === 'outil') void window.cartable.outils.ouvrir(d.outil)
+  else if (d.page === 'gmail' && d.idMail) ouvrirMail(d.idMail)
+  else aller(d.page)
+}
+
+/**
+ * Remplace la tuile Cloud (décision de Louis, J6) : nouvelles notes et changements d'emploi du temps (École Directe),
+ * professeurs absents (mails). Non lues en évidence, « Tout marquer lu », clic → cible. Aucune notification système.
+ */
+export function TuileActualites(): React.JSX.Element {
+  const liste = useActualites()
+  const n = nonLues(liste)
+  const affichees = actualitesTuile(liste)
+  const maintenant = Date.now()
+  return (
+    <Tuile
+      rubrique="accueil"
+      icone={Bell}
+      titre="Actualités"
+      note={noteActualites(liste)}
+      className="ac-actualites"
+      action={
+        n > 0 ? (
+          <button
+            type="button"
+            className="ac-tuile-aller ac-tout-lu"
+            onClick={() => void window.cartable.actualites.marquerLues().catch(() => undefined)}
+            aria-label="Tout marquer lu"
+            title="Tout marquer lu"
+          >
+            <CheckCheck size={16} strokeWidth={2} />
+          </button>
+        ) : null
+      }
+    >
+      {!liste ? (
+        <Chargement texte="Lecture des actualités…" />
+      ) : affichees.length === 0 ? (
+        <Vide texte="Rien de nouveau. Tes nouvelles notes, les changements d’emploi du temps et les profs absents s’afficheront ici." />
+      ) : (
+        <ul className="ac-liste ac-actus">
+          {affichees.map((a) => {
+            const Icone = ICONES_ACTUALITE[a.type]
+            return (
+              <li key={a.id}>
+                <button
+                  type="button"
+                  className={`ac-actu ${a.type}${a.lue ? '' : ' non-lue'}`}
+                  onClick={() => ouvrirActualite(a)}
+                  title={a.detail ? `${libelleType(a)} · ${a.detail}` : libelleType(a)}
+                  disabled={!a.cible && a.lue}
+                >
+                  <span className="pastille petite ac-actu-icone" aria-label={libelleType(a)}>
+                    <Icone size={14} strokeWidth={2} />
+                  </span>
+                  <span className="ac-ligne-textes">
+                    <span className="ac-ligne-titre">{a.titre}</span>
+                    {a.detail && <span className="ac-ligne-detail">{a.detail}</span>}
+                  </span>
+                  <span className="ac-ligne-date">{dateAVenir(a.date, maintenant) ?? ilYA(a.date, maintenant)}</span>
+                  {!a.lue && <span className="ac-actu-point" aria-label="Non lue" />}
+                </button>
+              </li>
+            )
+          })}
         </ul>
       )}
     </Tuile>
@@ -308,68 +427,6 @@ export function TuileDrive(): React.JSX.Element {
             </li>
           ))}
         </ul>
-      )}
-    </Tuile>
-  )
-}
-
-// ---------- Cloud ----------
-
-export function TuileCloud(): React.JSX.Element {
-  const etat = useEtatNextcloud()
-  const copies = useCopies()
-  const enregistre = etat ? compteEnregistre(etat.phase) : false
-  const n = copies ? aTelecharger(copies.bilan) : 0
-  const maintenant = Date.now()
-  return (
-    <Tuile
-      rubrique="cloud"
-      icone={Cloud}
-      titre="Cloud"
-      note={copies && copies.elements > 0 ? (n ? `${n} à mettre à jour` : 'À jour') : null}
-      destination="cours"
-      avant={montrerCloud}
-      ouvrir="Ouvrir le Cloud"
-    >
-      {!etat || !copies ? (
-        <Chargement texte="Lecture du Cloud…" />
-      ) : !enregistre && copies.elements === 0 ? (
-        <Vide texte="Connecte ton Nextcloud pour garder tes fichiers hors ligne." action="Connecteurs" surAction={allerConnecteurs} code="CAR-302" />
-      ) : (
-        <div className="ac-cloud">
-          <div className="ac-chiffre">
-            <span className={`ac-chiffre-valeur${n ? '' : ' calme'}`}>{n}</span>
-            <span className="ac-chiffre-texte">
-              {n ? `copie${n > 1 ? 's' : ''} à mettre à jour` : 'Tes copies hors ligne sont à jour'}
-              <span className="ac-ligne-detail">
-                {copies.elements} élément{copies.elements > 1 ? 's' : ''} · {formaterTaille(copies.octets)}
-              </span>
-            </span>
-          </div>
-          {copies.tache ? (
-            <p className="ac-cloud-etat">
-              <CloudDownload size={14} strokeWidth={2} /> {copies.tache.libelle}
-            </p>
-          ) : etat.phase === 'injoignable' ? (
-            <p className="ac-cloud-etat">
-              Nextcloud injoignable : tes copies restent lisibles.
-              <CodeErreur code="CAR-304" className="ac-code" />
-            </p>
-          ) : etat.phase === 'a_reconnecter' ? (
-            <p className="ac-cloud-etat">
-              Reconnecte ton Nextcloud dans les Connecteurs.
-              <CodeErreur code="CAR-303" className="ac-code" />
-            </p>
-          ) : (
-            <p className="ac-cloud-etat">
-              {copies.verification.enCours
-                ? 'Vérification…'
-                : copies.verification.derniere
-                  ? `Vérifié ${ilYA(copies.verification.derniere, maintenant)}`
-                  : 'Pas encore vérifié'}
-            </p>
-          )}
-        </div>
       )}
     </Tuile>
   )

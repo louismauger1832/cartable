@@ -49,6 +49,8 @@ import {
 import { chargerImages, demanderImage, typeImage, versDataUrl, type ReseauImages } from './images'
 import { construireArbre, libellesVisibles, type LibelleBrut } from './libelles'
 import { analyserMessage, decoderBase64Url, decoderTexte, nomFichierSur, type AnalyseMessage, type ContenuPartie, type PieceBrute } from './mime'
+import { ajouterActualites, retirerActualites } from '../actualites'
+import { detecterProfsAbsents } from './profAbsent'
 
 /**
  * Gmail natif (J3b-2 B), processus principal : toutes les requêtes à l'API Gmail (via `requeteGoogleJson`, portée
@@ -114,6 +116,23 @@ function chargerCache(): void {
   }
 }
 
+/**
+ * Professeurs absents (J6) : les annonces arrivent par mail. Les fils de la boîte de réception des 14 derniers jours
+ * sont passés à la détection (objet + début du message) ; les ids sont stables, l'Accueil ne voit chaque mail qu'une fois.
+ */
+function detecterAbsences(): void {
+  try {
+    const fils = cache.listes[BOITE_RECEPTION]?.fils ?? []
+    const nouvelles = detecterProfsAbsents(
+      fils.map((f) => ({ id: f.id, objet: f.objet, extrait: f.extrait, date: f.date })),
+      Date.now()
+    )
+    if (nouvelles.length) ajouterActualites(nouvelles)
+  } catch (e) {
+    log.warn(`Gmail : détection des professeurs absents impossible (${e instanceof Error ? e.name : 'erreur'})`)
+  }
+}
+
 let minuterieSauvegarde: NodeJS.Timeout | undefined
 let ecriture: Promise<void> = Promise.resolve()
 
@@ -137,6 +156,8 @@ function oublierTout(): void {
   clearTimeout(minuterieSauvegarde)
   clearTimeout(minuterieLibelles)
   cache = cacheVide(null)
+  // Les actualités tirées des mails de ce compte partent avec eux.
+  retirerActualites('gmail')
   memoire.clear()
   messageVersFil.clear()
   rafraichissements.clear()
@@ -320,6 +341,7 @@ async function chargerDossier(gen: number, id: string, suite: boolean): Promise<
   cache.listes[id] = liste
   envoyer(C.filsChangement, vueListe(id))
   sauver()
+  if (id === BOITE_RECEPTION) detecterAbsences()
   return complet
 }
 
@@ -658,6 +680,8 @@ export function demarrerGmail(fenetre: BrowserWindow): void {
   if (doitEffacerCache(depart, cache)) oublierTout()
   if (depart.phase === 'connecte') cache.compte = depart.compte
   phaseAvant = depart.phase
+  // Mails déjà gardés sur ce PC : la détection n'attend pas le réseau.
+  if (cache.majA !== null) detecterAbsences()
 
   const valide = (e: IpcMainEvent | IpcMainInvokeEvent): boolean =>
     expediteurValide(e) && !fenetre.isDestroyed() && e.sender === fenetre.webContents

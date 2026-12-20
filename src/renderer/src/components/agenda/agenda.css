@@ -587,7 +587,7 @@ button.ag-el.evaluation:hover {
   grid-template-areas:
     'jour suivre suivre'
     'jour gmail drive'
-    'cloud gmail serveur';
+    'actus gmail serveur';
   gap: 12px;
   align-items: stretch;
 }
@@ -603,8 +603,8 @@ button.ag-el.evaluation:hover {
 .ac-grille > .rub-drive {
   grid-area: drive;
 }
-.ac-grille > .rub-cloud {
-  grid-area: cloud;
+.ac-grille > .ac-actualites {
+  grid-area: actus;
 }
 .ac-grille > .rub-outils {
   grid-area: serveur;
@@ -615,7 +615,7 @@ button.ag-el.evaluation:hover {
     grid-template-areas:
       'suivre suivre'
       'jour gmail'
-      'drive cloud'
+      'drive actus'
       'serveur serveur';
   }
 }
@@ -934,4 +934,142 @@ button.ag-el.evaluation:hover {
 .ac-code,
 .ag-code {
   margin-left: 6px;
+}
+
+/* ---------- J6 : emploi du temps École Directe (Accueil, Agenda) et Actualités ---------- */
+
+/* Aujourd'hui : cours École Directe (trait de la couleur de matière). */
+.ac-jour-matiere {
+  flex: none;
+  width: 4px;
+  height: 22px;
+  border-radius: 2px;
+  background: var(--matiere, var(--bordure-forte));
+}
+.ac-jour.annule .ac-ligne-titre {
+  text-decoration: line-through;
+  color: var(--texte-3);
+}
+.ac-jour.annule .ac-jour-matiere {
+  opacity: 0.4;
+}
+.ac-etiquette {
+  flex: none;
+  padding: 1px 8px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 600;
+}
+.ac-etiquette.annule {
+  color: var(--etat-alerte);
+  background: color-mix(in srgb, var(--etat-alerte) 16%, transparent);
+}
+.ac-etiquette.modifie {
+  color: var(--rubrique-clair);
+  background: rgba(var(--rubrique-rgb), 0.18);
+}
+.ac-alerte-douce {
+  margin-bottom: 6px;
+  font-size: 12px;
+  color: var(--texte-3);
+}
+
+/* Actualités */
+.ac-actus {
+  max-height: 312px;
+  overflow-y: auto;
+  margin-right: -6px;
+  padding-right: 6px;
+}
+.ac-actu {
+  position: relative;
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 5px 8px 5px 4px;
+  border-radius: var(--rayon-petit);
+  text-align: left;
+  isolation: isolate;
+}
+.ac-actu::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: rgba(var(--rubrique-rgb), 0.1);
+  opacity: 0;
+  transition: opacity 140ms ease;
+  z-index: -1;
+}
+.ac-actu:hover::before {
+  opacity: 1;
+}
+.ac-actu .ac-ligne-titre {
+  font-weight: 400;
+  color: var(--texte-2);
+}
+.ac-actu.non-lue .ac-ligne-titre {
+  font-weight: 600;
+  color: var(--texte);
+}
+.ac-actu.non-lue .ac-ligne-date {
+  color: var(--rubrique-clair);
+}
+.ac-actu:not(.non-lue) .ac-actu-icone {
+  opacity: 0.6;
+}
+.ac-actu-point {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--rubrique-clair);
+}
+.ac-tout-lu:hover {
+  color: var(--rubrique-clair);
+}
+
+/* Agenda : couche « Emploi du temps » */
+.ag-couche[aria-pressed='true'] {
+  color: var(--rubrique-clair);
+  border-color: rgba(var(--rubrique-rgb), 0.5);
+  background: rgba(var(--rubrique-rgb), 0.14);
+}
+.ag-couche {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.ag-el.cours {
+  border-left-color: var(--matiere, var(--bordure-forte));
+  background: color-mix(in srgb, var(--matiere, #8b93a1) 13%, var(--carte-haute));
+}
+.ag-el.cours.annule {
+  opacity: 0.6;
+}
+.ag-el.cours.annule .ag-el-titre,
+.ag-case .ag-el.cours.annule {
+  text-decoration: line-through;
+}
+.ag-el.cours.modifie {
+  box-shadow: inset 0 0 0 1px rgba(var(--rubrique-rgb), 0.6);
+}
+.ag-el-detail {
+  display: block;
+  font-size: 11px;
+  color: var(--texte-2);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ag-el-etat {
+  display: inline-block;
+  margin-top: 2px;
+  font-size: 10.5px;
+  font-weight: 600;
+  color: var(--rubrique-clair);
+}
+.ag-el-etat.annule {
+  color: var(--etat-alerte);
 }

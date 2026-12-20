@@ -1,0 +1,63 @@
+/* Carte École Directe des Connecteurs (J6). Réutilise les classes cx-* de connecteurs.css.
+   Rien d'animé ici (240 Hz) : changements d'état instantanés. Variables : theme/variables.css. */
+
+.ed-champ {
+  width: 100%;
+  height: 38px;
+  padding: 0 12px;
+  border-radius: var(--rayon-petit);
+  border: 1px solid var(--bordure);
+  background: var(--fond);
+  color: var(--texte);
+  font: inherit;
+  font-size: 13.5px;
+  outline: none;
+  user-select: text;
+}
+.ed-champ + .ed-champ {
+  margin-top: 8px;
+}
+.ed-champ:focus {
+  border-color: rgba(var(--rubrique-rgb), 0.7);
+}
+.ed-champ::placeholder {
+  color: var(--texte-3);
+}
+.ed-champ:disabled {
+  opacity: 0.5;
+}
+
+.ed-question {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--texte);
+  font-weight: 500;
+}
+
+.ed-propositions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 8px;
+}
+.ed-proposition {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 10px;
+  border-radius: var(--rayon-petit);
+  border: 1px solid var(--bordure);
+  background: var(--fond);
+  color: var(--texte-2);
+  font-size: 13px;
+  cursor: pointer;
+}
+.ed-proposition input {
+  accent-color: var(--rubrique);
+  margin: 0;
+}
+.ed-proposition.choisie {
+  border-color: rgba(var(--rubrique-rgb), 0.7);
+  color: var(--texte);
+}

@@ -141,6 +141,31 @@ const FICHES = {
 
   // ---------- 6xx : mises à jour ----------
   'CAR-600': f('avertissement', 'Mise à jour impossible', 'Cartable n’a pas pu vérifier ou télécharger une mise à jour.', 'Vérifie ta connexion à Internet, puis clique sur « Vérifier ».'),
+  // École Directe (J6, travailleur ED : CAR-601 à CAR-649 ; CAR-600 était déjà pris par les mises à jour)
+  'CAR-601': f('info', 'École Directe non configuré', 'Aucun identifiant École Directe n’est enregistré sur ce PC.', 'Saisis ton identifiant et ton mot de passe dans Paramètres → Connecteurs → École Directe.'),
+  'CAR-602': f('info', 'École Directe connecté', 'Tes identifiants sont enregistrés, chiffrés sur ce PC, et École Directe les accepte.', 'Rien à faire.'),
+  'CAR-603': f('info', 'Connexion à École Directe en cours', 'Cartable se connecte à École Directe.', 'Attends quelques secondes.'),
+  'CAR-604': f('avertissement', 'Question de sécurité École Directe', 'École Directe demande de répondre à sa question de sécurité (double authentification).', 'Choisis la bonne réponse dans Paramètres → Connecteurs → École Directe.'),
+  'CAR-605': f('erreur', 'Identifiant ou mot de passe refusé', 'École Directe n’accepte pas cet identifiant ou ce mot de passe.', 'Vérifie-les sur le site d’École Directe, puis saisis-les de nouveau.'),
+  'CAR-606': f('erreur', 'Réponse de sécurité refusée', 'La réponse choisie à la question de sécurité n’est pas la bonne.', 'Choisis une autre réponse à la nouvelle question.'),
+  'CAR-607': f('erreur', 'Double authentification expirée', 'La question de sécurité a expiré ou n’a pas été retenue par École Directe.', 'Clique sur « Se connecter » pour recommencer.'),
+  'CAR-608': f('erreur', 'École Directe ne répond pas', 'Pas de réponse d’École Directe dans les 20 secondes.', 'Réessaie dans un moment.'),
+  'CAR-609': f('erreur', 'École Directe injoignable', 'Cartable n’arrive pas à joindre École Directe (connexion coupée, ou réseau du lycée qui bloque).', 'Vérifie ta connexion à Internet ; au lycée, réessaie depuis un autre réseau.'),
+  'CAR-610': f('erreur', 'Réponse illisible d’École Directe', 'La réponse d’École Directe n’a pas la forme attendue.', 'Réessaie plus tard ; si ça continue, regarde le journal de Cartable.'),
+  'CAR-611': f('erreur', 'Chiffrement Windows indisponible', 'Les identifiants École Directe ne peuvent pas être gardés sur ce PC.', 'Ouvre ta session Windows normalement, puis réessaie.'),
+  'CAR-612': f('erreur', 'Compte École Directe non pris en charge', 'Cartable ne lit que les comptes élève ; ce compte est un compte famille ou personnel.', 'Connecte-toi avec ton identifiant élève.'),
+  'CAR-613': f('avertissement', 'Identifiants École Directe illisibles', 'Les identifiants enregistrés ne peuvent plus être déchiffrés (profil Windows changé ?).', 'Saisis de nouveau ton identifiant et ton mot de passe.'),
+  'CAR-615': f('avertissement', 'École Directe redemande la sécurité', 'En se reconnectant, École Directe a posé de nouveau sa question de sécurité.', 'Réponds-y dans Paramètres → Connecteurs → École Directe.'),
+  'CAR-616': f('erreur', 'Saisie École Directe invalide', 'L’identifiant, le mot de passe ou la réponse est vide, trop long ou inattendu.', 'Corrige la saisie, puis réessaie.'),
+  'CAR-617': f('info', 'École Directe actualisé', 'Les notes, l’emploi du temps et la vie scolaire viennent d’être lus.', 'Rien à faire.'),
+  'CAR-618': f('erreur', 'École Directe refuse la connexion', 'École Directe a répondu sans ouvrir de session (compte bloqué, mot de passe à changer, service en maintenance…).', 'Connecte-toi une fois sur le site d’École Directe pour voir le message, puis réessaie.'),
+  'CAR-619': f('avertissement', 'Copie École Directe non enregistrée', 'Les dernières données n’ont pas pu être écrites sur ce PC.', 'Vérifie la place libre et les droits du dossier de Cartable.'),
+  'CAR-620': f('info', 'Rubrique École Directe indisponible', 'Ton établissement n’ouvre pas une des rubriques (notes, emploi du temps ou vie scolaire) : elle reste vide.', 'Rien à faire.'),
+
+  // Actualités de l'Accueil et emploi du temps dans l'Agenda (J6, travailleur accueil : CAR-650 à CAR-699)
+  'CAR-650': f('avertissement', 'Actualités non enregistrées', 'Les actualités de l’Accueil n’ont pas pu être écrites sur ce PC : elles restent visibles jusqu’à la fermeture de Cartable.', 'Ouvre ta session Windows normalement et vérifie la place libre du dossier de Cartable.'),
+  'CAR-651': f('avertissement', 'Actualités illisibles', 'Le fichier des actualités gardé sur ce PC n’a pas pu être relu : la liste repart à zéro.', 'Rien à faire ; les prochaines actualités s’afficheront normalement.'),
+  'CAR-652': f('info', 'Emploi du temps indisponible', 'École Directe n’a pas donné l’emploi du temps de cette période (hors ligne, ou période trop lointaine).', 'Actualise École Directe ou reviens à la semaine en cours.'),
 
   // ---------- 7xx : lecteur PDF et pages Google ----------
   'CAR-700': f('erreur', 'PDF illisible', 'Ce fichier PDF n’a pas pu être ouvert.', 'Ouvre-le dans le navigateur, ou télécharge-le de nouveau.'),

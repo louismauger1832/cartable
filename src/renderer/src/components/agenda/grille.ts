@@ -7,6 +7,8 @@ import {
   type EvenementAgenda,
   type Evaluation
 } from '../../../../shared/agenda'
+import type { CoursED } from '../../../../shared/ecoledirecte'
+import { couleurCours, coursDuJour, detailCours, doubleUnCours, heureDe, jourDe } from './edt'
 
 /** Agenda (J3b-2 C) : regroupement par jour pour les vues semaine et mois (logique pure, testée). */
 
@@ -14,7 +16,8 @@ export type Vue = 'semaine' | 'mois'
 
 export interface ElementJour {
   cle: string
-  type: 'evaluation' | 'evenement'
+  /** `cours` : cours de l'emploi du temps École Directe (couche « Emploi du temps », J6). */
+  type: 'evaluation' | 'evenement' | 'cours'
   titre: string
   /** Matière (évaluation seulement). */
   matiere?: string
@@ -25,6 +28,11 @@ export interface ElementJour {
   /** Événement sur plusieurs jours : ce jour n'est pas le premier. */
   suite: boolean
   evaluationId?: string
+  /** Cours École Directe : couleur de matière, salle et professeur, annulation, modification. */
+  couleur?: string
+  detail?: string
+  annule?: boolean
+  modifie?: boolean
 }
 
 export interface Jour {
@@ -55,7 +63,9 @@ export function construireJours(
   vue: Vue,
   reference: string,
   evenements: readonly EvenementAgenda[],
-  evaluations: readonly Evaluation[]
+  evaluations: readonly Evaluation[],
+  /** Couche « Emploi du temps » (École Directe) ; absente ou vide : rien n'est ajouté ni retiré. */
+  coursED: readonly CoursED[] = []
 ): Jour[] {
   const { debut, fin } = periodeVue(vue, reference)
   const mois = reference.slice(0, 7)
@@ -77,7 +87,36 @@ export function construireJours(
       evaluationId: e.id
     })
   }
+  const edParJour = new Map<string, CoursED[]>()
+  for (const c of coursED) {
+    const d = jourDe(c.debut)
+    if (!index.has(d)) continue
+    if (!edParJour.has(d)) edParJour.set(d, coursDuJour(coursED, d))
+  }
+  for (const [d, liste] of edParJour) {
+    for (const c of liste) {
+      const element: ElementJour = {
+        cle: `ed:${c.id}`,
+        type: 'cours',
+        titre: c.matiere,
+        journeeEntiere: false,
+        suite: false,
+        couleur: couleurCours(c),
+        annule: c.annule,
+        modifie: c.modifie
+      }
+      const hd = heureDe(c.debut)
+      const hf = heureDe(c.fin)
+      if (hd) element.heureDebut = hd
+      if (hf) element.heureFin = hf
+      const detail = detailCours(c)
+      if (detail) element.detail = detail
+      index.get(d)?.elements.push(element)
+    }
+  }
   for (const e of evenements) {
+    // EDT calé avec l'agenda : un cours Google qui double un cours École Directe n'est pas montré deux fois.
+    if (!e.journeeEntiere && e.debut === e.fin && doubleUnCours(e.titre, e.heureDebut, edParJour.get(e.debut) ?? [])) continue
     const premier = e.debut < debut ? debut : e.debut
     const dernier = e.fin > fin ? fin : e.fin
     for (let d = premier; d <= dernier; d = ajouterJours(d, 1)) {
