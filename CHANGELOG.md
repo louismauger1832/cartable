@@ -2,6 +2,12 @@
 
 Toutes les versions de Cartable, de la plus récente à la plus ancienne.
 
+## 1.0.0 · 22/12/2026
+
+Cartable est complet : Cours (Classroom et lecteur PDF), Gmail, Drive, Agenda, Cloud (Nextcloud), calculatrice
+(fonctions, suites, Wolfram|Alpha), École Directe, Claude professeur, encart du serveur, connecteurs partagés entre tes
+PC, et mises à jour directement dans l'appli. Merci d'avoir tout testé !
+
 ## 0.7.0 · 22/12/2026
 
 Claude arrive dans Cartable, en professeur particulier.
