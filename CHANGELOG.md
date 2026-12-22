@@ -2,6 +2,11 @@
 
 Toutes les versions de Cartable, de la plus récente à la plus ancienne.
 
+## 0.6.3 · 22/12/2026
+
+- **École Directe** : tes notes, ton emploi du temps et ta vie scolaire s'affichent enfin. La bibliothèque utilisée
+  pour parler à École Directe tournait en rond avant même d'envoyer la demande (erreur CAR-610) ; Cartable la corrige.
+
 ## 0.6.2 · 22/12/2026
 
 - **École Directe** : le journal note la cause précise d'une rubrique illisible (type d'erreur ou code HTTP, jamais tes

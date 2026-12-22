@@ -72,6 +72,40 @@ export interface ClientED {
   oublier(): void
 }
 
+// ---------- Correctif de la bibliothèque ----------
+
+interface ModuleBrut {
+  moduleName?: string
+  credentials: { accounts: Array<{ modules?: Array<{ code?: unknown }> }>; selectedAccounts: number }
+  checkSelectedAccount(): void
+  getSelectedAccount(): unknown
+}
+
+/**
+ * @blockshub/blocksdirecte 0.0.9-alpha : `getSelectedAccount` appelle `isModuleAvailableForSelectedAccount`, qui rappelle
+ * `getSelectedAccount` : récursion sans fin (RangeError) avant toute requête, pour notes, emploi du temps et vie
+ * scolaire. On remplace la méthode, sur nos trois modules seulement, par la même vérification sans boucle.
+ */
+export function reparerModules<C extends object>(client: C): C {
+  const modules = client as unknown as Record<string, unknown>
+  for (const nom of ['marks', 'timetable', 'schoollife']) {
+    const m = modules[nom] as ModuleBrut | undefined
+    if (!m || typeof m.checkSelectedAccount !== 'function') continue
+    m.getSelectedAccount = function (this: ModuleBrut) {
+      this.checkSelectedAccount()
+      const compte = this.credentials.accounts[this.credentials.selectedAccounts]
+      const liste = compte?.modules
+      if (this.moduleName && Array.isArray(liste) && !liste.some((x) => x?.code === this.moduleName)) {
+        const e = new Error(`module ${this.moduleName} absent`)
+        e.name = 'UnsupportedModule'
+        throw e
+      }
+      return compte
+    }
+  }
+  return client
+}
+
 // ---------- Traduction des erreurs ----------
 
 /** Erreur de la bibliothèque (ou du réseau) → erreur typée, sans recopier son message (peut contenir la réponse). */
@@ -184,7 +218,7 @@ export function compteDe(brut: unknown): CompteConnecte {
 export function creerClientBlocks(): ClientED {
   const identifiants: Credential = { accounts: [], selectedAccounts: -1 }
   let client: Client | null = null
-  const c = (): Client => (client ??= new Client(identifiants))
+  const c = (): Client => (client ??= reparerModules(new Client(identifiants)))
 
   return {
     async connexion(identifiant, motDePasse, cles, uuid) {
