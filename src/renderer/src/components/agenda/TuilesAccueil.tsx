@@ -174,7 +174,7 @@ export function TuileAujourdhui({ etat, maintenant, aujourdhui }: { etat: EtatAg
             {elements.map((e) => (
               <li
                 key={e.cle}
-                className={`ac-jour ${e.type}${e.enCours ? ' en-cours' : ''}${e.passe ? ' passe' : ''}${e.annule ? ' annule' : ''}${e.modifie ? ' modifie' : ''}`}
+                className={`ac-jour ac-jour-${e.type}${e.enCours ? ' en-cours' : ''}${e.passe ? ' passe' : ''}${e.annule ? ' annule' : ''}${e.modifie ? ' modifie' : ''}`}
                 style={e.couleur ? { ['--matiere' as string]: e.couleur } : undefined}
               >
                 <span className="ac-jour-heure">{e.heure}</span>

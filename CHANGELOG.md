@@ -2,6 +2,27 @@
 
 Toutes les versions de Cartable, de la plus récente à la plus ancienne.
 
+## 0.6.0 · 22/12/2026
+
+École Directe arrive dans Cartable.
+
+### Nouveautés
+
+- **École Directe** : connecte ton compte dans Paramètres → Connecteurs (identifiant et mot de passe gardés chiffrés
+  sur ce PC ; la question de sécurité n'est demandée que si École Directe l'exige).
+- **Fenêtre École Directe** (barre latérale) : tes notes et moyennes par période et par matière (moyenne de classe,
+  minimum, maximum, évolution), ton emploi du temps semaine par semaine (cours annulés barrés, modifiés en évidence) et
+  ta vie scolaire (absences, retards, sanctions). Les données se mettent à jour à l'ouverture et quand tu cliques sur
+  « Actualiser », jamais en arrière-plan.
+- **Accueil** : la tuile Cloud laisse sa place à **Actualités** (nouvelles notes, cours annulés ou modifiés), et
+  « Aujourd'hui » montre tes cours du jour.
+- **Agenda** : bouton « Emploi du temps » pour voir tes cours École Directe avec tes événements Google.
+
+### Sécurité
+
+- Après un mot de passe refusé, Cartable n'essaie plus tout seul (pour ne pas faire bloquer ton compte) ; « Déconnecter »
+  efface identifiants, données et actualités de ce PC.
+
 ## 0.5.3 · 19/12/2026
 
 Fonctions à volonté, intégrales jusqu'à l'infini, et codes d'erreur partout.

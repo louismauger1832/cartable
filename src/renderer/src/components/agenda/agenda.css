@@ -755,8 +755,8 @@ button.ag-el.evaluation:hover {
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
-.ac-jour.evaluation .ac-jour-heure,
-.ac-jour.devoir .ac-jour-heure {
+.ac-jour.ac-jour-evaluation .ac-jour-heure,
+.ac-jour.ac-jour-devoir .ac-jour-heure {
   color: var(--rubrique-clair);
 }
 .ac-jour.en-cours {
@@ -1041,18 +1041,18 @@ button.ag-el.evaluation:hover {
   align-items: center;
   gap: 6px;
 }
-.ag-el.cours {
+.ag-el.ag-cours-ed {
   border-left-color: var(--matiere, var(--bordure-forte));
   background: color-mix(in srgb, var(--matiere, #8b93a1) 13%, var(--carte-haute));
 }
-.ag-el.cours.annule {
+.ag-el.ag-cours-ed.annule {
   opacity: 0.6;
 }
-.ag-el.cours.annule .ag-el-titre,
-.ag-case .ag-el.cours.annule {
+.ag-el.ag-cours-ed.annule .ag-el-titre,
+.ag-case .ag-el.ag-cours-ed.annule {
   text-decoration: line-through;
 }
-.ag-el.cours.modifie {
+.ag-el.ag-cours-ed.modifie {
   box-shadow: inset 0 0 0 1px rgba(var(--rubrique-rgb), 0.6);
 }
 .ag-el-detail {

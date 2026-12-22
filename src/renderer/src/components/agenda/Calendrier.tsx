@@ -40,7 +40,7 @@ function Element({
 }): React.JSX.Element {
   const h = horaire(e)
   const etatCours = e.annule ? 'Annulé' : e.modifie ? 'Modifié' : null
-  const classe = `ag-el${e.type === 'evaluation' ? ' evaluation' : e.type === 'cours' ? ' cours' : e.journeeEntiere ? ' journee' : ''}${e.suite ? ' suite' : ''}${e.annule ? ' annule' : ''}${e.modifie ? ' modifie' : ''}`
+  const classe = `ag-el${e.type === 'evaluation' ? ' evaluation' : e.type === 'cours' ? ' ag-cours-ed' : e.journeeEntiere ? ' journee' : ''}${e.suite ? ' suite' : ''}${e.annule ? ' annule' : ''}${e.modifie ? ' modifie' : ''}`
   const titre = e.type === 'evaluation' && e.matiere ? `[${e.matiere}] ${e.titre}` : e.titre
   const bulle = [h, titre, e.lieu, e.detail, etatCours, e.type === 'cours' ? 'École Directe' : null].filter(Boolean).join(' · ')
   const style = e.couleur ? { ['--matiere' as string]: e.couleur } : undefined
