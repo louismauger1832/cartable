@@ -167,6 +167,23 @@ function typeConduite(t: string): EvenementVieScolaireED['type'] {
   return 'autre'
 }
 
+/**
+ * Heures d'une absence ou d'un retard : École Directe les met dans un texte (« le mardi 08 décembre 2026 de 08:00 à
+ * 08:10 », champ displayDate) ou dans la date (« 2026-12-08 08:00 »). On cherche « HH:MM … HH:MM » dans ces champs.
+ */
+export function heuresDe(o: Brut): { heureDebut: string | null; heureFin: string | null } {
+  const textes = [o.displayDate, o.date, o.dateDeroulement].filter((x): x is string => typeof x === 'string')
+  for (const s of textes) {
+    const deux = /(\d{1,2})[:h](\d{2})\D+?(\d{1,2})[:h](\d{2})/.exec(s)
+    if (deux) return { heureDebut: `${deux[1].padStart(2, '0')}:${deux[2]}`, heureFin: `${deux[3].padStart(2, '0')}:${deux[4]}` }
+  }
+  for (const s of textes) {
+    const une = /(\d{1,2})[:h](\d{2})/.exec(s)
+    if (une && !/^00[:h]00$/.test(une[0])) return { heureDebut: `${une[1].padStart(2, '0')}:${une[2]}`, heureFin: null }
+  }
+  return { heureDebut: null, heureFin: null }
+}
+
 export function lireVieScolaire(data: unknown): EvenementVieScolaireED[] | null {
   const d = objet(data)
   if (!d || (!Array.isArray(d.absencesRetards) && !Array.isArray(d.sanctionsEncouragements) && !Array.isArray(d.dispenses))) return null
@@ -185,7 +202,8 @@ export function lireVieScolaire(data: unknown): EvenementVieScolaireED[] | null 
       justifie: presence ? o.justifie === true : null,
       motif: chaineOuNull(o.motif),
       // Pour une absence ou un retard, le libellé d'École Directe est la durée (« 15 minutes », « 1 demi-journée »).
-      duree: presence && /\d/.test(libelle) ? libelle : null
+      duree: presence && /\d/.test(libelle) ? libelle : null,
+      ...(presence ? heuresDe(o) : {})
     })
   }
   for (const a of tableau(d.absencesRetards)) {

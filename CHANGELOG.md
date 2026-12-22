@@ -2,6 +2,15 @@
 
 Toutes les versions de Cartable, de la plus récente à la plus ancienne.
 
+## 0.6.4 · 22/12/2026
+
+### École Directe : affichage
+
+- **Vie scolaire** : chaque ligne est une phrase (« Retard de 10 minutes », « Absence d’une demi-journée ») avec le
+  jour et l’heure : « le mardi 8 décembre à 8 h 00 (8 h 00 – 8 h 10) ».
+- **Emploi du temps** : la journée va de 8 h 00 à 18 h 10 (plus de grille de minuit à minuit) ; chaque cours affiche
+  son horaire et sa matière, même quand il est court.
+
 ## 0.6.3 · 22/12/2026
 
 - **École Directe** : tes notes, ton emploi du temps et ta vie scolaire s'affichent enfin. La bibliothèque utilisée

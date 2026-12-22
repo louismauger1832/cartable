@@ -3,7 +3,7 @@ import { AlarmClock, Award, ClipboardList, Gavel, Info, UserX, type LucideProps 
 import type { EvenementVieScolaireED } from '../../../../shared/ecoledirecte'
 import { Segmente } from '../calculatrice/communs'
 import { EclatCarte } from '../../components/EclatCarte'
-import { compteursVie, dateLongue, evenementsFiltres, libelleJustification, NOMS_TYPES_VIE, type FiltreVie } from './logique'
+import { compteursVie, evenementsFiltres, libelleJustification, NOMS_TYPES_VIE, quandVie, titreVie, type FiltreVie } from './logique'
 
 const ICONES: Record<EvenementVieScolaireED['type'], ComponentType<LucideProps>> = {
   absence: UserX,
@@ -73,10 +73,9 @@ export function OngletVieScolaire({ evenements }: { evenements: EvenementVieScol
                     <Icone size={16} strokeWidth={1.8} />
                   </span>
                   <span className="ed-evenement-texte">
-                    <span className="ed-evenement-titre">{e.libelle || NOMS_TYPES_VIE[e.type]}</span>
+                    <span className="ed-evenement-titre">{titreVie(e)}</span>
                     <span className="ed-evenement-sous">
-                      {dateLongue(e.date)}
-                      {e.duree && <> · {e.duree}</>}
+                      {quandVie(e)}
                       {e.motif && <> · {e.motif}</>}
                     </span>
                   </span>

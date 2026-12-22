@@ -337,21 +337,27 @@ describe('emploi du temps', () => {
     )
     expect(cleJour(s.lundi)).toBe('2026-12-21')
     expect(s.jours.map((j) => j.cle)).toEqual(['2026-12-21', '2026-12-22', '2026-12-23', '2026-12-24', '2026-12-25'])
-    expect([s.heureDebut, s.heureFin]).toEqual([8, 18])
+    // Plage 8 h 00 → 18 h 10 (610 min), heures étiquetées de 8 à 18.
+    expect([s.debutMin, s.finMin]).toEqual([480, 1090])
+    expect(s.heures).toEqual([8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18])
     expect(s.vide).toBe(false)
     const premier = s.jours[0].cours[0]
     expect(premier.haut).toBe(0)
-    expect(premier.hauteur).toBeCloseTo(0.1)
+    expect(premier.hauteur).toBeCloseTo(60 / 610)
     const mercredi = s.jours[2].cours[0]
-    expect(mercredi.haut).toBeCloseTo(0.5)
-    expect(mercredi.hauteur).toBeCloseTo(0.2)
+    expect(mercredi.haut).toBeCloseTo(300 / 610)
+    expect(mercredi.hauteur).toBeCloseTo(120 / 610)
     expect(mercredi.cours.annule).toBe(true)
     expect(s.jours[1].cours).toEqual([])
+  })
+  it('journée entière ou congés : n’étirent pas la grille jusqu’à minuit', () => {
+    const s = semaine([cours('j', '2026-12-22T00:00:00', '2026-12-22T23:59:00'), cours('c', '2026-12-21T08:10:00', '2026-12-21T09:05:00')], lundi)
+    expect([s.debutMin, s.finMin]).toEqual([480, 1090])
   })
   it('samedi affiché seulement s’il a des cours ; plage élargie', () => {
     const s = semaine([cours('s', '2026-12-26T07:30:00', '2026-12-26T12:00:00'), cours('t', '2026-12-21T17:00:00', '2026-12-21T19:15:00')], lundi)
     expect(s.jours).toHaveLength(6)
-    expect([s.heureDebut, s.heureFin]).toEqual([7, 20])
+    expect([s.debutMin, s.finMin]).toEqual([420, 1200])
     expect(semaine([], lundi).vide).toBe(true)
     expect(semaine([], lundi).jours).toHaveLength(5)
   })
@@ -408,5 +414,22 @@ describe('vie scolaire', () => {
     expect(libelleJustification({ type: 'absence', justifie: false })).toEqual({ texte: 'Non justifiée', justifie: false })
     expect(libelleJustification({ type: 'retard', justifie: false })).toEqual({ texte: 'Non justifié', justifie: false })
     expect(libelleJustification({ type: 'sanction', justifie: null })).toBeNull()
+  })
+})
+
+describe('vie scolaire en phrases', () => {
+  const ev = (x: Partial<EvenementVieScolaireED>): EvenementVieScolaireED => ({ id: 'x', type: 'retard', date: '2026-12-08', libelle: '00:10', justifie: false, motif: null, duree: '00:10', ...x })
+  it('titres', async () => {
+    const { titreVie } = await import('./logique')
+    expect(titreVie(ev({}))).toBe('Retard de 10 minutes')
+    expect(titreVie(ev({ duree: '01:05', libelle: '01:05' }))).toBe('Retard de 1 h 05')
+    expect(titreVie(ev({ type: 'absence', duree: '1 demi-journée', libelle: '1 demi-journée' }))).toBe('Absence d’une demi-journée')
+    expect(titreVie(ev({ type: 'absence', duree: '2 demi-journées', libelle: '2 demi-journées' }))).toBe('Absence de 2 demi-journées')
+  })
+  it('quand : date, heure et plage', async () => {
+    const { quandVie } = await import('./logique')
+    expect(quandVie(ev({ heureDebut: '08:00', heureFin: '08:10' }))).toBe('le mardi 8 décembre à 8 h 00 (8 h 00 – 8 h 10)')
+    expect(quandVie(ev({ heureDebut: '08:00', heureFin: null }))).toBe('le mardi 8 décembre à 8 h 00 (8 h 00 – 8 h 10)')
+    expect(quandVie(ev({}))).toBe('le mardi 8 décembre')
   })
 })

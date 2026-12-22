@@ -137,6 +137,53 @@ export function dateLongue(jour: string): string {
   return d ? `${JOURS[d.getDay()]} ${d.getDate()} ${MOIS_COURTS[d.getMonth()]}` : jour
 }
 
+const JOURS_LONGS = ['dimanche', 'lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi']
+const MOIS_LONGS = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre']
+
+/** « 08:10 » → 10 ; « 01:05 » → 65 ; null si ce n'est pas une durée HH:MM. */
+function minutesDe(texte: string | null | undefined): number | null {
+  const m = /^\s*(\d{1,2}):(\d{2})\s*$/.exec(texte ?? '')
+  return m ? Number(m[1]) * 60 + Number(m[2]) : null
+}
+const enMinutes = (n: number): string => (n < 60 ? `${n} minute${n > 1 ? 's' : ''}` : `${Math.floor(n / 60)} h${n % 60 ? ` ${String(n % 60).padStart(2, '0')}` : ''}`)
+/** « 08:00 » → « 8 h 00 ». */
+const heureLisible = (hhmm: string): string => {
+  const [h, m] = hhmm.split(':')
+  return `${Number(h)} h ${m}`
+}
+
+/** Titre d'une absence ou d'un retard : « Retard de 10 minutes », « Absence d'une demi-journée ». */
+export function titreVie(e: EvenementVieScolaireED): string {
+  if (e.type !== 'absence' && e.type !== 'retard') return e.libelle || NOMS_TYPES_VIE[e.type]
+  const nom = e.type === 'retard' ? 'Retard' : 'Absence'
+  const brut = e.duree ?? e.libelle
+  const minutes = minutesDe(brut)
+  if (minutes !== null && minutes > 0) return `${nom} de ${enMinutes(minutes)}`
+  const demi = /(\d+)\s*demi-journ/i.exec(brut ?? '')
+  if (demi) return Number(demi[1]) === 1 ? `${nom} d’une demi-journée` : `${nom} de ${demi[1]} demi-journées`
+  const jours = /(\d+)\s*jour/i.exec(brut ?? '')
+  if (jours) return Number(jours[1]) === 1 ? `${nom} d’une journée` : `${nom} de ${jours[1]} jours`
+  return nom
+}
+
+/**
+ * Quand : « le mardi 8 décembre à 8 h 00 (8 h 00 – 8 h 10) ». Fin calculée avec la durée d'un retard si École Directe
+ * ne la donne pas ; sans heure, seulement le jour.
+ */
+export function quandVie(e: EvenementVieScolaireED): string {
+  const d = lireJour(e.date)
+  const jour = d ? `le ${JOURS_LONGS[d.getDay()]} ${d.getDate()} ${MOIS_LONGS[d.getMonth()]}` : e.date
+  const debut = e.heureDebut ?? null
+  if (!debut || (e.type !== 'absence' && e.type !== 'retard')) return jour
+  let fin = e.heureFin ?? null
+  const duree = minutesDe(e.duree)
+  if (!fin && duree !== null) {
+    const total = (minutesDe(debut) ?? 0) + duree
+    fin = `${String(Math.floor(total / 60) % 24).padStart(2, '0')}:${String(total % 60).padStart(2, '0')}`
+  }
+  return `${jour} à ${heureLisible(debut)}${fin && fin !== debut ? ` (${heureLisible(debut)} – ${heureLisible(fin)})` : ''}`
+}
+
 /** « 8h00 », « 13h30 » */
 export function heure(d: Date): string {
   return `${d.getHours()}h${deux(d.getMinutes())}`
@@ -439,14 +486,19 @@ export interface JourSemaine {
 export interface SemaineAffichee {
   lundi: Date
   jours: JourSemaine[]
-  /** Plage horaire affichée (heures entières). */
-  heureDebut: number
-  heureFin: number
+  /** Plage horaire affichée, en minutes depuis minuit (8 h 00 → 18 h 10 par défaut). */
+  debutMin: number
+  finMin: number
+  /** Heures pleines à étiqueter dans la plage (8, 9, … 18). */
+  heures: number[]
   vide: boolean
 }
 
 /** Plage par défaut d'une journée de lycée ; élargie si un cours en sort. */
-export const PLAGE_DEFAUT = { debut: 8, fin: 18 } as const
+export const PLAGE_DEFAUT = { debut: 8 * 60, fin: 18 * 60 + 10 } as const
+/** Au-delà, ce n'est pas un cours (journée entière, congés) : il ne doit pas étirer la grille jusqu'à minuit. */
+const DUREE_MAX_COURS_MIN = 10 * 60
+const minutesDuJour = (d: Date): number => d.getHours() * 60 + d.getMinutes()
 
 /**
  * Semaine à afficher : lundi → vendredi (samedi si un cours tombe le samedi, dimanche de même), cours triés et placés,
@@ -464,14 +516,17 @@ export function semaine(cours: CoursED[], lundi: Date): SemaineAffichee {
     lus.push({ c, debut, fin })
   }
 
-  let heureDebut: number = PLAGE_DEFAUT.debut
-  let heureFin: number = PLAGE_DEFAUT.fin
+  let debutMin: number = PLAGE_DEFAUT.debut
+  let finMin: number = PLAGE_DEFAUT.fin
   for (const { debut, fin } of lus) {
-    heureDebut = Math.min(heureDebut, debut.getHours())
-    const finH = fin.getHours() + (fin.getMinutes() > 0 ? 1 : 0)
-    heureFin = Math.max(heureFin, fin.getDate() !== debut.getDate() ? 24 : finH)
+    if (fin.getTime() - debut.getTime() > DUREE_MAX_COURS_MIN * 60_000 || cleJour(fin) !== cleJour(debut)) continue
+    // Un vrai cours hors de la plage l'élargit, à l'heure pleine près.
+    debutMin = Math.min(debutMin, Math.floor(minutesDuJour(debut) / 60) * 60)
+    finMin = Math.max(finMin, Math.ceil(minutesDuJour(fin) / 60) * 60)
   }
-  const duree = (heureFin - heureDebut) * 60
+  const duree = finMin - debutMin
+  const heures: number[] = []
+  for (let h = Math.ceil(debutMin / 60); h * 60 <= finMin; h++) heures.push(h)
 
   let nbJours = 5
   for (const { debut } of lus) {
@@ -486,12 +541,12 @@ export function semaine(cours: CoursED[], lundi: Date): SemaineAffichee {
     const duJour = lus
       .filter((x) => cleJour(x.debut) === cle)
       .sort((a, b) => a.debut.getTime() - b.debut.getTime() || a.fin.getTime() - b.fin.getTime())
-    jours.push({ jour, cle, cours: placer(duJour, heureDebut, duree) })
+    jours.push({ jour, cle, cours: placer(duJour, debutMin, duree) })
   }
-  return { lundi: debutSemaine, jours, heureDebut, heureFin, vide: lus.length === 0 }
+  return { lundi: debutSemaine, jours, debutMin, finMin, heures, vide: lus.length === 0 }
 }
 
-function placer(duJour: { c: CoursED; debut: Date; fin: Date }[], heureDebut: number, duree: number): CoursPlace[] {
+function placer(duJour: { c: CoursED; debut: Date; fin: Date }[], debutMin: number, duree: number): CoursPlace[] {
   const places: CoursPlace[] = []
   // Groupes de cours qui se chevauchent : chacun reçoit la première colonne libre, puis tout le groupe partage le
   // même nombre de colonnes.
@@ -512,8 +567,8 @@ function placer(duJour: { c: CoursED; debut: Date; fin: Date }[], heureDebut: nu
       finsColonnes.push(fin.getTime())
     } else finsColonnes[colonne] = fin.getTime()
     finGroupe = Math.max(groupe.length === 0 ? 0 : finGroupe, fin.getTime())
-    const minutesDebut = (debut.getHours() - heureDebut) * 60 + debut.getMinutes()
-    const minutesFin = fin.getDate() !== debut.getDate() ? duree : (fin.getHours() - heureDebut) * 60 + fin.getMinutes()
+    const minutesDebut = minutesDuJour(debut) - debutMin
+    const minutesFin = cleJour(fin) !== cleJour(debut) ? duree : minutesDuJour(fin) - debutMin
     const p: CoursPlace = {
       cours: c,
       haut: Math.max(0, minutesDebut / duree),

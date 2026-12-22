@@ -112,7 +112,9 @@ describe('vie scolaire', () => {
       libelle: '1 demi-journée',
       justifie: true,
       motif: 'Malade',
-      duree: '1 demi-journée'
+      duree: '1 demi-journée',
+      heureDebut: null,
+      heureFin: null
     })
     expect(v.find((e) => e.id === 'vs-ar-12')).toMatchObject({ type: 'retard', justifie: false, motif: null, duree: '10 minutes' })
     expect(v.find((e) => e.id === 'vs-se-21')).toMatchObject({ type: 'sanction', justifie: null, duree: null })
@@ -121,5 +123,14 @@ describe('vie scolaire', () => {
   it('forme inconnue → null', () => {
     expect(lireVieScolaire({})).toBeNull()
     expect(lireVieScolaire(null)).toBeNull()
+  })
+})
+
+describe('heures d’une absence ou d’un retard', () => {
+  it('lues dans la date détaillée d’École Directe', async () => {
+    const { heuresDe } = await import('./normaliser')
+    expect(heuresDe({ displayDate: 'le mardi 08 décembre 2026 de 08:00 à 08:10' })).toEqual({ heureDebut: '08:00', heureFin: '08:10' })
+    expect(heuresDe({ date: '2026-12-08 8:00' })).toEqual({ heureDebut: '08:00', heureFin: null })
+    expect(heuresDe({ date: '2026-12-08' })).toEqual({ heureDebut: null, heureFin: null })
   })
 })

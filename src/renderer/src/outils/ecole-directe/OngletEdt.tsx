@@ -47,12 +47,12 @@ function Cours({ p }: { p: CoursPlace }): React.JSX.Element {
     >
       <div className="ed-cours-interieur">
         <div className="ed-cours-haut">
+          <span className="ed-cours-heure">
+            {heure(p.debut)} – {heure(p.fin)}
+          </span>
           <span className="ed-cours-matiere">{c.matiere}</span>
           {etat === 'annule' && <span className="ed-cours-etat">Annulé</span>}
           {etat === 'modifie' && <span className="ed-cours-etat">Modifié</span>}
-        </div>
-        <div className="ed-cours-heure">
-          {heure(p.debut)} – {heure(p.fin)}
         </div>
         {details && <div className="ed-cours-details">{details}</div>}
       </div>
@@ -86,7 +86,8 @@ export function OngletEdt({ donnees }: { donnees: DonneesED }): React.JSX.Elemen
   const s = useMemo(() => semaine(cours, lundi), [cours, lundi])
   const aujourdhui = cleJour(new Date())
   const cetteSemaine = cleJour(lundiDe(new Date())) === cle
-  const heures = Array.from({ length: s.heureFin - s.heureDebut }, (_, i) => s.heureDebut + i)
+  const heures = s.heures
+  const duree = s.finMin - s.debutMin
   const nbAnnules = s.jours.reduce((n, j) => n + j.cours.filter((p) => p.cours.annule).length, 0)
   const nbModifies = s.jours.reduce((n, j) => n + j.cours.filter((p) => !p.cours.annule && p.cours.modifie).length, 0)
 
@@ -140,7 +141,7 @@ export function OngletEdt({ donnees }: { donnees: DonneesED }): React.JSX.Elemen
             </button>
           </div>
         ) : (
-          <div className="ed-grille" style={{ ['--ed-jours' as string]: s.jours.length, ['--ed-heures' as string]: heures.length }}>
+          <div className="ed-grille" style={{ ['--ed-jours' as string]: s.jours.length, ['--ed-heures' as string]: duree / 60, ['--ed-decalage' as string]: `${((Math.ceil(s.debutMin / 60) * 60 - s.debutMin) / duree) * 100}%` }}>
             <div className="ed-grille-coin" />
             {s.jours.map((j) => (
               <div key={j.cle} className={`ed-grille-jour${j.cle === aujourdhui ? ' aujourdhui' : ''}`}>
@@ -149,7 +150,7 @@ export function OngletEdt({ donnees }: { donnees: DonneesED }): React.JSX.Elemen
             ))}
             <div className="ed-grille-heures">
               {heures.map((h) => (
-                <div key={h} className="ed-grille-heure">
+                <div key={h} className="ed-grille-heure" style={{ top: `${((h * 60 - s.debutMin) / duree) * 100}%` }}>
                   {h}h
                 </div>
               ))}

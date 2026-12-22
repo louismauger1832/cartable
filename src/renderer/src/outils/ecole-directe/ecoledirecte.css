@@ -512,10 +512,11 @@
   font-weight: 600;
 }
 .ed-grille-heures {
-  display: grid;
-  grid-template-rows: repeat(var(--ed-heures), minmax(0, 1fr));
+  position: relative;
 }
 .ed-grille-heure {
+  position: absolute;
+  right: 0;
   font-size: 10.5px;
   color: var(--texte-3);
   text-align: right;
@@ -527,6 +528,7 @@
   /* Lignes des heures peintes une fois (dégradé répété), au lieu d'un élément par heure. */
   background-image: linear-gradient(to bottom, var(--bordure) 1px, transparent 1px);
   background-size: 100% calc(100% / var(--ed-heures));
+  background-position: 0 var(--ed-decalage, 0);
 }
 .ed-grille-colonne.aujourdhui {
   background-color: rgba(var(--accent-rgb), 0.06);
@@ -569,6 +571,11 @@
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+.ed-cours-heure {
+  flex: none;
+  font-size: 10.5px;
+  font-variant-numeric: tabular-nums;
 }
 .ed-cours-heure,
 .ed-cours-details {
@@ -754,5 +761,26 @@
   }
   .ed-tourne.actif {
     animation-duration: 2400ms;
+  }
+}
+
+/* Horaire et matière toujours visibles : sur une ligne pour un cours court, matière en dessous (2 lignes au plus) dès
+   que la bulle est assez haute. Requête de conteneur : rien n'est recalculé en JavaScript. */
+.ed-cours {
+  container-type: size;
+}
+@container (min-height: 44px) {
+  .ed-cours-haut {
+    flex-wrap: wrap;
+    row-gap: 1px;
+  }
+  .ed-cours-haut .ed-cours-matiere {
+    order: 3;
+    flex-basis: 100%;
+    white-space: normal;
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-height: 1.25;
   }
 }

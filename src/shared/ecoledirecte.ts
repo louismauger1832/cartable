@@ -120,8 +120,11 @@ export interface EvenementVieScolaireED {
   /** null si la notion ne s'applique pas (sanction, encouragement). */
   justifie: boolean | null
   motif: string | null
-  /** Durée lisible (« 1 h », « 15 min »), si donnée. */
+  /** Durée telle qu'École Directe la donne (« 00:10 », « 1 demi-journée »), si donnée. */
   duree: string | null
+  /** Heures de début et de fin (« 08:00 », « 08:10 ») d'une absence ou d'un retard, si École Directe les donne. */
+  heureDebut?: string | null
+  heureFin?: string | null
 }
 
 /** Dernières données connues (cache chiffré sur le PC, lisible sans réseau). */
