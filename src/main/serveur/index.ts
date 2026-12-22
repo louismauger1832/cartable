@@ -28,6 +28,32 @@ import type { Notif } from './etat'
  */
 
 let moniteur: Moniteur | null = null
+
+/** Pour la synchronisation entre PC : adresse et jeton du serveur (null si rien n'est réglé). */
+export function sourceServeur(): { lire(): unknown; appliquer(v: unknown): void } {
+  return {
+    lire: () => {
+      const adresse = stockage.lireAdresse()
+      const jeton = stockage.lireJeton()
+      return adresse || jeton ? { adresse, jeton } : null
+    },
+    appliquer: (v) => {
+      const o = (v ?? {}) as { adresse?: unknown; jeton?: unknown }
+      const adresse = typeof o.adresse === 'string' ? validerAdresse(o.adresse) : null
+      stockage.enregistrerAdresse(adresse && adresse.ok ? adresse.adresse : '')
+      const jeton = typeof o.jeton === 'string' ? validerJeton(o.jeton) : null
+      if (jeton && jeton.ok) {
+        try {
+          stockage.enregistrerJeton(jeton.jeton)
+        } catch {
+          /* chiffrement indisponible : le jeton reste à saisir sur ce PC */
+        }
+      } else stockage.effacerJeton()
+      log.info('Serveur : réglages reçus de l’autre PC (synchronisation)')
+      void moniteur?.reconfigurer()
+    }
+  }
+}
 let principale: BrowserWindow | null = null
 /** Références gardées : une notification ramassée par le GC perd son gestionnaire de clic. */
 const notifications = new Set<Notification>()

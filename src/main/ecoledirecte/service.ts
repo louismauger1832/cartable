@@ -382,6 +382,34 @@ export class ServiceED {
   }
 
   /** Enregistre les identifiants (chiffrés, une fois acceptés) et se connecte ; peut aboutir en `double_auth`. */
+  /** Pour la synchronisation entre PC : identifiant, mot de passe, appareil et clés de double authentification. */
+  exporter(): { identifiant: string; motDePasse: string; uuid: string; cn: string | null; cv: string | null } | null {
+    const i = this.lireIdentifiants()
+    return i ? { identifiant: i.identifiant, motDePasse: i.motDePasse, uuid: i.uuid, cn: i.cn ?? null, cv: i.cv ?? null } : null
+  }
+
+  /**
+   * Identifiants reçus de l'autre PC. Mêmes identifiant et mot de passe : seules les clés sont reprises (pas de nouvelle
+   * connexion) ; sinon on se connecte avec eux, comme si Louis les avait saisis. null : effacés sur l'autre PC.
+   */
+  async importer(v: unknown): Promise<void> {
+    if (v === null || v === undefined) {
+      if (this.lireIdentifiants()) await this.deconnecter()
+      return
+    }
+    const o = v as { identifiant?: unknown; motDePasse?: unknown; uuid?: unknown; cn?: unknown; cv?: unknown }
+    if (typeof o.identifiant !== 'string' || typeof o.motDePasse !== 'string' || typeof o.uuid !== 'string') return
+    const anciens = this.lireIdentifiants()
+    const cles = typeof o.cn === 'string' && typeof o.cv === 'string' && o.cn && o.cv ? { cn: o.cn, cv: o.cv } : {}
+    if (anciens && anciens.identifiant === o.identifiant && anciens.motDePasse === o.motDePasse) {
+      this.enregistrerIdentifiants({ ...anciens, uuid: o.uuid, ...cles })
+      return
+    }
+    this.enregistrerIdentifiants({ identifiant: o.identifiant, motDePasse: o.motDePasse, uuid: o.uuid, ...cles })
+    this.session = false
+    await this.connecter(o.identifiant, o.motDePasse)
+  }
+
   connecter(identifiant: unknown, motDePasse: unknown): Promise<EtatED> {
     const id = typeof identifiant === 'string' ? identifiant.trim() : ''
     const mdp = typeof motDePasse === 'string' ? motDePasse : ''

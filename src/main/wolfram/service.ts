@@ -136,6 +136,11 @@ export class ServiceWolfram {
     return this.cle
   }
 
+  /** Clé enregistrée (synchronisation entre PC), jamais envoyée au rendu. */
+  cleEnregistree(): string | null {
+    return this.lireCle()
+  }
+
   /** Enregistre la clé chiffrée. Lève une erreur au message lisible si elle est mal formée ou non chiffrable. */
   enregistrer(saisie: unknown): EtatWolfram {
     const cle = validerCle(saisie)

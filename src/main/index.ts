@@ -24,6 +24,7 @@ import { demarrerCaptures } from './captures'
 import { demarrerWolfram } from './wolfram'
 import { demarrerEcoleDirecte } from './ecoledirecte'
 import { demarrerActualites } from './actualites'
+import { demarrerSynchro } from './synchro'
 
 // Rendu sur la carte graphique (demande de Louis du 11/12/2026 : latence et fluidité à 240 Hz).
 // Carte graphique « haute performance » même sur un PC à deux GPU, liste noire GPU de Chromium ignorée, tramage et
@@ -125,6 +126,8 @@ function demarrer(): void {
     demarrerWolfram(principale)
     demarrerActualites(principale)
     demarrerEcoleDirecte(principale)
+    // Après Nextcloud, Wolfram, serveur et École Directe : la synchronisation lit et remplit leurs réglages.
+    demarrerSynchro()
 
     initialiserMaj({
       verifierAuLancement: true,

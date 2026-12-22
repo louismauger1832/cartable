@@ -4,6 +4,12 @@ Toutes les versions de Cartable, de la plus récente à la plus ancienne.
 
 ## 0.6.4 · 22/12/2026
 
+### Connecteurs partagés entre tes PC
+
+- La clé Wolfram|Alpha, tes identifiants École Directe et l'adresse et le jeton du serveur passent d'un PC à l'autre par
+  ton Nextcloud (fichier brouillé, jamais sur GitHub) : saisis-les une fois, ils arrivent sur l'autre PC en quelques
+  minutes. Nextcloud reste à connecter sur chaque PC.
+
 ### École Directe : affichage
 
 - **Vie scolaire** : chaque ligne est une phrase (« Retard de 10 minutes », « Absence d’une demi-journée ») avec le

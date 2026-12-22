@@ -12,6 +12,19 @@ import { ServiceWolfram } from './service'
 
 let service: ServiceWolfram | null = null
 
+/** Pour la synchronisation entre PC : la clé, ou null. */
+export function sourceWolfram(): { lire(): unknown; appliquer(v: unknown): void } | null {
+  const s = service
+  if (!s) return null
+  return {
+    lire: () => s.cleEnregistree(),
+    appliquer: (v) => {
+      if (typeof v === 'string' && v) s.enregistrer(v)
+      else s.oublier()
+    }
+  }
+}
+
 function diffuser(etat: EtatWolfram): void {
   for (const f of BrowserWindow.getAllWindows()) {
     if (!f.isDestroyed()) f.webContents.send(C.changement, etat)

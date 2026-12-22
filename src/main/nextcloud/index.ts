@@ -15,6 +15,13 @@ import { ServiceNextcloud } from './service'
  * Cloud (J3c), processus principal : branche le service sur Electron. Chaque message est validé par `expediteurValide` et
  * limité à la fenêtre principale. Rien n'est demandé au Nextcloud au lancement (règle de Louis du 12/12/2026).
  */
+let serviceCourant: ServiceNextcloud | null = null
+
+/** Pour la synchronisation des connecteurs entre PC : le compte connecté et son client (null avant le démarrage). */
+export function nextcloudPourSynchro(): ServiceNextcloud['connexion'] | null {
+  return serviceCourant ? serviceCourant.connexion : null
+}
+
 export function demarrerNextcloud(principale: BrowserWindow): void {
   const versRendu = (canal: string, valeur: unknown): void => {
     if (!principale.isDestroyed()) principale.webContents.send(canal, valeur)
@@ -47,6 +54,7 @@ export function demarrerNextcloud(principale: BrowserWindow): void {
     surCopies: (etat) => versRendu(C.copiesChangement, etat),
     surEnvois: (envois) => versRendu(C.envoisChangement, envois)
   })
+  serviceCourant = service
 
   const valide = (e: IpcMainEvent | IpcMainInvokeEvent): boolean =>
     expediteurValide(e) && !principale.isDestroyed() && e.sender === principale.webContents

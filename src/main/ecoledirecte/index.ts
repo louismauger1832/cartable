@@ -16,6 +16,12 @@ import { ServiceED } from './service'
 
 let service: ServiceED | null = null
 
+/** Pour la synchronisation entre PC. */
+export function sourceEcoleDirecte(): { lire(): unknown; appliquer(v: unknown): Promise<void> } | null {
+  const s = service
+  return s ? { lire: () => s.exporter(), appliquer: (v) => s.importer(v) } : null
+}
+
 function diffuser(etat: EtatED): void {
   for (const f of BrowserWindow.getAllWindows()) {
     if (!f.isDestroyed()) f.webContents.send(C.changement, etat)
