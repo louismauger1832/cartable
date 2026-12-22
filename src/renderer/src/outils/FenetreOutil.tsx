@@ -11,6 +11,7 @@ import { useCompteurFps } from '../hooks/useCompteurFps'
 import { CompteurFps } from '../components/CompteurFps'
 import { Calculatrice } from './calculatrice/Calculatrice'
 import { EcoleDirecte } from './ecole-directe/EcoleDirecte'
+import { ClaudeCode } from './claude-code/ClaudeCode'
 
 const CONTENU: Record<OutilId, { icone: ComponentType<LucideProps>; aVenir: string[] }> = {
   calculatrice: {
@@ -32,9 +33,9 @@ const CONTENU: Record<OutilId, { icone: ComponentType<LucideProps>; aVenir: stri
   'claude-code': {
     icone: Sparkles,
     aVenir: [
-      'Chat au style de Cartable (Markdown, formules)',
-      'Glisser le PDF de cours ouvert dans la conversation',
-      'Bascule en vrai terminal qui lance claude'
+      'Professeur particulier : il lit tes cours et t’explique',
+      'Zone d’un PDF expliquée en un geste',
+      'Lecture seule : il ne modifie rien sur ton PC'
     ]
   }
 }
@@ -51,7 +52,7 @@ export function FenetreOutil({ id }: { id: OutilId }): React.JSX.Element {
     <div className="fenetre">
       <BarreTitre sousTitre={def.titre} />
       <main className="contenu-outil">
-        {(id === 'calculatrice' && <Calculatrice />) || (id === 'ecole-directe' && <EcoleDirecte />) || (
+        {(id === 'calculatrice' && <Calculatrice />) || (id === 'ecole-directe' && <EcoleDirecte />) || (id === 'claude-code' && <ClaudeCode />) || (
           <PageAttente icone={contenu.icone} titre={def.titre} jalon={def.jalon} description={def.description} aVenir={contenu.aVenir} />
         )}
       </main>

@@ -10,6 +10,7 @@ import type { ApiCaptures } from './captures'
 import type { ApiWolfram } from './wolfram'
 import type { ApiEcoleDirecte } from './ecoledirecte'
 import type { ApiActualites } from './actualites'
+import type { ApiClaude } from './claude'
 /** Types partagés entre le principal, le preload et le rendu. */
 
 export type PageId = 'accueil' | 'cours' | 'gmail' | 'agenda' | 'drive' | 'parametres'
@@ -124,4 +125,6 @@ export interface CartableApi {
   ecoleDirecte: ApiEcoleDirecte
   /** Bloc Actualités de l'Accueil (J6). */
   actualites: ApiActualites
+  /** Claude professeur (J7). */
+  claude: ApiClaude
 }

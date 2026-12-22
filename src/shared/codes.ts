@@ -6,7 +6,7 @@
  * Règles :
  * - un code publié ne change jamais de sens : on en ajoute, on n'en renumérote pas ;
  * - plages : 1xx serveur (relais Monitoring), 2xx Google, 3xx Nextcloud, 4xx Wolfram|Alpha, 5xx pages (Cours, Gmail,
- *   Drive, Agenda, Accueil), 600 mises à jour, 601-649 École Directe, 650-699 Actualités (J6), 7xx lecteur PDF ;
+ *   Drive, Agenda, Accueil), 600 mises à jour, 601-649 École Directe, 650-699 Actualités (J6), 7xx lecteur PDF, 8xx Claude (J7) ;
  * - un code venu d'ailleurs (ex. `SRV-…` du relais) est affiché tel quel, avec une fiche générique ;
  * - aucun secret, aucune adresse dans les fiches.
  */
@@ -168,6 +168,15 @@ const FICHES = {
   'CAR-652': f('info', 'Emploi du temps indisponible', 'École Directe n’a pas donné l’emploi du temps de cette période (hors ligne, ou période trop lointaine).', 'Actualise École Directe ou reviens à la semaine en cours.'),
 
   // ---------- 7xx : lecteur PDF et pages Google ----------
+  // Claude professeur (J7)
+  'CAR-800': f('info', 'Claude prêt', 'La commande claude est installée et répond.', 'Rien à faire.'),
+  'CAR-801': f('erreur', 'Claude introuvable', 'La commande claude n’est pas installée sur ce PC (ou ne répond pas).', 'Installe Claude Code, puis rouvre cette fenêtre.'),
+  'CAR-802': f('erreur', 'Connexion à Claude expirée', 'Ta session Claude a expiré.', 'Clique sur « Se connecter » et connecte-toi dans la fenêtre qui s’ouvre.'),
+  'CAR-803': f('avertissement', 'Limite d’usage de Claude atteinte', 'Ton abonnement Claude a atteint sa limite pour le moment.', 'Réessaie plus tard (la limite se renouvelle toute seule).'),
+  'CAR-804': f('erreur', 'Claude n’a pas pu répondre', 'La commande claude s’est arrêtée sur une erreur.', 'Réessaie ; si ça continue, regarde le journal de Cartable.'),
+  'CAR-805': f('info', 'Réponse arrêtée', 'Tu as arrêté la réponse de Claude.', 'Rien à faire.'),
+  'CAR-806': f('erreur', 'Pièce jointe refusée', 'Une image ou un fichier joint est trop gros, introuvable ou illisible.', 'Joins un fichier de moins de 30 Mo, ou une zone plus petite.'),
+  'CAR-807': f('avertissement', 'Conversation non enregistrée', 'La conversation n’a pas pu être écrite sur ce PC.', 'Vérifie la place libre sur le disque.'),
   'CAR-700': f('erreur', 'PDF illisible', 'Ce fichier PDF n’a pas pu être ouvert.', 'Ouvre-le dans le navigateur, ou télécharge-le de nouveau.'),
   'CAR-701': f('info', 'PDF protégé', 'Ce PDF est protégé par un mot de passe : Cartable ne l’ouvre pas.', 'Ouvre-le dans un autre lecteur.'),
   'CAR-703': f('avertissement', 'Google refuse la connexion dans Cartable', 'Google estime que le navigateur intégré n’est peut-être pas sécurisé.', 'Connecte-toi dans ton navigateur habituel, puis réessaie ici plus tard.'),

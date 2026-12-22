@@ -14,6 +14,7 @@ import {
   PanelLeft,
   RectangleVertical,
   Search,
+  Sparkles,
   SquareDashedMousePointer,
   X,
   ZoomIn,
@@ -95,6 +96,8 @@ export default function LecteurPdf({ vue, pdf, mode, replie, pleinEcran }: Props
   /** Capture de zone (P1) : outil actif (tracé), rendu en cours, message bref après un échec. */
   const [capture, setCapture] = useState<'inactive' | 'trace' | 'rendu'>('inactive')
   const [messageCapture, setMessageCapture] = useState<string | null>(null)
+  /** Où part la zone tracée : sa fenêtre flottante, ou Claude qui l'explique (J7). */
+  const [cible, setCible] = useState<'fenetre' | 'claude'>('fenetre')
 
   // Chargement du document et du moteur ; à la fermeture, la position est retenue et les surlignages écrits.
   useEffect(() => {
@@ -171,7 +174,8 @@ export default function LecteurPdf({ vue, pdf, mode, replie, pleinEcran }: Props
           zone,
           nomPdf: pdf.nom,
           google: !pdf.cle.startsWith('nextcloud:'),
-          lecteur: r ? { x: r.left, y: r.top, width: r.width, height: r.height } : { x: 0, y: 0, width: 0, height: 0 }
+          lecteur: r ? { x: r.left, y: r.top, width: r.width, height: r.height } : { x: 0, y: 0, width: 0, height: 0 },
+          vers: cible
         })
           .then((message) => {
             if (message) montrerMessageCapture(message)
@@ -184,7 +188,7 @@ export default function LecteurPdf({ vue, pdf, mode, replie, pleinEcran }: Props
     })
     selecteur.demarrer()
     return () => selecteur.arreter()
-  }, [capture, moteur, pdf.nom, pdf.cle])
+  }, [capture, moteur, pdf.nom, pdf.cle, cible])
 
   useEffect(() => () => window.clearTimeout(minuterieMessage.current), [])
 
@@ -194,8 +198,13 @@ export default function LecteurPdf({ vue, pdf, mode, replie, pleinEcran }: Props
     minuterieMessage.current = window.setTimeout(() => setMessageCapture(null), 5000)
   }
 
-  const basculerCapture = (): void => {
-    setCapture((c) => (c === 'trace' ? 'inactive' : c === 'inactive' ? 'trace' : c))
+  const basculerCapture = (vers: 'fenetre' | 'claude' = 'fenetre'): void => {
+    // Même outil déjà actif : on l'annule ; l'autre : on change seulement de destination.
+    if (capture === 'trace' && cible === vers) setCapture('inactive')
+    else if (capture !== 'rendu') {
+      setCible(vers)
+      setCapture('trace')
+    }
     conteneur.current?.focus({ preventScroll: true })
   }
 
@@ -253,6 +262,9 @@ export default function LecteurPdf({ vue, pdf, mode, replie, pleinEcran }: Props
     if (ctrl && e.shiftKey && e.key.toLowerCase() === 's') {
       e.preventDefault()
       basculerCapture()
+    } else if (ctrl && e.shiftKey && e.key.toLowerCase() === 'e') {
+      e.preventDefault()
+      basculerCapture('claude')
     } else if (capture === 'trace' && e.key === 'Escape') {
       e.preventDefault()
       setCapture('inactive')
@@ -333,12 +345,20 @@ export default function LecteurPdf({ vue, pdf, mode, replie, pleinEcran }: Props
         </span>
         <span className="pdf-espace" />
         <BoutonOutil
-          titre={capture === 'trace' ? 'Annuler la capture (Échap)' : 'Capturer une zone (Ctrl Maj S)'}
-          actif={capture !== 'inactive'}
-          onClick={basculerCapture}
+          titre={capture === 'trace' && cible === 'fenetre' ? 'Annuler la capture (Échap)' : 'Capturer une zone (Ctrl Maj S)'}
+          actif={capture !== 'inactive' && cible === 'fenetre'}
+          onClick={() => basculerCapture('fenetre')}
           disabled={!pret || capture === 'rendu'}
         >
           <SquareDashedMousePointer size={16} strokeWidth={1.7} />
+        </BoutonOutil>
+        <BoutonOutil
+          titre={capture === 'trace' && cible === 'claude' ? 'Annuler (Échap)' : 'Expliquer une zone avec Claude (Ctrl Maj E)'}
+          actif={capture !== 'inactive' && cible === 'claude'}
+          onClick={() => basculerCapture('claude')}
+          disabled={!pret || capture === 'rendu'}
+        >
+          <Sparkles size={16} strokeWidth={1.7} />
         </BoutonOutil>
         <BoutonOutil titre="Rechercher (Ctrl F)" actif={recherche} onClick={() => (recherche ? fermerRecherche() : ouvrirRecherche())} disabled={!pret}>
           <Search size={16} strokeWidth={1.7} />
@@ -408,12 +428,12 @@ export default function LecteurPdf({ vue, pdf, mode, replie, pleinEcran }: Props
         </div>
         {capture === 'trace' && (
           <div className="pdf-capture-aide" role="status">
-            Trace un rectangle sur une page · <kbd>Échap</kbd> pour annuler
+            {cible === 'claude' ? 'Trace un rectangle : Claude va te l’expliquer' : 'Trace un rectangle sur une page'} · <kbd>Échap</kbd> pour annuler
           </div>
         )}
         {capture === 'rendu' && (
           <div className="pdf-capture-aide" role="status">
-            <LoaderCircle size={14} className="tourne" /> Capture en cours…
+            <LoaderCircle size={14} className="tourne" /> {cible === 'claude' ? 'Envoi à Claude…' : 'Capture en cours…'}
           </div>
         )}
         {messageCapture && capture === 'inactive' && (

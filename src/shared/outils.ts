@@ -35,9 +35,9 @@ export const OUTILS: Record<OutilId, DefinitionOutil> = {
   },
   'claude-code': {
     id: 'claude-code',
-    titre: 'Claude Code',
+    titre: 'Claude',
     jalon: 'J7',
-    description: 'Chat au style de l’appli, avec bascule en terminal.',
+    description: 'Ton professeur particulier : il lit tes cours et t’explique.',
     largeur: 900,
     hauteur: 680,
     largeurMin: 640,

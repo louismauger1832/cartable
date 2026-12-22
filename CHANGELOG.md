@@ -2,6 +2,20 @@
 
 Toutes les versions de Cartable, de la plus récente à la plus ancienne.
 
+## 0.7.0 · 22/12/2026
+
+Claude arrive dans Cartable, en professeur particulier.
+
+### Nouveautés
+
+- **Fenêtre Claude** (barre latérale) : pose tes questions de cours, Claude t'explique pas à pas, en français, avec
+  formules, tableaux et exemples. Colle une capture (Ctrl V), glisse ou joins un PDF, une image ou un texte. Tes
+  conversations restent sur ce PC.
+- **Expliquer une zone d'un PDF** : dans le lecteur, bouton ✦ (Ctrl Maj E), trace un rectangle : la fenêtre Claude
+  s'ouvre et explique aussitôt ce qu'il contient.
+- Claude utilise ton abonnement (commande `claude` du PC). Il lit et cherche sur le web, mais ne modifie rien et ne
+  lance aucune commande. Si ta session expire, le bouton « Se connecter » ouvre la connexion.
+
 ## 0.6.4 · 22/12/2026
 
 ### Connecteurs partagés entre tes PC

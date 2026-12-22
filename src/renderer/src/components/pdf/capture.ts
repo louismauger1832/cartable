@@ -15,6 +15,8 @@ export interface DemandeZone {
   google: boolean
   /** Rectangle du lecteur dans la fenêtre (px CSS). */
   lecteur: RectEcran
+  /** 'claude' : la zone part dans la fenêtre Claude pour être expliquée (J7) au lieu d'ouvrir sa fenêtre flottante. */
+  vers?: 'fenetre' | 'claude'
 }
 
 function enPng(canvas: HTMLCanvasElement): Promise<Blob> {
@@ -30,6 +32,10 @@ export async function capturerZone(d: DemandeZone): Promise<string | null> {
     const rendu = await d.moteur.rendreZone(d.page, d.zone, dims.echelle, dims.largeur, dims.hauteur)
     canvas = rendu.canvas
     const png = new Uint8Array(await (await enPng(canvas)).arrayBuffer())
+    if (d.vers === 'claude') {
+      const r = await window.cartable.claude.expliquerZone(png, { document: d.nomPdf, page: d.page + 1 })
+      return r.ok ? null : r.erreur.titre
+    }
     const css = tailleCssZone(d.zone, zoom)
     const r = await window.cartable.captures.creer({
       png,
