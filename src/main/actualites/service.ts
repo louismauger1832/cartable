@@ -71,9 +71,24 @@ export function lireActualite(v: unknown, lueParDefaut = false): Actualite | nul
   }
 }
 
+interface IdConnu {
+  id: string
+  source: Actualite['source']
+}
+
+/** Id connu relu du fichier (objet `{ id, source }` ; ancienne forme : simple chaîne, source École Directe). */
+function lireIdConnu(v: unknown): IdConnu | null {
+  if (typeof v === 'string') return v ? { id: v, source: 'ecoledirecte' } : null
+  if (!v || typeof v !== 'object') return null
+  const o = v as Record<string, unknown>
+  const source = o['source'] as Actualite['source']
+  return typeof o['id'] === 'string' && o['id'] && SOURCES.includes(source) ? { id: o['id'], source } : null
+}
+
 export class ServiceActualites {
   private liste: Actualite[] = []
-  private connus: string[] = []
+  /** Ids déjà vus avec leur source : la déconnexion d'un compte oublie aussi ceux sortis de la liste. */
+  private connus: IdConnu[] = []
   private readonly maintenant: () => number
   /** Faux si le fichier n'a pas pu être écrit (chiffrement indisponible) : la liste vit en mémoire. */
   private persistant = true
@@ -92,7 +107,7 @@ export class ServiceActualites {
   /** Ajoute les nouvelles (ids inconnus seulement). Renvoie le nombre réellement ajouté. */
   ajouter(nouvelles: readonly unknown[]): number {
     if (!Array.isArray(nouvelles)) return 0
-    const vus = new Set(this.connus)
+    const vus = new Set(this.connus.map((c) => c.id))
     let n = 0
     for (const brute of nouvelles) {
       const a = lireActualite(brute, false)
@@ -100,7 +115,7 @@ export class ServiceActualites {
       // Toujours « non lue » à l'arrivée, quoi qu'en dise l'appelant (le contrat retire `lue`).
       a.lue = false
       vus.add(a.id)
-      this.connus.push(a.id)
+      this.connus.push({ id: a.id, source: a.source })
       this.liste.push(a)
       n++
     }
@@ -132,10 +147,11 @@ export class ServiceActualites {
   /** Retire toutes les actualités d'une source (déconnexion du compte : rien de l'ancien compte ne reste). */
   retirerSource(source: Actualite['source']): void {
     const avant = this.liste.length
-    const retires = new Set(this.liste.filter((a) => a.source === source).map((a) => a.id))
+    const connusAvant = this.connus.length
     this.liste = this.liste.filter((a) => a.source !== source)
-    this.connus = this.connus.filter((id) => !retires.has(id))
-    if (this.liste.length !== avant) {
+    // Tous les ids de la source, y compris ceux déjà sortis de la liste : un autre compte repart de zéro.
+    this.connus = this.connus.filter((c) => c.source !== source)
+    if (this.liste.length !== avant || this.connus.length !== connusAvant) {
       this.enregistrer()
       this.annoncer()
     }
@@ -172,8 +188,10 @@ export class ServiceActualites {
       if (brut['version'] !== VERSION) return
       const liste = Array.isArray(brut['liste']) ? brut['liste'] : []
       this.liste = liste.map((x) => lireActualite(x, true)).filter((a): a is Actualite => a !== null)
-      const connus = Array.isArray(brut['connus']) ? brut['connus'].filter((x): x is string => typeof x === 'string') : []
-      this.connus = [...new Set([...connus, ...this.liste.map((a) => a.id)])].slice(-MAX_IDS_CONNUS)
+      const connus = (Array.isArray(brut['connus']) ? brut['connus'] : []).map(lireIdConnu).filter((c): c is IdConnu => c !== null)
+      const parId = new Map<string, IdConnu>()
+      for (const c of [...connus, ...this.liste.map((a) => ({ id: a.id, source: a.source }))]) if (!parId.has(c.id)) parId.set(c.id, c)
+      this.connus = [...parId.values()].slice(-MAX_IDS_CONNUS)
       this.elaguer()
     } catch (e) {
       this.liste = []

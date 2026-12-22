@@ -40,6 +40,12 @@ interface Identifiants {
   cn?: string
   cv?: string
   compte?: CompteConnecte
+  /**
+   * Code du dernier refus d'École Directe (605, 607, 612, 618) avec ces identifiants : plus aucune requête automatique
+   * tant que l'utilisateur n'a pas cliqué « Se connecter » (sinon chaque actualisation retenterait un mot de passe
+   * refusé, au risque de faire bloquer le compte).
+   */
+  refus?: string
 }
 
 interface Cache {
@@ -97,6 +103,17 @@ const PAR_TYPE: Record<TypeErreurClient, ErreurED> = {
 /** Erreurs passagères : la reconnexion automatique reste possible, la phase reste `connecte`. */
 const PASSAGERES: ReadonlySet<TypeErreurClient> = new Set(['delai', 'reseau', 'illisible', 'session', 'module'])
 
+/** Refus qui demandent une action de l'utilisateur : mémorisés, plus de reconnexion automatique. */
+const REFUS: ReadonlySet<TypeErreurClient> = new Set(['identifiants', 'jeton2fa', 'compte', 'refus'])
+
+/** Fiche d'un refus mémorisé (par son code). */
+function ficheRefus(code: string): ErreurED {
+  return Object.values(ERREURS).find((e) => e.code === code) ?? ERREURS.identifiants
+}
+
+/** Emploi du temps hors des deux semaines gardé en mémoire (Agenda) : 30 min, 24 périodes au plus. */
+const EDT_MEMOIRE_MAX = 24
+
 /** Arrêt d'une actualisation : l'état (erreur, question) a déjà été mis à jour. */
 class Arret extends Error {}
 
@@ -110,6 +127,7 @@ function lireIdentifiantsBruts(texte: string): Identifiants | null {
     ident.cv = o.cv
   }
   if (o.compte && typeof o.compte.nom === 'string') ident.compte = o.compte
+  if (typeof o.refus === 'string' && o.refus) ident.refus = o.refus
   return ident
 }
 
@@ -133,6 +151,8 @@ export class ServiceED {
   private file: Promise<unknown> = Promise.resolve()
   private actualisation: Promise<ResultatED> | null = null
   private clientCree: ClientED | null = null
+  /** Périodes lues hors des deux semaines (clé « début|fin »), oubliées au changement de compte et à la déconnexion. */
+  private edtMemoire = new Map<string, { cours: CoursED[]; t: number }>()
 
   constructor(d: DependancesED) {
     this.d = d
@@ -173,6 +193,10 @@ export class ServiceED {
     } catch {
       this.ident = null
     }
+    if (this.ident?.refus) {
+      this.phase = 'erreur'
+      this.erreur = ficheRefus(this.ident.refus)
+    }
     if (!this.ident) {
       this.d.journal(ERREURS.illisibles.code, 'École Directe : identifiants enregistrés illisibles (profil Windows changé ?) : à saisir de nouveau')
       this.phase = 'erreur'
@@ -212,12 +236,44 @@ export class ServiceED {
     }
   }
 
+  private effacerCache(): void {
+    for (const f of [this.fichierCache, `${this.fichierCache}.tmp`]) {
+      try {
+        rmSync(f, { force: true })
+      } catch {
+        this.d.journal('CAR-619', 'École Directe : copie locale non effacée')
+      }
+    }
+    this.cache = null
+    this.edtMemoire.clear()
+  }
+
+  /** Refus mémorisé dans le fichier chiffré : plus de requête automatique jusqu'au prochain « Se connecter ». */
+  private memoriserRefus(code: string): void {
+    const ident = this.lireIdentifiants()
+    if (!ident || ident.refus === code) return
+    const avecRefus = { ...ident, refus: code }
+    this.ident = avecRefus
+    try {
+      this.ecrire(this.fichierCompte, avecRefus)
+    } catch {
+      /* gardé en mémoire au moins pour cette session */
+    }
+  }
+
+  /** Phase au repos (après Annuler, au lancement) selon les identifiants enregistrés. */
+  private phaseRepos(): PhaseED {
+    const ident = this.lireIdentifiants()
+    if (!ident) return 'non_configure'
+    return ident.refus ? 'erreur' : 'connecte'
+  }
+
   // ---------- État ----------
 
   etat(): EtatED {
     const ident = this.lireIdentifiants()
     const cache = this.lireCache()
-    this.phase ??= ident ? 'connecte' : 'non_configure'
+    this.phase ??= ident ? (ident.refus ? 'erreur' : 'connecte') : 'non_configure'
     const compte = this.compte ?? ident?.compte ?? cache?.compte ?? null
     return {
       phase: this.phase,
@@ -243,12 +299,15 @@ export class ServiceED {
   }
 
   /** Échec d'une connexion ou d'une lecture : erreur affichée et journalisée. */
-  private echec(err: ErreurClientED): void {
+  private echec(err: ErreurClientED, identifiant?: string): void {
     const fiche = PAR_TYPE[err.type]
     this.erreur = fiche
     this.question = null
     this.attente = null
-    this.phase = PASSAGERES.has(err.type) && this.lireIdentifiants() ? 'connecte' : 'erreur'
+    const ident = this.lireIdentifiants()
+    this.phase = PASSAGERES.has(err.type) && ident && !ident.refus ? 'connecte' : 'erreur'
+    // Refus mémorisé seulement pour les identifiants enregistrés qui ont servi (pas pour un autre compte essayé).
+    if (REFUS.has(err.type) && ident && (identifiant === undefined || identifiant === ident.identifiant)) this.memoriserRefus(fiche.code)
     this.d.journal(fiche.code, `École Directe : ${fiche.titre} (${err.message})`)
     this.emettre()
   }
@@ -270,7 +329,14 @@ export class ServiceED {
       if (gen !== this.generation) return false
       this.session = true
       this.compte = compte
-      const enregistre = this.enregistrerIdentifiants({ ...ident, compte })
+      // Autre compte que celui enregistré (« Changer de compte ») : rien de l'ancien ne reste (copie, actualités).
+      const ancien = this.lireIdentifiants()
+      if (ancien?.identifiant !== ident.identifiant && (ancien || this.lireCache())) {
+        this.effacerCache()
+        this.d.retirerActualites()
+        this.d.journal('CAR-602', 'École Directe : autre compte, copie locale et actualités de l’ancien effacées')
+      }
+      const enregistre = this.enregistrerIdentifiants({ ...ident, compte, refus: undefined })
       this.phase = 'connecte'
       this.question = null
       this.attente = null
@@ -286,7 +352,7 @@ export class ServiceED {
         await this.demanderQuestion({ ...ident, cn: undefined, cv: undefined }, err.jeton, gen, options.auto === true, options.erreurQuestion)
         return false
       }
-      this.echec(err.type === 'double_auth' ? new ErreurClientED('jeton2fa', 'question de sécurité reposée après la réponse') : err)
+      this.echec(err.type === 'double_auth' ? new ErreurClientED('jeton2fa', 'question de sécurité reposée après la réponse') : err, ident.identifiant)
       return false
     }
   }
@@ -302,7 +368,7 @@ export class ServiceED {
       this.d.journal(auto ? 'CAR-615' : 'CAR-604', 'École Directe : question de sécurité posée (double authentification)')
       this.emettre()
     } catch (e) {
-      if (gen === this.generation) this.echec(classerErreur(e))
+      if (gen === this.generation) this.echec(classerErreur(e), ident.identifiant)
     }
   }
 
@@ -375,7 +441,7 @@ export class ServiceED {
           // Nouvelle connexion → nouvelle question, montrée avec l'erreur.
           await this.ouvrirSession(attente.ident, gen, { auto: attente.auto, erreurQuestion: ERREURS.reponse })
         } else {
-          this.echec(err)
+          this.echec(err, attente.ident.identifiant)
         }
         return this.etat()
       }
@@ -389,18 +455,23 @@ export class ServiceED {
     this.generation++
     this.attente = null
     this.question = null
-    this.erreur = null
-    this.phase = this.lireIdentifiants() ? 'connecte' : 'non_configure'
+    const ident = this.lireIdentifiants()
+    this.erreur = ident?.refus ? ficheRefus(ident.refus) : null
+    this.phase = this.phaseRepos()
     return this.emettre()
   }
 
   /** Oublie tout : identifiants, clés, jeton en mémoire et cache. */
   deconnecter(): EtatED {
     this.generation++
-    rmSync(this.fichierCompte, { force: true })
-    rmSync(`${this.fichierCompte}.tmp`, { force: true })
-    rmSync(this.fichierCache, { force: true })
-    rmSync(`${this.fichierCache}.tmp`, { force: true })
+    for (const f of [this.fichierCompte, `${this.fichierCompte}.tmp`]) {
+      try {
+        rmSync(f, { force: true })
+      } catch {
+        this.d.journal('CAR-619', 'École Directe : fichier d’identifiants non effacé (fichier verrouillé ?)')
+      }
+    }
+    this.effacerCache()
     this.clientCree?.oublier()
     this.ident = null
     this.cache = null
@@ -418,10 +489,15 @@ export class ServiceED {
   // ---------- Lectures ----------
 
   /** Appel de lecture avec reconnexion automatique et un nouvel essai si la session a expiré. */
-  private async lire<T>(ident: Identifiants, gen: number, appel: (c: ClientED) => Promise<unknown>, lecteur: (brut: unknown) => T | null): Promise<T | 'module'> {
+  private async lire<T>(gen: number, appel: (c: ClientED) => Promise<unknown>, lecteur: (brut: unknown) => T | null): Promise<T | 'module'> {
     for (let essai = 0; essai < 2; essai++) {
+      // Annuler / Déconnecter / autre compte depuis la mise en file : on s'arrête. Jamais de repli sur des identifiants
+      // capturés avant : seuls ceux enregistrés maintenant, et non refusés, servent à se reconnecter.
+      if (gen !== this.generation) throw new Arret()
+      const ident = this.lireIdentifiants()
+      if (!ident || ident.refus) throw new Arret()
       if (!this.session) {
-        const ouverte = await this.ouvrirSession(this.lireIdentifiants() ?? ident, gen, { auto: true })
+        const ouverte = await this.ouvrirSession(ident, gen, { auto: true })
         if (!ouverte) throw new Arret()
       }
       let brut: unknown
@@ -458,6 +534,7 @@ export class ServiceED {
   private async faireActualisation(): Promise<ResultatED> {
     const ident = this.lireIdentifiants()
     if (!ident) return { ok: false, erreur: this.erreur ?? ERREURS.nonConfigure }
+    if (ident.refus) return { ok: false, erreur: ficheRefus(ident.refus) }
     if (this.phase === 'double_auth') return { ok: false, erreur: ERREURS.doubleAuth }
     const gen = this.generation
     const maintenant = this.maintenant()
@@ -465,9 +542,9 @@ export class ServiceED {
     this.enCours = true
     this.emettre()
     try {
-      const notes = await this.lire(ident, gen, (c) => c.notes(), lireNotes)
-      const edt = await this.lire(ident, gen, (c) => c.edt(debut, fin), lireEdt)
-      const vie = await this.lire(ident, gen, (c) => c.vieScolaire(), lireVieScolaire)
+      const notes = await this.lire(gen, (c) => c.notes(), lireNotes)
+      const edt = await this.lire(gen, (c) => c.edt(debut, fin), lireEdt)
+      const vie = await this.lire(gen, (c) => c.vieScolaire(), lireVieScolaire)
       if (gen !== this.generation) throw new Arret()
       const absentes = [notes === 'module' && 'notes', edt === 'module' && 'emploi du temps', vie === 'module' && 'vie scolaire'].filter(Boolean)
       if (absentes.length > 0) this.d.journal('CAR-620', `École Directe : rubrique non ouverte par l’établissement (${absentes.join(', ')})`)
@@ -490,13 +567,14 @@ export class ServiceED {
           }
         }
       }
-      this.ecrireCache({ compte: this.compte ?? ident.compte ?? null, donnees, edtDebut: jourLocal(debut), edtFin: jourLocal(fin) })
+      this.ecrireCache({ compte: this.compte ?? this.lireIdentifiants()?.compte ?? null, donnees, edtDebut: jourLocal(debut), edtFin: jourLocal(fin) })
       this.erreur = null
       this.d.journal('CAR-617', `École Directe : actualisé (${donnees.notes.length} notes, ${donnees.edt.length} cours, ${donnees.vieScolaire.length} événements de vie scolaire)`)
       return { ok: true, donnees }
     } catch (e) {
       if (e instanceof Arret || gen !== this.generation) {
-        return { ok: false, erreur: this.erreur ?? (this.lireIdentifiants() ? ERREURS.illisible : ERREURS.nonConfigure) }
+        const courant = this.lireIdentifiants()
+        return { ok: false, erreur: this.erreur ?? (courant?.refus ? ficheRefus(courant.refus) : courant ? ERREURS.illisible : ERREURS.nonConfigure) }
       }
       const err = classerErreur(e)
       this.echec(err)
@@ -525,31 +603,46 @@ export class ServiceED {
     const a = debut as string
     const b = fin as string
     const filtrer = (cours: CoursED[]): CoursED[] => cours.filter((c) => c.debut.slice(0, 10) >= a && c.debut.slice(0, 10) <= b)
+    // Repli : toujours le cache du moment (jamais celui d'un compte effacé entre-temps).
+    const repli = (): CoursED[] | null => {
+      const c = this.lireCache()
+      return c ? filtrer(c.donnees.edt) : null
+    }
     const cache = this.lireCache()
+    const maintenant = this.maintenant().getTime()
     const fenetre = deuxSemaines(this.maintenant())
     const dansFenetre = a >= jourLocal(fenetre.debut) && b <= jourLocal(fenetre.fin)
     if (cache && a >= cache.edtDebut && b <= cache.edtFin) {
-      const age = this.maintenant().getTime() - Date.parse(cache.donnees.majLe)
+      const age = maintenant - Date.parse(cache.donnees.majLe)
       if (age >= 0 && age < FRAICHEUR_AGENDA_MS) return filtrer(cache.donnees.edt)
     }
     const ident = this.lireIdentifiants()
-    if (!ident) return cache ? filtrer(cache.donnees.edt) : null
+    if (!ident || ident.refus) return repli()
     if (dansFenetre) {
       const r = await this.actualiser()
       if (r.ok) return filtrer(r.donnees.edt)
-      return cache ? filtrer(cache.donnees.edt) : null
+      return repli()
     }
-    if (this.phase === 'double_auth') return cache ? filtrer(cache.donnees.edt) : null
+    const cle = `${a}|${b}`
+    const memoire = this.edtMemoire.get(cle)
+    if (memoire && maintenant - memoire.t >= 0 && maintenant - memoire.t < FRAICHEUR_AGENDA_MS) return memoire.cours
+    if (this.phase === 'double_auth') return memoire?.cours ?? repli()
     const gen = this.generation
     try {
-      const cours = await this.enFile(() => this.lire(ident, gen, (c) => c.edt(d0, d1), lireEdt))
-      return cours === 'module' ? [] : cours
+      const cours = await this.enFile(() => this.lire(gen, (c) => c.edt(d0, d1), lireEdt))
+      const liste = cours === 'module' ? [] : cours
+      if (gen === this.generation) {
+        if (this.edtMemoire.size >= EDT_MEMOIRE_MAX) this.edtMemoire.delete(this.edtMemoire.keys().next().value as string)
+        this.edtMemoire.set(cle, { cours: liste, t: maintenant })
+      }
+      return liste
     } catch (e) {
+      if (gen !== this.generation) return repli()
       if (!(e instanceof Arret)) {
         const err = classerErreur(e)
         this.d.journal(PAR_TYPE[err.type].code, `École Directe : emploi du temps de l’Agenda non lu (${err.message})`)
       }
-      return cache ? filtrer(cache.donnees.edt) : null
+      return memoire?.cours ?? repli()
     }
   }
 }

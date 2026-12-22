@@ -70,7 +70,7 @@ function Matiere({ ligne, couleur, ouverte, surBasculer }: { ligne: LigneMatiere
           <span className="ed-matiere-titre">{ligne.matiere}</span>
           <span className="ed-matiere-profs">
             {ligne.professeurs.join(', ') || `${ligne.notes.length} note${ligne.notes.length > 1 ? 's' : ''}`}
-            {ligne.coef !== 1 && <> · coef {formaterNombre(ligne.coef)}</>}
+            {ligne.coef > 0 && ligne.coef !== 1 && <> · coef {formaterNombre(ligne.coef)}</>}
           </span>
         </span>
         <span className="ed-matiere-evolution">
@@ -113,9 +113,11 @@ function Matiere({ ligne, couleur, ouverte, surBasculer }: { ligne: LigneMatiere
                     </td>
                     <td className="num ed-table-note">
                       <strong>{n.texte || formaterNombre(n.valeur)}</strong>
-                      <span className="ed-sur">/{formaterNombre(n.sur)}</span>
+                      {n.valeur !== null && <span className="ed-sur">/{formaterNombre(n.sur)}</span>}
                     </td>
-                    <td className="num">{formaterNombre(n.coef)}</td>
+                    <td className="num" title={n.coef > 0 ? undefined : 'Ne compte pas dans la moyenne'}>
+                      {n.coef > 0 ? formaterNombre(n.coef) : '–'}
+                    </td>
                     <td className="num">{formaterNombre(n.moyenneClasse)}</td>
                     <td className="num ed-faible">
                       {n.min === null && n.max === null ? '–' : `${formaterNombre(n.min)} – ${formaterNombre(n.max)}`}

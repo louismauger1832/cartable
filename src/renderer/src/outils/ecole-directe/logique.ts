@@ -40,6 +40,17 @@ export function doitActualiserALOuverture(etat: EtatED | null, dejaFait: boolean
   return !dejaFait && etat?.phase === 'connecte'
 }
 
+/**
+ * Faut-il oublier les données affichées ? Oui après « Déconnecter » (phase `non_configure`) ou quand un autre compte
+ * apparaît (nom d'élève différent) : la fenêtre ne doit jamais montrer les données de l'ancien compte.
+ */
+export function doitOublierDonnees(avant: EtatED | null, apres: EtatED): boolean {
+  if (apres.phase === 'non_configure') return true
+  const a = avant?.compte?.nom
+  const b = apres.compte?.nom
+  return Boolean(a && b && a !== b)
+}
+
 /** Message du cas « non connecté », selon la phase. */
 export function messageNonConnecte(etat: EtatED | null): { titre: string; detail: string } {
   switch (etat?.phase) {
@@ -153,7 +164,7 @@ export function depuis(iso: string | null, maintenant: Date): string {
   return `le ${d.getDate()} ${MOIS_COURTS[d.getMonth()]} à ${heure(d)}`
 }
 
-/** Initiales de l'élève pour la pastille (« Louis Martin » → « LM »). */
+/** Initiales de l'élève pour la pastille (« Camille Exemple » → « CE »). */
 export function initiales(nom: string): string {
   const mots = nom.trim().split(/[\s-]+/).filter(Boolean)
   if (mots.length === 0) return '?'
@@ -173,6 +184,25 @@ export function periodeParDefaut(periodes: PeriodeED[], aujourdhui: Date): strin
   if (enCours) return enCours.id
   const ouvertes = periodes.filter((p) => !p.cloturee)
   return (ouvertes[ouvertes.length - 1] ?? periodes[periodes.length - 1]).id
+}
+
+/**
+ * Période « Année » : nom qui contient « année » / « annuel », identifiant terminé par Z (convention École Directe), ou
+ * dates qui couvrent toutes les autres périodes (au moins deux). Les notes portent le code d'un trimestre : la période
+ * annuelle regroupe donc les notes de toutes les périodes.
+ */
+export function estPeriodeAnnuelle(p: PeriodeED, periodes: PeriodeED[]): boolean {
+  if (/ann[ée]e|annuel/i.test(p.nom) || /Z$/i.test(p.id)) return true
+  const autres = periodes.filter((x) => x.id !== p.id)
+  if (autres.length < 2 || !p.debut || !p.fin) return false
+  return autres.every((x) => x.debut && x.fin && p.debut.slice(0, 10) <= x.debut.slice(0, 10) && x.fin.slice(0, 10) <= p.fin.slice(0, 10))
+}
+
+/** Notes d'une période (toutes les notes de l'année pour une période annuelle). */
+export function notesDePeriode(donnees: Pick<DonneesED, 'notes'> & { periodes?: PeriodeED[] }, periode: string): NoteED[] {
+  const p = donnees.periodes?.find((x) => x.id === periode)
+  if (p && donnees.periodes && estPeriodeAnnuelle(p, donnees.periodes)) return donnees.notes.slice()
+  return donnees.notes.filter((n) => n.periode === periode)
 }
 
 /** Note ramenée sur 20 (null si non numérique ou barème nul). */
@@ -270,8 +300,8 @@ const parDate = (a: NoteED, b: NoteED): number => (a.date < b.date ? -1 : a.date
  * Matières d'une période : les moyennes données par École Directe (dans leur ordre), complétées des matières qui n'ont
  * que des notes (moyenne calculée). Une matière sans moyenne ni note n'est pas affichée.
  */
-export function matieresDePeriode(donnees: Pick<DonneesED, 'notes' | 'moyennes'>, periode: string): LigneMatiere[] {
-  const notesPeriode = donnees.notes.filter((n) => n.periode === periode)
+export function matieresDePeriode(donnees: Pick<DonneesED, 'notes' | 'moyennes'> & { periodes?: PeriodeED[] }, periode: string): LigneMatiere[] {
+  const notesPeriode = notesDePeriode(donnees, periode)
   const parMatiere = new Map<string, NoteED[]>()
   for (const n of notesPeriode) {
     const liste = parMatiere.get(n.codeMatiere)
@@ -342,7 +372,7 @@ export function resumePeriode(donnees: Pick<DonneesED, 'notes' | 'moyennes' | 'p
     generale = poids > 0 ? somme / poids : null
     calculee = generale !== null
   }
-  const chrono = donnees.notes.filter((n) => n.periode === periode).sort(parDate)
+  const chrono = notesDePeriode(donnees, periode).sort(parDate)
   const points: number[] = []
   const vus: NoteED[] = []
   for (const n of chrono) {

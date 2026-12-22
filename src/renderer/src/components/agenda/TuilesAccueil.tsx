@@ -220,8 +220,8 @@ function ouvrirActualite(a: Actualite): void {
 }
 
 /**
- * Remplace la tuile Cloud (décision de Louis, J6) : nouvelles notes et changements d'emploi du temps (École Directe),
- * professeurs absents (mails). Non lues en évidence, « Tout marquer lu », clic → cible. Aucune notification système.
+ * Remplace la tuile Cloud (décision de Louis, J6) : nouvelles notes et changements d'emploi du temps (École Directe).
+ * Non lues en évidence, « Tout marquer lu », clic → cible. Aucune notification système.
  */
 export function TuileActualites(): React.JSX.Element {
   const liste = useActualites()
@@ -252,7 +252,7 @@ export function TuileActualites(): React.JSX.Element {
       {!liste ? (
         <Chargement texte="Lecture des actualités…" />
       ) : affichees.length === 0 ? (
-        <Vide texte="Rien de nouveau. Tes nouvelles notes, les changements d’emploi du temps et les profs absents s’afficheront ici." />
+        <Vide texte="Rien de nouveau. Tes nouvelles notes et les changements d’emploi du temps s’afficheront ici." />
       ) : (
         <ul className="ac-liste ac-actus">
           {affichees.map((a) => {

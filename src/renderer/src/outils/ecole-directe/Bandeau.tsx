@@ -50,9 +50,9 @@ export function Bandeau({ etat, donnees, erreur, enCours, peutActualiser, surAct
             <CodeErreur code={erreur.code || null} />
           </div>
         )}
-        {donnees && etat && (etat.phase === 'non_configure' || etat.phase === 'double_auth') && (
+        {donnees && etat?.phase === 'double_auth' && (
           <button type="button" className="ed-lien" onClick={ouvrirConnecteurs} title="Paramètres → Connecteurs → École Directe">
-            {etat.phase === 'double_auth' ? 'Question de sécurité à valider' : 'Session fermée : reconnecte-toi'}
+            Question de sécurité à valider
           </button>
         )}
         <div className="ed-maj" title={derniere ? new Date(derniere).toLocaleString('fr-FR') : undefined}>

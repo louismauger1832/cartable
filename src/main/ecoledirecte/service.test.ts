@@ -342,3 +342,137 @@ describe('déconnexion et fichiers', () => {
     for (const c of ['CAR-602', 'CAR-617', 'CAR-619', 'CAR-620']) expect(estCodeCartable(c), c).toBe(true)
   })
 })
+
+describe('v2 : corrections de la relecture', () => {
+  it('ED 1 : déconnecter pendant qu’une lecture lointaine attend en file → aucune reconnexion, rien de rendu', async () => {
+    const s = service()
+    await s.connecter(ID, MDP)
+    let lacher!: () => void
+    faux.notes.mockImplementationOnce(() => new Promise((r) => (lacher = () => r(structuredClone(NOTES)))))
+    faux.connexion.mockClear()
+    const p1 = s.actualiser()
+    await new Promise((r) => setTimeout(r, 0))
+    const p2 = s.edt('2027-02-01', '2027-02-07')
+    await new Promise((r) => setTimeout(r, 0))
+    s.deconnecter()
+    lacher()
+    expect((await p1).ok).toBe(false)
+    expect(await p2).toBeNull()
+    expect(faux.connexion).not.toHaveBeenCalled()
+    expect(faux.edt).not.toHaveBeenCalled()
+    expect(readdirSync(dossier)).toEqual([])
+  })
+
+  it('ED 1 : session perdue pendant une lecture lointaine puis identifiants effacés → pas de repli sur l’ancien', async () => {
+    const s = service()
+    await s.connecter(ID, MDP)
+    faux.edt.mockImplementationOnce(async () => {
+      s.deconnecter()
+      return {}
+    })
+    faux.connexion.mockClear()
+    expect(await s.edt('2027-02-01', '2027-02-07')).toBeNull()
+    expect(faux.connexion).not.toHaveBeenCalled()
+  })
+
+  it('ED 2 : changer de compte efface la copie et les actualités de l’ancien ; premier chargement sans actualités', async () => {
+    const s = service()
+    await s.connecter('ancien.compte', 'mdp-ancien')
+    await s.actualiser()
+    expect(s.donnees()).not.toBeNull()
+    faux.connexion.mockImplementation(async () => ({ nom: 'Autre ELEVE', classe: 'X', etablissement: 'Y' }))
+    const e = await s.connecter('nouveau.compte', 'mdp-nouveau')
+    expect(e).toMatchObject({ phase: 'connecte', compte: { nom: 'Autre ELEVE' }, derniereMaj: null })
+    expect(s.donnees()).toBeNull()
+    expect(existsSync(join(dossier, 'ecoledirecte-cache.chiffre'))).toBe(false)
+    expect(retraits).toBe(1)
+    faux.notes.mockImplementation(async () => ({ ...structuredClone(NOTES), notes: [{ ...NOTE_NOUVELLE, id: 900 }] }))
+    expect((await s.actualiser()).ok).toBe(true)
+    expect(actualites).toEqual([])
+  })
+
+  it('ED 2 : même compte reconnecté → copie et actualités gardées', async () => {
+    const s = service()
+    await s.connecter(ID, MDP)
+    await s.actualiser()
+    await s.connecter(ID, MDP)
+    expect(s.donnees()).not.toBeNull()
+    expect(retraits).toBe(0)
+  })
+
+  it('ED 2 : nouveau compte refusé → l’ancien compte et sa copie restent', async () => {
+    const s = service()
+    await s.connecter(ID, MDP)
+    await s.actualiser()
+    faux.connexion.mockRejectedValueOnce(new ErreurClientED('identifiants', 'refusés'))
+    expect((await s.connecter('autre.compte', 'faux')).erreur?.code).toBe('CAR-605')
+    expect(s.donnees()).not.toBeNull()
+    expect(retraits).toBe(0)
+    // Le refus porte sur l'autre compte : les identifiants enregistrés ne sont pas marqués refusés.
+    expect(service().etat()).toMatchObject({ phase: 'connecte', erreur: null })
+  })
+
+  it('ED 3 : mot de passe refusé à la reconnexion auto → mémorisé, plus aucune requête, même après redémarrage', async () => {
+    const s = service()
+    await s.connecter(ID, MDP)
+    await s.actualiser()
+    maintenant = new Date(2026, 11, 21, 12)
+    faux.notes.mockResolvedValueOnce({}) // jeton expiré
+    faux.connexion.mockRejectedValue(new ErreurClientED('identifiants', 'refusés'))
+    expect(await s.actualiser()).toEqual({ ok: false, erreur: ERREURS.identifiants })
+    expect(s.etat()).toMatchObject({ phase: 'erreur', erreur: { code: 'CAR-605' } })
+    const n = faux.connexion.mock.calls.length
+    expect(await s.actualiser()).toEqual({ ok: false, erreur: ERREURS.identifiants })
+    expect((await s.edt('2026-12-21', '2026-12-27'))?.length).toBe(3) // repli sur le cache, sans réseau
+    expect(await s.edt('2027-02-01', '2027-02-07')).toEqual([]) // rien du cache pour cette période, sans réseau
+    expect(faux.connexion.mock.calls.length).toBe(n)
+
+    // Redémarrage : toujours en erreur, aucune requête.
+    const s2 = service()
+    expect(s2.etat()).toMatchObject({ phase: 'erreur', erreur: { code: 'CAR-605' } })
+    expect(s2.annuler()).toMatchObject({ phase: 'erreur', erreur: { code: 'CAR-605' } })
+    expect((await s2.actualiser()).ok).toBe(false)
+    expect(faux.connexion.mock.calls.length).toBe(n)
+    sansSecret()
+
+    // Nouveau « Se connecter » accepté : refus oublié.
+    faux.connexion.mockImplementation(async () => compteDe(COMPTE_ELEVE))
+    expect(await s2.connecter(ID, 'nouveau-mot-de-passe')).toMatchObject({ phase: 'connecte', erreur: null })
+    expect(service().etat()).toMatchObject({ phase: 'connecte', erreur: null })
+    expect((await s2.actualiser()).ok).toBe(true)
+  })
+
+  it('ED 3 : compte refusé par École Directe (CAR-618) et double auth reposée (CAR-607) aussi mémorisés', async () => {
+    const s = service()
+    await s.connecter(ID, MDP)
+    const s2 = service()
+    faux.connexion.mockRejectedValueOnce(new ErreurClientED('refus', 'sans session'))
+    const r = await s2.actualiser()
+    expect(r.ok ? null : r.erreur.code).toBe('CAR-618')
+    expect(service().etat().erreur?.code).toBe('CAR-618')
+  })
+
+  it('emploi du temps lointain gardé 30 min en mémoire, oublié à la déconnexion', async () => {
+    const s = service()
+    await s.connecter(ID, MDP)
+    faux.edt.mockResolvedValue([{ id: 900, start_date: '2027-02-01 08:00', end_date: '2027-02-01 09:00', matiere: 'SVT' }])
+    await s.edt('2027-02-01', '2027-02-07')
+    await s.edt('2027-02-01', '2027-02-07')
+    expect(faux.edt).toHaveBeenCalledTimes(1)
+    maintenant = new Date(2026, 11, 21, 8, 1)
+    await s.edt('2027-02-01', '2027-02-07')
+    expect(faux.edt).toHaveBeenCalledTimes(2)
+    s.deconnecter()
+    expect(await s.edt('2027-02-01', '2027-02-07')).toBeNull()
+  })
+
+  it('double auth exigée pendant une lecture lointaine : question posée, repli sans erreur', async () => {
+    const s = service()
+    await s.connecter(ID, MDP)
+    await s.actualiser()
+    faux.edt.mockResolvedValueOnce({})
+    faux.connexion.mockRejectedValueOnce(deuxFA())
+    expect(await s.edt('2027-02-01', '2027-02-07')).toEqual([])
+    expect(s.etat()).toMatchObject({ phase: 'double_auth', erreur: { code: 'CAR-615' } })
+  })
+})

@@ -134,7 +134,10 @@ export function construireJours(
       index.get(d)?.elements.push(element)
     }
   }
-  const rang = (x: ElementJour): number => (x.type === 'evaluation' ? 0 : x.journeeEntiere ? 1 : 2)
+  // Vue mois (3 éléments par case, puis « +n ») : les cours École Directe passent après les événements Google, pour
+  // ne jamais les chasser dans « +n ». Vue semaine : tout est mêlé par heure.
+  const rang = (x: ElementJour): number =>
+    x.type === 'evaluation' ? 0 : x.journeeEntiere ? 1 : vue === 'mois' && x.type === 'cours' ? 3 : 2
   for (const j of jours) {
     j.elements.sort(
       (a, b) =>

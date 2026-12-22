@@ -47,6 +47,11 @@ describe('emploi du temps École Directe : outils', () => {
     expect(memeMatiere('Physique chimie', 'PHYSIQUE-CHIMIE')).toBe(true)
     expect(memeMatiere('Anglais', 'MATHEMATIQUES')).toBe(false)
     expect(memeMatiere('', 'MATHEMATIQUES')).toBe(false)
+    // Titre trop court (moins de 3 caractères utiles) : jamais de masquage.
+    expect(memeMatiere('A', 'ANGLAIS LV1')).toBe(false)
+    expect(memeMatiere('TP', 'TPE')).toBe(false)
+    expect(memeMatiere('SES', 'SES')).toBe(true)
+    expect(doubleUnCours('M', '08:00', EDT)).toBe(false)
     expect(doubleUnCours('Maths', '08:00', EDT)).toBe(true)
     expect(doubleUnCours('Maths', '09:00', EDT)).toBe(false)
     expect(doubleUnCours('Maths', undefined, EDT)).toBe(false)
@@ -92,6 +97,15 @@ describe('Agenda : couche « Emploi du temps »', () => {
     expect(mardi.elements[0]).toMatchObject({ modifie: true, detail: 'Salle 104 · M. Exemple', couleur: '#3366cc' })
     // Couche masquée : l'événement Google revient.
     expect(construireJours('semaine', LUNDI, [{ id: 'g1', titre: 'Maths', debut: LUNDI, fin: LUNDI, journeeEntiere: false, heureDebut: '08:00' }], []).find((j) => j.date === LUNDI)!.elements.map((e) => e.cle)).toEqual([`ev:g1:${LUNDI}`])
+  })
+
+  it('vue mois : les cours École Directe après les événements Google (jamais chassés dans « +n »)', () => {
+    const google = ['07:00', '12:00', '13:00'].map((h, i) => ({ id: `g${i}`, titre: `Club ${i}`, debut: LUNDI, fin: LUNDI, journeeEntiere: false, heureDebut: h }))
+    const mois = construireJours('mois', LUNDI, google, [], EDT).find((j) => j.date === LUNDI)!
+    expect(mois.elements.slice(0, 3).map((e) => e.type)).toEqual(['evenement', 'evenement', 'evenement'])
+    expect(mois.elements.slice(3).map((e) => e.cle)).toEqual(['ed:c1', 'ed:c2'])
+    const semaine = construireJours('semaine', LUNDI, google, [], EDT).find((j) => j.date === LUNDI)!
+    expect(semaine.elements.map((e) => e.heureDebut)).toEqual(['07:00', '08:00', '10:00', '12:00', '13:00'])
   })
 
   it('cours hors de la période affichée ignorés', () => {

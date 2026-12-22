@@ -1,7 +1,7 @@
 import type { Actualite } from '../../../../shared/actualites'
 import type { PageId } from '../../../../shared/types'
 
-/** Tuile « Actualités » de l'Accueil (J6) : logique pure, testée par actualites.test.ts. */
+/** Tuile « Actualités » de l'Accueil (J6) : logique pure, testée dans edt.test.ts. */
 
 /** Nombre d'actualités montrées dans la tuile (la liste défile au-delà de la hauteur). */
 export const MAX_TUILE = 8

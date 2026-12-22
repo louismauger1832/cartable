@@ -7,6 +7,9 @@ import {
   couleurMatiere,
   couleurNotes,
   dateLongue,
+  doitOublierDonnees,
+  estPeriodeAnnuelle,
+  notesDePeriode,
   depuis,
   doitActualiserALOuverture,
   evenementsFiltres,
@@ -134,6 +137,16 @@ describe('vue à afficher', () => {
     expect(doitActualiserALOuverture(etat({ phase: 'non_configure' }), false)).toBe(false)
     expect(doitActualiserALOuverture(null, false)).toBe(false)
   })
+  it('oubli des données après Déconnecter ou changement de compte', () => {
+    expect(doitOublierDonnees(etat(), etat({ phase: 'non_configure', compte: null }))).toBe(true)
+    expect(doitOublierDonnees(null, etat({ phase: 'non_configure', compte: null }))).toBe(true)
+    const autre = etat({ compte: { nom: 'Camille Autre', classe: null, etablissement: null } })
+    expect(doitOublierDonnees(etat(), autre)).toBe(true)
+    expect(doitOublierDonnees(etat(), etat({ enCours: true }))).toBe(false)
+    expect(doitOublierDonnees(etat(), etat({ phase: 'erreur' }))).toBe(false)
+    expect(doitOublierDonnees(etat({ phase: 'connexion', compte: null }), etat())).toBe(false)
+    expect(doitOublierDonnees(null, etat())).toBe(false)
+  })
   it('message du cas non connecté selon la phase', () => {
     expect(messageNonConnecte(etat({ phase: 'non_configure' })).titre).toMatch(/Connecte/)
     expect(messageNonConnecte(etat({ phase: 'double_auth' })).titre).toMatch(/réponse/)
@@ -183,7 +196,7 @@ describe('nombres et dates', () => {
   })
   it('initiales', () => {
     expect(initiales('Élève Exemple')).toBe('ÉE')
-    expect(initiales('Jean-Pierre Martin')).toBe('JM')
+    expect(initiales('Jean-Pierre Exemple')).toBe('JE')
     expect(initiales('Solo')).toBe('SO')
     expect(initiales('  ')).toBe('?')
   })
@@ -267,6 +280,27 @@ describe('notes', () => {
     expect(donne.generale).toBe(15.2)
     expect(donne.generaleCalculee).toBe(false)
     expect(donne.classe).toBe(12)
+  })
+  it('période « Année » : regroupe les notes de tous les trimestres', () => {
+    const periodes = [
+      periode('A001', '2026-09-01', '2026-11-30'),
+      periode('A002', '2026-12-01', '2027-03-10'),
+      periode('A999Z', '2026-09-01', '2027-07-04', { nom: 'Année' })
+    ]
+    expect(estPeriodeAnnuelle(periodes[2], periodes)).toBe(true)
+    expect(estPeriodeAnnuelle(periodes[0], periodes)).toBe(false)
+    // Reconnue aussi par ses dates seules (nom et identifiant neutres).
+    const neutre = [...periodes.slice(0, 2), periode('X', '2026-09-01', '2027-07-04', { nom: 'Bilan' })]
+    expect(estPeriodeAnnuelle(neutre[2], neutre)).toBe(true)
+    const notes = [note('1', { periode: 'A001', valeur: 10 }), note('2', { periode: 'A002', valeur: 14, date: '2026-12-05' })]
+    expect(notesDePeriode({ notes, periodes }, 'A999Z').map((n) => n.id)).toEqual(['1', '2'])
+    expect(notesDePeriode({ notes, periodes }, 'A001').map((n) => n.id)).toEqual(['1'])
+    expect(notesDePeriode({ notes }, 'A999Z')).toEqual([])
+    const lignes = matieresDePeriode({ notes, moyennes: [], periodes }, 'A999Z')
+    expect(lignes).toHaveLength(1)
+    expect(lignes[0].eleve).toBe(12)
+    expect(lignes[0].eleveCalculee).toBe(true)
+    expect(resumePeriode({ notes, moyennes: [], periodes }, 'A999Z').points).toEqual([10, 12])
   })
   it('petite courbe et jauge', () => {
     expect(traceCourbe([12], 60, 20)).toBe('')

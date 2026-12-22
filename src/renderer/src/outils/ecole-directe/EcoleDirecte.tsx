@@ -8,7 +8,7 @@ import { EtatVide } from './EtatVide'
 import { OngletNotes } from './OngletNotes'
 import { OngletEdt } from './OngletEdt'
 import { OngletVieScolaire } from './OngletVieScolaire'
-import { doitActualiserALOuverture, vueED } from './logique'
+import { doitActualiserALOuverture, doitOublierDonnees, vueED } from './logique'
 // Styles des choix segmentés (classes calc-seg*) réutilisés tels quels, puis ceux de la fenêtre.
 import '../calculatrice/calculatrice.css'
 import './ecoledirecte.css'
@@ -39,23 +39,41 @@ export function EcoleDirecte(): React.JSX.Element {
   const [onglet, setOnglet] = useState<Onglet>('notes')
   const actualisationOuvertureFaite = useRef(false)
   const enVol = useRef(false)
+  const etatPrecedent = useRef<EtatED | null>(null)
+  /** Incrémenté à chaque oubli (déconnexion, changement de compte) : une réponse plus ancienne est ignorée. */
+  const generation = useRef(0)
+
+  /** Applique un nouvel état ; déconnexion ou autre compte → oubli des données affichées (et réactualisation possible). */
+  const appliquerEtat = useCallback((e: EtatED) => {
+    if (doitOublierDonnees(etatPrecedent.current, e)) {
+      generation.current++
+      setDonnees(null)
+      setErreur(null)
+      actualisationOuvertureFaite.current = false
+    }
+    etatPrecedent.current = e
+    setEtat(e)
+  }, [])
 
   const actualiser = useCallback(async () => {
     const ed = apiED()
     if (!ed || enVol.current) return
     enVol.current = true
+    const gen = generation.current
     setOccupe(true)
     const res = await sur(() => ed.actualiser())
     enVol.current = false
     setOccupe(false)
-    if (!res) setErreur(ERREUR_SILENCE)
-    else if (res.ok) {
-      setDonnees(res.donnees)
-      setErreur(null)
-    } else setErreur(res.erreur)
+    if (gen === generation.current) {
+      if (!res) setErreur(ERREUR_SILENCE)
+      else if (res.ok) {
+        setDonnees(res.donnees)
+        setErreur(null)
+      } else setErreur(res.erreur)
+    }
     const e = await sur(() => ed.etat())
-    if (e) setEtat(e)
-  }, [])
+    if (e) appliquerEtat(e)
+  }, [appliquerEtat])
 
   const charger = useCallback(async (estVivant: () => boolean) => {
     const ed = apiED()
@@ -63,11 +81,12 @@ export function EcoleDirecte(): React.JSX.Element {
     if (!ed) return
     const [e, d] = await Promise.all([sur(() => ed.etat()), sur(() => ed.donnees())])
     if (!estVivant()) return
-    setEtat(e)
-    if (d) setDonnees(d)
+    if (e) appliquerEtat(e)
+    else setEtat(null)
+    if (d && e?.phase !== 'non_configure') setDonnees(d)
     setErreur(e ? null : ERREUR_SILENCE)
     setEtatLu(true)
-  }, [])
+  }, [appliquerEtat])
 
   // Chargement initial (cache, sans réseau) et abonnement aux changements d'état.
   useEffect(() => {
@@ -76,7 +95,7 @@ export function EcoleDirecte(): React.JSX.Element {
     let desabonner: () => void = () => undefined
     try {
       const d = apiED()?.surChangement((e) => {
-        if (vivant) setEtat(e)
+        if (vivant) appliquerEtat(e)
       })
       if (typeof d === 'function') desabonner = d
     } catch {
@@ -86,7 +105,7 @@ export function EcoleDirecte(): React.JSX.Element {
       vivant = false
       desabonner()
     }
-  }, [charger])
+  }, [charger, appliquerEtat])
 
   // Actualisation d'ouverture : une seule fois, dès qu'une session est possible (y compris si tu te connectes pendant
   // que la fenêtre est ouverte).

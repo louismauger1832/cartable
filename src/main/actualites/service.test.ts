@@ -3,6 +3,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Actualite } from '../../shared/actualites'
+import { ouvrir, sceller } from '../chiffrement'
 import { chiffreur } from '../chiffrement/moteur'
 import { DUREE_MAX_MS, MAX_ACTUALITES, ServiceActualites, lireActualite } from './service'
 
@@ -90,6 +91,27 @@ describe('service des actualités', () => {
     expect(s.lister()).toEqual([])
     expect(creer().lister()).toEqual([])
     expect(s.ajouter([actu('ed2', 2, { type: 'edt' })])).toBe(1)
+  })
+
+  it('retirer une source oublie aussi les ids déjà sortis de la liste (autre compte)', () => {
+    const s = creer()
+    s.ajouter(Array.from({ length: 65 }, (_, i) => actu(`n${i}`, i)))
+    // n64 est sorti de la liste (coupure à 60) mais reste connu : pas rajouté.
+    expect(s.ajouter([actu('n64', 64)])).toBe(0)
+    s.retirerSource('ecoledirecte')
+    // Après la déconnexion, même relu depuis le fichier, la même note d'un autre compte n'est plus ignorée.
+    expect(creer().ajouter([actu('n64', 1)])).toBe(1)
+  })
+
+  it('relit l’ancienne forme des ids connus (simples chaînes)', () => {
+    const s = creer()
+    s.ajouter([actu('a')])
+    const brut = JSON.parse(ouvrir(readFileSync(chemin))) as Record<string, unknown>
+    writeFileSync(chemin, sceller(JSON.stringify({ ...brut, liste: [], connus: ['a', 'b'] })))
+    const relu = creer()
+    expect(relu.ajouter([actu('b')])).toBe(0)
+    relu.retirerSource('ecoledirecte')
+    expect(relu.ajouter([actu('b')])).toBe(1)
   })
 
   it('fichier illisible : CAR-651, liste vide ; chiffrement indisponible : CAR-650, en mémoire, rien d’écrit', () => {

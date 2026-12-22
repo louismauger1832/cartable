@@ -18,4 +18,3 @@ export function surAller(rappel: (destination: Destination) => void): () => void
   window.addEventListener(EVENEMENT, ecouteur)
   return () => window.removeEventListener(EVENEMENT, ecouteur)
 }
-

@@ -109,6 +109,15 @@ export function classerErreur(e: unknown): ErreurClientED {
   return new ErreurClientED('illisible', 'réponse inattendue')
 }
 
+/**
+ * Erreur levée pendant la connexion : un code de refus inconnu sans `data` (compte bloqué, maintenance…) fait lire
+ * `data.accounts` sur undefined à la bibliothèque, d'où un TypeError qui n'est pas réseau → refus (CAR-618).
+ */
+export function erreurConnexion(e: unknown): unknown {
+  if (e instanceof TypeError && !/fetch failed|network/i.test(e.message)) return new ErreurClientED('refus', 'connexion sans données')
+  return e
+}
+
 // ---------- Appel borné, console muette ----------
 
 let muettes = 0
@@ -178,7 +187,13 @@ export function creerClientBlocks(): ClientED {
 
   return {
     async connexion(identifiant, motDePasse, cles, uuid) {
-      const r = await appelBorne(() => c().auth.loginUsername(identifiant, motDePasse, cles?.cn, cles?.cv, true, uuid))
+      const r = await appelBorne(() =>
+        c()
+          .auth.loginUsername(identifiant, motDePasse, cles?.cn, cles?.cv, true, uuid)
+          .catch((e: unknown) => {
+            throw erreurConnexion(e)
+          })
+      )
       const comptes = (r as { accounts?: unknown } | null)?.accounts
       if (!Array.isArray(comptes) || comptes.length === 0 || typeof (r as { token?: unknown }).token !== 'string' || !(r as { token: string }).token) {
         identifiants.token = undefined

@@ -30,11 +30,12 @@ function normaliser(t: string): string {
     .trim()
 }
 
-/** Même matière, à peu près : « Maths » et « MATHEMATIQUES », « Physique-chimie » et « PHYSIQUE CHIMIE ». */
+/** Même matière, à peu près (les deux noms font au moins 3 caractères utiles) : « Maths » et « MATHEMATIQUES », « Physique-chimie » et « PHYSIQUE CHIMIE ». */
 export function memeMatiere(a: string, b: string): boolean {
   const x = normaliser(a)
   const y = normaliser(b)
-  if (!x || !y) return false
+  // Trop court pour comparer (« A », « TP ») : « A » est contenu dans presque tout, on ne masque rien.
+  if (x.length < 3 || y.length < 3) return false
   if (x.includes(y) || y.includes(x)) return true
   return x.length >= 4 && y.length >= 4 && x.slice(0, 4) === y.slice(0, 4)
 }

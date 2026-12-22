@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { InvalidCredentials, Invalid2FAKey, Require2FA } from '@blockshub/blocksdirecte'
-import { appelBorne, classerErreur, compteDe, ErreurClientED, indexCompteEleve } from './client'
+import { appelBorne, classerErreur, compteDe, ErreurClientED, erreurConnexion, indexCompteEleve } from './client'
 import { COMPTE_ELEVE } from './exemples'
 
 /** Erreur nommée comme celles de la bibliothèque qui ne sont pas exportées (BadAnswer2FA, UnsupportedModule…). */
@@ -58,5 +58,16 @@ describe('compte', () => {
     expect(indexCompteEleve(undefined)).toBe(-1)
     expect(compteDe(COMPTE_ELEVE)).toEqual({ nom: 'Camille EXEMPLE', classe: 'Terminale G1', etablissement: 'Lycée Fictif' })
     expect(compteDe({})).toEqual({ nom: 'Élève', classe: null, etablissement: null })
+  })
+})
+
+describe('connexion sans données', () => {
+  it('TypeError non réseau (data absent) → refus CAR-618 ; erreur réseau inchangée', () => {
+    const r = erreurConnexion(new TypeError("Cannot read properties of undefined (reading 'accounts')"))
+    expect(r).toBeInstanceOf(ErreurClientED)
+    expect((r as ErreurClientED).type).toBe('refus')
+    const reseau = new TypeError('fetch failed')
+    expect(erreurConnexion(reseau)).toBe(reseau)
+    expect(classerErreur(erreurConnexion(reseau)).type).toBe('reseau')
   })
 })

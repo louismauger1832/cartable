@@ -103,9 +103,10 @@ export function CarteEcoleDirecte(): React.JSX.Element {
 
   const connecter = (): Promise<void> =>
     faire(async () => {
-      const e = appliquer(await api.connecter(identifiant.trim(), motDePasse))
-      // Le mot de passe saisi ne reste pas dans la page, quelle que soit l'issue.
+      // Le mot de passe saisi ne reste pas dans la page, quelle que soit l'issue : vidé avant même l'envoi.
+      const saisi = motDePasse
       setMotDePasse('')
+      const e = appliquer(await api.connecter(identifiant.trim(), saisi))
       if (e?.phase === 'connecte' && !e.erreur) {
         setChanger(false)
         setIdentifiant('')
