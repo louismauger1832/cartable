@@ -2,6 +2,11 @@
 
 Toutes les versions de Cartable, de la plus récente à la plus ancienne.
 
+## 0.6.2 · 22/12/2026
+
+- **École Directe** : le journal note la cause précise d'une rubrique illisible (type d'erreur ou code HTTP, jamais tes
+  données), pour corriger l'erreur CAR-610.
+
 ## 0.6.1 · 22/12/2026
 
 ### Corrections

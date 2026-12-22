@@ -106,7 +106,8 @@ export function classerErreur(e: unknown): ErreurClientED {
     // 403 / 407 : souvent un proxy ou un pare-feu (réseau du lycée) qui répond à la place d'École Directe.
     return new ErreurClientED(n === 407 || n === 403 || n >= 500 ? 'reseau' : 'illisible', `réponse HTTP ${n}`)
   }
-  return new ErreurClientED('illisible', 'réponse inattendue')
+  // Seulement le type d'erreur (SyntaxError, TypeError…) : jamais le message, qui peut contenir la réponse.
+  return new ErreurClientED('illisible', `réponse inattendue (${nom || typeof e})`)
 }
 
 /**

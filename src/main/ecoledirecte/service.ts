@@ -539,7 +539,11 @@ export class ServiceED {
     try {
       return await this.lire(gen, nom, appel, lecteur)
     } catch (e) {
-      if (e instanceof ErreurClientED && e.type === 'illisible') return 'illisible'
+      if (e instanceof ErreurClientED && e.type === 'illisible') {
+        // Détail sûr : type d'erreur ou code HTTP, jamais le contenu de la réponse.
+        if (!/après reconnexion/.test(e.message)) this.d.journal('CAR-610', `École Directe : ${nom} : ${e.message}`)
+        return 'illisible'
+      }
       throw e
     }
   }
