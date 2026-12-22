@@ -675,6 +675,7 @@ button.ag-el.evaluation:hover {
 
 .ac-liste {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 2px;
   margin: 0;
   padding: 0;
@@ -842,6 +843,13 @@ button.ag-el.evaluation:hover {
 }
 .ac-fichier .ac-ligne-titre {
   flex: 1;
+  min-width: 0;
+}
+.ac-fichier > :first-child {
+  flex-shrink: 0;
+}
+.ac-fichier .ac-ligne-date {
+  flex-shrink: 0;
 }
 
 /* Cloud */

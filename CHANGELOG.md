@@ -2,6 +2,14 @@
 
 Toutes les versions de Cartable, de la plus récente à la plus ancienne.
 
+## 0.6.1 · 22/12/2026
+
+### Corrections
+
+- **École Directe** : si une rubrique (notes, emploi du temps ou vie scolaire) répond de façon inattendue, les autres
+  s'affichent quand même ; la rubrique en cause est signalée dans le bandeau (CAR-610) et garde sa dernière version connue.
+- **Accueil** : dans la tuile Drive, les noms longs sont coupés et les dates restent dans la tuile.
+
 ## 0.6.0 · 22/12/2026
 
 École Directe arrive dans Cartable.

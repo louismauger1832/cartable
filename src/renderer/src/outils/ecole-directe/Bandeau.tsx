@@ -50,6 +50,13 @@ export function Bandeau({ etat, donnees, erreur, enCours, peutActualiser, surAct
             <CodeErreur code={erreur.code || null} />
           </div>
         )}
+        {!erreur && donnees?.manquantes && donnees.manquantes.length > 0 && (
+          <div className="ed-bandeau-erreur" title="École Directe n’a pas répondu comme prévu pour cette rubrique : Cartable garde la dernière version connue. Réessaie plus tard.">
+            <AlertCircle size={14} strokeWidth={2} />
+            <span>Indisponible : {donnees.manquantes.join(', ')}</span>
+            <CodeErreur code="CAR-610" />
+          </div>
+        )}
         {donnees && etat?.phase === 'double_auth' && (
           <button type="button" className="ed-lien" onClick={ouvrirConnecteurs} title="Paramètres → Connecteurs → École Directe">
             Question de sécurité à valider

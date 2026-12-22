@@ -133,6 +133,15 @@ function lireIdentifiantsBruts(texte: string): Identifiants | null {
 
 const cles = (i: Identifiants): ClesDoubleAuth | null => (i.cn && i.cv ? { cn: i.cn, cv: i.cv } : null)
 
+/** Type et noms de champs d'une réponse (jamais les valeurs), pour le journal. */
+function formeDe(v: unknown): string {
+  if (v === null) return 'null'
+  if (Array.isArray(v)) return `tableau de ${v.length}`
+  if (typeof v !== 'object') return typeof v
+  const cles = Object.keys(v as object)
+  return cles.length ? `objet {${cles.slice(0, 12).join(', ')}}` : 'objet vide'
+}
+
 export class ServiceED {
   private readonly d: DependancesED
   /** undefined : pas encore lus ; null : absents ou illisibles. */
@@ -489,7 +498,8 @@ export class ServiceED {
   // ---------- Lectures ----------
 
   /** Appel de lecture avec reconnexion automatique et un nouvel essai si la session a expiré. */
-  private async lire<T>(gen: number, appel: (c: ClientED) => Promise<unknown>, lecteur: (brut: unknown) => T | null): Promise<T | 'module'> {
+  private async lire<T>(gen: number, rubrique: string, appel: (c: ClientED) => Promise<unknown>, lecteur: (brut: unknown) => T | null): Promise<T | 'module'> {
+    let forme = ''
     for (let essai = 0; essai < 2; essai++) {
       // Annuler / Déconnecter / autre compte depuis la mise en file : on s'arrête. Jamais de repli sur des identifiants
       // capturés avant : seuls ceux enregistrés maintenant, et non refusés, servent à se reconnecter.
@@ -515,10 +525,23 @@ export class ServiceED {
       if (gen !== this.generation) throw new Arret()
       const valeur = lecteur(brut)
       if (valeur !== null) return valeur
+      forme = formeDe(brut)
       // Forme non reconnue : le plus souvent un jeton expiré (École Directe répond avec un `data` vide).
       this.session = false
     }
+    // Diagnostic sans donnée personnelle : seulement le type et les noms de champs de la réponse.
+    this.d.journal('CAR-610', `École Directe : ${rubrique} illisible après reconnexion (forme : ${forme})`)
     throw new ErreurClientED('illisible', 'réponse sans la forme attendue, même après reconnexion')
+  }
+
+  /** Une rubrique : sa valeur, 'module' (non ouverte) ou 'illisible' (les autres rubriques continuent). */
+  private async rubrique<T>(gen: number, nom: string, appel: (c: ClientED) => Promise<unknown>, lecteur: (brut: unknown) => T | null): Promise<T | 'module' | 'illisible'> {
+    try {
+      return await this.lire(gen, nom, appel, lecteur)
+    } catch (e) {
+      if (e instanceof ErreurClientED && e.type === 'illisible') return 'illisible'
+      throw e
+    }
   }
 
   /** Va chercher notes, emploi du temps (deux semaines) et vie scolaire. */
@@ -542,10 +565,17 @@ export class ServiceED {
     this.enCours = true
     this.emettre()
     try {
-      const notes = await this.lire(gen, (c) => c.notes(), lireNotes)
-      const edt = await this.lire(gen, (c) => c.edt(debut, fin), lireEdt)
-      const vie = await this.lire(gen, (c) => c.vieScolaire(), lireVieScolaire)
+      const notesLues = await this.rubrique(gen, 'notes', (c) => c.notes(), lireNotes)
+      const edtLu = await this.rubrique(gen, 'emploi du temps', (c) => c.edt(debut, fin), lireEdt)
+      const vieLue = await this.rubrique(gen, 'vie scolaire', (c) => c.vieScolaire(), lireVieScolaire)
       if (gen !== this.generation) throw new Arret()
+      const manquantes = [notesLues === 'illisible' && 'notes', edtLu === 'illisible' && 'emploi du temps', vieLue === 'illisible' && 'vie scolaire'].filter((x): x is string => Boolean(x))
+      if (manquantes.length === 3) throw new ErreurClientED('illisible', 'aucune rubrique lisible')
+      // Rubrique illisible : on garde ce qu'on avait (copie locale) plutôt que de tout vider.
+      const avant = this.lireCache()?.donnees
+      const notes = notesLues === 'illisible' ? (avant ? { notes: avant.notes, moyennes: avant.moyennes, periodes: avant.periodes } : 'module' as const) : notesLues
+      const edt = edtLu === 'illisible' ? (avant ? avant.edt : 'module' as const) : edtLu
+      const vie = vieLue === 'illisible' ? (avant ? avant.vieScolaire : 'module' as const) : vieLue
       const absentes = [notes === 'module' && 'notes', edt === 'module' && 'emploi du temps', vie === 'module' && 'vie scolaire'].filter(Boolean)
       if (absentes.length > 0) this.d.journal('CAR-620', `École Directe : rubrique non ouverte par l’établissement (${absentes.join(', ')})`)
       const donnees: DonneesED = {
@@ -554,7 +584,8 @@ export class ServiceED {
         periodes: notes === 'module' ? [] : notes.periodes,
         edt: edt === 'module' ? [] : edt,
         vieScolaire: vie === 'module' ? [] : vie,
-        majLe: maintenant.toISOString()
+        majLe: maintenant.toISOString(),
+        ...(manquantes.length > 0 ? { manquantes } : {})
       }
       const precedent = this.lireCache()
       if (precedent) {
@@ -629,7 +660,7 @@ export class ServiceED {
     if (this.phase === 'double_auth') return memoire?.cours ?? repli()
     const gen = this.generation
     try {
-      const cours = await this.enFile(() => this.lire(gen, (c) => c.edt(d0, d1), lireEdt))
+      const cours = await this.enFile(() => this.lire(gen, 'emploi du temps', (c) => c.edt(d0, d1), lireEdt))
       const liste = cours === 'module' ? [] : cours
       if (gen === this.generation) {
         if (this.edtMemoire.size >= EDT_MEMOIRE_MAX) this.edtMemoire.delete(this.edtMemoire.keys().next().value as string)

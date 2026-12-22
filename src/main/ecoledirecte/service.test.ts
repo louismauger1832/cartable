@@ -236,10 +236,27 @@ describe('actualisation', () => {
     expect(faux.notes).toHaveBeenCalledTimes(2)
   })
 
-  it('réponse toujours illisible : CAR-610, phase reste connectée', async () => {
+  it('une rubrique illisible : les autres passent, elle est signalée et gardée de la copie locale', async () => {
     const s = service()
     await s.connecter(ID, MDP)
+    const avant = await s.actualiser()
+    if (!avant.ok) throw new Error('première actualisation')
     faux.edt.mockResolvedValue({})
+    const r = await s.actualiser()
+    expect(r.ok).toBe(true)
+    if (!r.ok) return
+    expect(r.donnees.manquantes).toEqual(['emploi du temps'])
+    expect(r.donnees.edt).toEqual(avant.donnees.edt)
+    expect(r.donnees.notes).toHaveLength(2)
+    expect(s.etat()).toMatchObject({ phase: 'connecte', erreur: null, enCours: false })
+  })
+
+  it('toutes les rubriques illisibles : CAR-610, phase reste connectée, forme au journal', async () => {
+    const s = service()
+    await s.connecter(ID, MDP)
+    faux.notes.mockResolvedValue({ code: 1 })
+    faux.edt.mockResolvedValue({})
+    faux.vieScolaire.mockResolvedValue(null)
     const r = await s.actualiser()
     expect(r).toEqual({ ok: false, erreur: ERREURS.illisible })
     expect(s.etat()).toMatchObject({ phase: 'connecte', erreur: { code: 'CAR-610' }, enCours: false })

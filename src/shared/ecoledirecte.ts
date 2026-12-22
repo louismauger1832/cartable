@@ -134,6 +134,8 @@ export interface DonneesED {
   vieScolaire: EvenementVieScolaireED[]
   /** Moment de la récupération (ISO). */
   majLe: string
+  /** Rubriques qu'École Directe n'a pas pu donner cette fois (réponse illisible), affichées dans le bandeau. */
+  manquantes?: string[]
 }
 
 export type ResultatED = { ok: true; donnees: DonneesED } | { ok: false; erreur: ErreurED }
