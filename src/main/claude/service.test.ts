@@ -40,6 +40,7 @@ function service() {
   const evenements: EvenementClaude[] = []
   const lances: ReturnType<typeof fauxProcessus>[] = []
   const s = new ServiceClaude({
+    machine: 'pc-ici',
     dossierDonnees: join(d, 'donnees'),
     dossierTravail: join(d, 'travail'),
     trouver: async () => ({ chemin: 'claude.exe', version: '2.1.0' }),
@@ -129,7 +130,7 @@ describe('Claude professeur', () => {
     expect(lances[0].entree).toMatch(/^\[Mode : explique sans résoudre\]/)
     lances[0].ligne(L({ type: 'result', subtype: 'success', is_error: false, result: 'ok' }))
     await s.envoyer(c.id, 'Dérive x³', [], 'resoudre')
-    expect(lances[1].entree).toMatch(/^\[Mode : résous\]/)
+    expect(lances[1].entree).toContain('[Mode : résous]')
   })
 
   it('zone : gardée pour le Visualiseur IA de son PDF, avec le mode et un aperçu de la réponse', async () => {
@@ -175,5 +176,31 @@ describe('Claude professeur', () => {
     expect(s.rechercher('THEOREME').map((r) => r.titre)).toEqual(['Géométrie'])
     expect(s.rechercher('geometrie')).toHaveLength(1)
     expect(s.rechercher('trigonométrie')).toEqual([])
+  })
+
+  it('synchro : conversation de l’autre PC reprise sans --resume, avec les échanges ; suppression propagée', async () => {
+    const a = service()
+    const b = service()
+    const c = a.s.nouvelle()
+    await a.s.envoyer(c.id, 'Qu’est-ce qu’un VLAN ?', [])
+    expect(a.s.elementsSynchro()).toEqual([])
+    a.lances[0].ligne(L({ type: 'result', subtype: 'success', is_error: false, result: 'Un réseau virtuel.', session_id: '11111111-1111-1111-1111-111111111111' }))
+    const e = JSON.parse(JSON.stringify(a.s.elementsSynchro()[0]))
+    e.contenu.machine = 'pc-fixe'
+    b.s.appliquerSynchro(e.id, e.contenu, e.maj)
+    expect(b.evenements).toContainEqual({ type: 'synchro', conversation: c.id })
+    expect(b.s.elementsSynchro()[0].maj).toBe(e.maj)
+    await b.s.envoyer(c.id, 'Et un trunk ?', [])
+    expect(b.lances[0].args).not.toContain('--resume')
+    expect(b.lances[0].entree).toContain('Toi : Un réseau virtuel.')
+    expect(b.lances[0].entree.match(/Et un trunk/g)).toHaveLength(1)
+
+    a.s.supprimer(c.id)
+    const trace = a.s.elementsSynchro()[0]
+    expect(trace).toMatchObject({ id: c.id, contenu: null })
+    const d = service()
+    d.s.appliquerSynchro(e.id, e.contenu, e.maj)
+    d.s.appliquerSynchro(trace.id, null, trace.maj)
+    expect(d.s.lister()).toEqual([])
   })
 })

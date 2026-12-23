@@ -147,6 +147,8 @@ export type EvenementClaude =
   | { type: 'fin'; conversation: string; message: MessageClaude }
   | { type: 'erreur'; conversation: string; message: string; erreur: ErreurClaude }
   | { type: 'ouvrir'; conversation: string }
+  /** Conversation reçue (ou supprimée) par la synchronisation entre PC. */
+  | { type: 'synchro'; conversation: string }
 
 export type Resultat = { ok: true } | { ok: false; erreur: ErreurClaude }
 

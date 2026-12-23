@@ -24,16 +24,23 @@ function dateCourte(iso: string): string {
     : d.toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' })
 }
 
-/** Exporte une réponse en PDF : la feuille d'impression ne garde que le message marqué. */
+/** Exporte une réponse en PDF : elle est copiée dans une page blanche à part, seule imprimée (claude.css, @media print). */
 async function exporter(m: MessageClaude, titre: string): Promise<void> {
-  const el = document.querySelector(`[data-message="${CSS.escape(m.id)}"]`)
-  document.body.dataset.imprimer = m.id
-  el?.classList.add('impression')
+  const source = document.querySelector(`[data-message="${CSS.escape(m.id)}"] .cl-md`)
+  if (!source) return
+  const page = document.createElement('div')
+  page.id = 'cl-impression'
+  const h = document.createElement('h1')
+  const nom = titre.replace(/\.pdf$/i, '')
+  h.textContent = nom
+  const copie = source.cloneNode(true) as HTMLElement
+  for (const v of copie.querySelectorAll('details')) v.open = true
+  page.append(h, copie)
+  document.body.append(page)
   try {
-    await window.cartable.claude.exporterPdf(titre)
+    await window.cartable.claude.exporterPdf(nom)
   } finally {
-    el?.classList.remove('impression')
-    delete document.body.dataset.imprimer
+    page.remove()
   }
 }
 
@@ -166,6 +173,11 @@ export function ClaudeCode(): React.JSX.Element {
     const finEv = api().surEvenement((e) => {
       if (e.type === 'ouvrir') {
         void ouvrir(e.conversation)
+        return
+      }
+      if (e.type === 'synchro') {
+        void api().lister().then(setListe)
+        if (e.conversation === convId.current) void ouvrir(e.conversation)
         return
       }
       if (e.type === 'debut' && e.conversation !== convId.current) {

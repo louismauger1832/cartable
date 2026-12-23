@@ -1,12 +1,13 @@
 import { app, BrowserWindow, ipcMain, nativeImage, shell } from 'electron'
 import { execFile, spawn } from 'node:child_process'
 import { existsSync, mkdirSync, writeFileSync } from 'node:fs'
-import { homedir } from 'node:os'
+import { homedir, hostname } from 'node:os'
 import { join } from 'node:path'
 import { createInterface } from 'node:readline'
 import { CANAUX_CLAUDE as C, type EtatClaude, type EvenementClaude } from '../../shared/claude'
 import { signalerCode } from '../codes'
 import { expediteurValide } from '../ipc'
+import { fenetresCachees } from '../mode'
 import { ouvrirOutil } from '../windows/outils'
 import { ServiceClaude, type Processus } from './service'
 
@@ -106,6 +107,7 @@ export function demarrerClaude(principale: BrowserWindow): void {
   void principale
   if (service) return
   const s = new ServiceClaude({
+    machine: hostname(),
     dossierDonnees: join(app.getPath('userData'), 'claude'),
     dossierTravail: join(app.getPath('documents'), 'Cartable Claude'),
     trouver,
@@ -155,18 +157,26 @@ export function demarrerClaude(principale: BrowserWindow): void {
   // Export : la fenêtre qui demande s'imprime elle-même (sa feuille d'impression ne garde que le message choisi).
   ipcMain.handle(C.exporterPdf, async (e, titre: unknown) => {
     if (!expediteurValide(e)) return null
+    // Les marges du PDF prennent la couleur de fond de la fenêtre : blanche le temps de l'export.
+    const fenetre = BrowserWindow.fromWebContents(e.sender)
+    const fond = fenetre?.getBackgroundColor()
     try {
+      fenetre?.setBackgroundColor('#ffffff')
       const octets = await e.sender.printToPDF({ printBackground: true, pageSize: 'A4', margins: { top: 0.6, bottom: 0.6, left: 0.6, right: 0.6 } })
       const dossier = join(app.getPath('documents'), 'Cartable Claude', 'exports')
       mkdirSync(dossier, { recursive: true })
       const base = (typeof titre === 'string' && titre.trim() ? titre.trim() : 'Claude').replace(/[\\/:*?"<>|]/g, '_').slice(0, 80)
-      const jour = new Date().toISOString().slice(0, 16).replace('T', ' ').replace(':', 'h')
+      const d = new Date()
+      const deux = (n: number): string => String(n).padStart(2, '0')
+      const jour = `${d.getFullYear()}-${deux(d.getMonth() + 1)}-${deux(d.getDate())} ${deux(d.getHours())}h${deux(d.getMinutes())}`
       const chemin = join(dossier, `${base} (${jour}).pdf`)
       writeFileSync(chemin, octets)
-      void shell.openPath(chemin)
+      if (!fenetresCachees()) void shell.openPath(chemin)
       return { ok: true, chemin }
     } catch {
       return { ok: false, erreur: { code: 'CAR-808', titre: 'Export PDF impossible', detail: 'Vérifie la place libre dans Documents.' } }
+    } finally {
+      if (fond && fenetre && !fenetre.isDestroyed()) fenetre.setBackgroundColor(fond)
     }
   })
 }

@@ -309,6 +309,23 @@
 .cl-md ol {
   padding-left: 22px;
 }
+.cl-md li > :is(ul, ol) {
+  margin: 3px 0 0;
+}
+.cl-md details {
+  margin: 0 0 9px;
+  padding: 7px 12px;
+  border-radius: var(--rayon-petit);
+  border: 1px solid var(--bordure);
+  background: var(--carte-haute);
+}
+.cl-md summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+.cl-md details[open] > summary {
+  margin-bottom: 6px;
+}
 .cl-md li + li {
   margin-top: 3px;
 }
@@ -612,53 +629,73 @@
   text-decoration: underline;
 }
 
-/* Export PDF : seul le message marqué (body[data-imprimer]) est imprimé, en clair sur blanc. */
+/* Export PDF : la réponse, copiée dans #cl-impression, est seule imprimée, en noir sur blanc et sur autant de pages
+   qu'il faut. À l'écran, cette copie n'existe que le temps de l'export et reste invisible. */
+#cl-impression {
+  display: none;
+}
 @media print {
-  body[data-imprimer] * {
-    visibility: hidden;
+  html,
+  body {
+    height: auto !important;
+    overflow: visible !important;
+    background: #fff !important;
   }
-  body[data-imprimer] .cl-msg[data-message].impression,
-  body[data-imprimer] .cl-msg[data-message].impression * {
-    visibility: visible;
+  body:has(> #cl-impression) > :not(#cl-impression) {
+    display: none !important;
   }
-  body[data-imprimer] .cl-msg.impression {
-    position: absolute;
-    inset: 0 auto auto 0;
-    width: 100%;
-    max-width: none;
+  #cl-impression {
+    --texte: #111;
+    --texte-2: #333;
+    --texte-3: #555;
+    --bordure: #bbb;
+    --carte: #fff;
+    --carte-haute: #f5f5f7;
+    --rubrique: #4b3fa0;
+    --rubrique-clair: #4b3fa0;
+    --rubrique-rgb: 75, 63, 160;
     display: block;
     color: #111;
   }
-  body[data-imprimer] .cl-msg.impression .cl-msg-avatar,
-  body[data-imprimer] .cl-msg.impression .cl-actions,
-  body[data-imprimer] .cl-msg.impression .cl-outils,
-  body[data-imprimer] .cl-quiz-score {
-    display: none;
+  #cl-impression h1 {
+    margin: 0 0 14px;
+    font-size: 19px;
   }
-  body[data-imprimer] .cl-md,
-  body[data-imprimer] .cl-md h3,
-  body[data-imprimer] .cl-md h4,
-  body[data-imprimer] .cl-md blockquote {
-    color: #111;
+  #cl-impression .cl-code {
+    background: #f5f5f7;
+    white-space: pre-wrap;
   }
-  body[data-imprimer] .cl-md code,
-  body[data-imprimer] .cl-md .cl-code,
-  body[data-imprimer] .cl-tableau th,
-  body[data-imprimer] .cl-quiz-question,
-  body[data-imprimer] .cl-quiz-reponse {
+  #cl-impression .cl-code code {
+    white-space: pre-wrap;
+  }
+  #cl-impression .cl-quiz {
+    display: block;
+  }
+  #cl-impression .cl-quiz-question {
+    margin-bottom: 12px;
     background: #fff;
-    color: #111;
+    break-inside: avoid;
+  }
+  #cl-impression :is(h3, h4, h5, h6) {
+    break-after: avoid;
+  }
+  #cl-impression :is(tr, .cl-formule) {
+    break-inside: avoid;
+  }
+  #cl-impression .cl-quiz-reponse {
+    width: 100%;
+    background: #fff;
     border-color: #bbb;
   }
-  body[data-imprimer] .cl-quiz-reponse.est-bonne {
+  #cl-impression .cl-quiz-reponse.est-bonne {
     border-color: #2e8b3d;
     font-weight: 600;
   }
-  body[data-imprimer] .cl-quiz-explication {
-    display: block;
-    color: #333;
+  #cl-impression .cl-quiz-signe,
+  #cl-impression .cl-quiz-score {
+    display: none;
   }
-  body[data-imprimer] .cl-quiz-question {
-    break-inside: avoid;
+  #cl-impression .cl-quiz-explication {
+    display: block;
   }
 }

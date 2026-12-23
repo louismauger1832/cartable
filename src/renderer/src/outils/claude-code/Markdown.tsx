@@ -47,6 +47,38 @@ export function enLigne(texte: string, prefixe = 'l'): ReactNode[] {
 const estLigneTableau = (l: string): boolean => /^\s*\|.*\|\s*$/.test(l)
 const cellules = (l: string): string[] => l.trim().replace(/^\||\|$/g, '').split('|').map((c) => c.trim())
 
+const MOTIF_PUCE = /^(\s*)([-*+]|\d+[.)])\s+(.*)$/
+const retrait = (l: string): number => /^\s*/.exec(l.replace(/\t/g, '    '))![0].length
+
+/** Liste commençant à la ligne `debut` : un tableau de lignes par élément (sous-listes et blocs indentés compris). */
+export function lireListe(lignes: string[], debut: number): { elements: string[][]; suivant: number } {
+  const base = retrait(lignes[debut])
+  const numerote = /\d/.test(MOTIF_PUCE.exec(lignes[debut])![2])
+  const elements: string[][] = []
+  let i = debut
+  while (i < lignes.length) {
+    const l = lignes[i]
+    if (!l.trim()) {
+      // Ligne vide : la liste continue seulement si la suite lui appartient.
+      let j = i + 1
+      while (j < lignes.length && !lignes[j].trim()) j++
+      const p = j < lignes.length ? MOTIF_PUCE.exec(lignes[j]) : null
+      const memeListe = p && retrait(lignes[j]) === base && /\d/.test(p[2]) === numerote
+      if (j >= lignes.length || !(memeListe || retrait(lignes[j]) > base)) break
+      if (!memeListe) elements.at(-1)!.push('')
+      i = j
+      continue
+    }
+    const m = MOTIF_PUCE.exec(l)
+    if (retrait(l) <= base) {
+      if (!m || retrait(l) < base || /\d/.test(m[2]) !== numerote) break
+      elements.push([m[3]])
+    } else elements.at(-1)!.push(l.replace(/\t/g, '    ').slice(Math.min(retrait(l), base + 2)))
+    i++
+  }
+  return { elements, suivant: i }
+}
+
 export function blocs(texte: string): ReactNode[] {
   const lignes = texte.replace(/\r\n/g, '\n').split('\n')
   const sortie: ReactNode[] = []
@@ -128,32 +160,47 @@ export function blocs(texte: string): ReactNode[] {
       sortie.push(<blockquote key={cle()}>{blocs(contenu.join('\n'))}</blockquote>)
       continue
     }
-    const puce = /^(\s*)([-*+]|\d+[.)])\s+/.exec(l)
-    if (puce) {
-      const numerote = /\d/.test(puce[2])
-      const elements: string[] = []
-      while (i < lignes.length) {
-        const m = /^(\s*)([-*+]|\d+[.)])\s+(.*)$/.exec(lignes[i])
-        if (m && /\d/.test(m[2]) === numerote) elements.push(m[3])
-        else if (lignes[i].trim() && /^\s{2,}/.test(lignes[i]) && elements.length) elements[elements.length - 1] += `\n${lignes[i].trim()}`
-        else break
+    // Volet dépliable (réponse cachée) : seule balise HTML comprise, rendue en élément React
+    const volet = /^\s*<details[^>]*>\s*(?:<summary>(.*?)<\/summary>)?(.*)$/i.exec(l)
+    if (volet) {
+      let resume = volet[1]
+      const contenu: string[] = volet[2].trim() ? [volet[2]] : []
+      i++
+      while (i < lignes.length && !/<\/details>/i.test(contenu.at(-1) ?? '')) {
+        const s = resume === undefined ? /^\s*<summary>(.*?)<\/summary>(.*)$/i.exec(lignes[i]) : null
+        if (s) {
+          resume = s[1]
+          if (s[2].trim()) contenu.push(s[2])
+        } else contenu.push(lignes[i])
         i++
       }
       const k = cle()
-      const Liste = numerote ? 'ol' : 'ul'
       sortie.push(
-        <Liste key={k}>
-          {elements.map((e, j) => (
-            <li key={j}>{enLigne(e, `${k}-${j}`)}</li>
-          ))}
-        </Liste>
+        <details key={k}>
+          <summary>{enLigne(resume ?? 'Voir la réponse', k)}</summary>
+          {blocs(contenu.join('\n').replace(/<\/details>/i, ''))}
+        </details>
       )
+      continue
+    }
+    const puce = MOTIF_PUCE.exec(l)
+    if (puce) {
+      const { elements, suivant } = lireListe(lignes, i)
+      i = suivant
+      const k = cle()
+      const rendus = elements.map((el, j) => (
+        <li key={j}>
+          {enLigne(el[0], `${k}-${j}`)}
+          {el.length > 1 && blocs(el.slice(1).join('\n'))}
+        </li>
+      ))
+      sortie.push(/\d/.test(puce[2]) ? <ol key={k} start={parseInt(puce[2], 10)}>{rendus}</ol> : <ul key={k}>{rendus}</ul>)
       continue
     }
     // Paragraphe : jusqu'à la ligne vide ou au prochain bloc
     const contenu: string[] = [l]
     i++
-    while (i < lignes.length && lignes[i].trim() && !/^\s*(```|\$\$|\\\[|#{1,4}\s|>|[-*+]\s|\d+[.)]\s|\|)/.test(lignes[i])) contenu.push(lignes[i++])
+    while (i < lignes.length && lignes[i].trim() && !/^\s*(```|\$\$|\\\[|#{1,4}\s|>|[-*+]\s|\d+[.)]\s|\||<details)/.test(lignes[i])) contenu.push(lignes[i++])
     const k = cle()
     sortie.push(<p key={k}>{enLigne(contenu.join('\n'), k)}</p>)
   }

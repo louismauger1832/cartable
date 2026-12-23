@@ -15,6 +15,21 @@ function rectValide(v: unknown): RectZone | null {
   const r = v as Partial<RectZone> | null
   return r && nombre(r.x) && nombre(r.y) && nombre(r.largeur) && nombre(r.hauteur) && r.largeur > 0 && r.hauteur > 0 ? { x: r.x, y: r.y, largeur: r.largeur, hauteur: r.hauteur } : null
 }
+const MAX_RAPPEL = 30_000
+/** Échanges précédents, les plus récents d'abord gardés, pour reprendre une conversation commencée sur l'autre PC. */
+export function rappelEchanges(messages: MessageClaude[]): string[] {
+  const lignes: string[] = []
+  let taille = 0
+  for (const m of [...messages].reverse()) {
+    if (!m.texte.trim()) continue
+    const l = `${m.role === 'eleve' ? 'Élève' : 'Toi'} : ${m.texte.trim()}`
+    if (taille + l.length > MAX_RAPPEL) break
+    taille += l.length
+    lignes.unshift(l)
+  }
+  return lignes.length ? ['[Début de notre conversation, pour mémoire]', ...lignes, '[Fin du rappel. Nouvelle demande :]', ''] : []
+}
+
 /** Début d'une réponse, sans Markdown, pour l'aperçu du Visualiseur IA. */
 function apercuDe(texte: string): string {
   return texte
@@ -42,6 +57,8 @@ export interface Processus {
 }
 
 export interface DependancesClaude {
+  /** Nom de ce PC (os.hostname). */
+  machine: string
   /** Conversations (userData\claude). */
   dossierDonnees: string
   /** Dossier de travail de Claude (Documents\Cartable Claude). */
@@ -59,6 +76,8 @@ export interface DependancesClaude {
 
 interface Stockee extends Conversation {
   session: string | null
+  /** PC où vit la session de `claude` (~/.claude) : --resume n'a de sens que là. */
+  machine?: string
 }
 
 const ERREURS = {
@@ -146,6 +165,8 @@ export class ServiceClaude {
           if (idValide(o.id) && Array.isArray(o.messages)) {
             // Une réponse coupée par la fermeture de Cartable n'est plus « en cours ».
             for (const msg of o.messages) if (msg.etat === 'en_cours') msg.etat = 'arrete'
+            // Avant la 1.1, rien n'était synchronisé : la session est forcément d'ici.
+            o.machine ??= this.d.machine
             m.set(o.id, o)
           }
         } catch {
@@ -170,8 +191,9 @@ export class ServiceClaude {
   }
 
   private publique(c: Stockee): Conversation {
-    const { session: _session, ...reste } = c
+    const { session: _session, machine: _machine, ...reste } = c
     void _session
+    void _machine
     return reste
   }
 
@@ -253,6 +275,7 @@ export class ServiceClaude {
       const c = contenu as Stockee
       if (c?.id !== id || !Array.isArray(c.messages) || typeof c.titre !== 'string') return
       c.maj = new Date(maj).toISOString()
+      c.machine ??= 'autre PC'
       for (const m of c.messages) if (m.etat === 'en_cours') m.etat = 'arrete'
       this.charger().set(id, c)
       this.enregistrer(c)
@@ -262,7 +285,7 @@ export class ServiceClaude {
         this.ecrireTraces(traces)
       }
     }
-    this.d.surEvenement({ type: 'fin', conversation: id, message: (contenu as Stockee | null)?.messages?.at(-1) ?? ({} as MessageClaude) })
+    this.d.surEvenement({ type: 'synchro', conversation: id })
   }
 
   // ---------- Pièces jointes ----------
@@ -329,7 +352,10 @@ export class ServiceClaude {
     c.maj = date
     this.enregistrer(c)
 
+    // Session née sur l'autre PC (conversation synchronisée) : on redonne les échanges au lieu de --resume.
+    const reprise = Boolean(c.session && idValide(c.session) && c.machine === this.d.machine)
     const invite = [
+      ...(reprise ? [] : rappelEchanges(c.messages.slice(0, -2))),
       ...(mode === null ? [] : [CONSIGNES_MODE[modeValide(mode)], '']),
       question || 'Explique-moi ce que contient la pièce jointe.',
       ...(jointes.chemins.length ? ['', 'Pièces jointes (lis-les avec l’outil Read) :', ...jointes.chemins.map((p) => `- ${p}`)] : [])
@@ -344,7 +370,7 @@ export class ServiceClaude {
       '--permission-mode', 'dontAsk',
       '--strict-mcp-config',
       '--append-system-prompt', CONSIGNE_PROFESSEUR,
-      ...(c.session && idValide(c.session) ? ['--resume', c.session] : [])
+      ...(reprise ? ['--resume', c.session as string] : [])
     ]
 
     let proc: Processus
@@ -394,6 +420,7 @@ export class ServiceClaude {
       if (!lu || fini) return
       if (lu.type === 'session') {
         c.session = lu.id
+        c.machine = this.d.machine
       } else if (lu.type === 'bloc') {
         if (reponse.texte && !reponse.texte.endsWith('\n\n')) {
           reponse.texte += '\n\n'
@@ -406,10 +433,16 @@ export class ServiceClaude {
         reponse.outils.push(lu.outil)
         this.d.surEvenement({ type: 'outil', conversation: c.id, message: reponse.id, outil: lu.outil })
       } else if (lu.type === 'fin') {
-        if (lu.session) c.session = lu.session
+        if (lu.session) {
+          c.session = lu.session
+          c.machine = this.d.machine
+        }
         terminer(null, lu.texte)
       } else if (lu.type === 'erreur') {
-        if (lu.session) c.session = lu.session
+        if (lu.session) {
+          c.session = lu.session
+          c.machine = this.d.machine
+        }
         terminer(lu.erreur)
       }
     })

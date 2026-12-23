@@ -228,7 +228,7 @@ export default function LecteurPdf({ vue, pdf, mode, replie, pleinEcran }: Props
     setOngletIA(false)
     lire()
     const fin = window.cartable.claude.surEvenement((e) => {
-      if (e.type === 'fin' || e.type === 'debut') lire()
+      if (e.type === 'fin' || e.type === 'debut' || e.type === 'synchro') lire()
     })
     return () => {
       annule = true
