@@ -1,6 +1,6 @@
 /**
  * Réponses d'exemple d'École Directe (champ `data`), écrites à la main pour les tests : élève, professeurs et
- * établissement fictifs, aucune donnée réelle. Formes tirées des types de @blockshub/blocksdirecte 0.0.9-alpha.
+ * établissement fictifs, aucune donnée réelle. Formes des réponses de l’API École Directe (relevées avec l’ancienne bibliothèque, vérifiées sur un vrai compte).
  */
 
 export const COMPTE_ELEVE = {

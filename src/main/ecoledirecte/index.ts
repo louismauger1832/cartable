@@ -1,15 +1,15 @@
-import { app, BrowserWindow, ipcMain } from 'electron'
+import { app, BrowserWindow, ipcMain, net } from 'electron'
 import { CANAUX_ED as C, type EtatED } from '../../shared/ecoledirecte'
 import { ajouterActualites, retirerActualites } from '../actualites'
 import { signalerCode } from '../codes'
 import { expediteurValide } from '../ipc'
-import { creerClientBlocks } from './client'
+import { creerClientMaison } from './client'
 import { ServiceED } from './service'
 
 /**
  * École Directe (jalon J6), branchement Electron du service (service.ts). Chaque canal de `CANAUX_ED` est validé par
- * `expediteurValide` (fenêtre principale et fenêtres outils, pas les fenêtres de capture). Un seul client
- * @blockshub/blocksdirecte pour toute l'appli, créé à la première requête (client.ts). Identifiants, jeton et clés de
+ * `expediteurValide` (fenêtre principale et fenêtres outils, pas les fenêtres de capture). Un seul client École
+ * Directe maison pour toute l'appli, créé à la première requête (client.ts). Identifiants, jeton et clés de
  * double authentification ne quittent jamais ce processus ; les changements d'état vont à toutes les fenêtres.
  * Aucun minuteur : rien n'est lu sans une demande (fenêtre École Directe, « Actualiser », Agenda).
  */
@@ -33,7 +33,8 @@ export function demarrerEcoleDirecte(principale: BrowserWindow): void {
   if (service) return
   const s = new ServiceED({
     dossier: app.getPath('userData'),
-    client: creerClientBlocks,
+    // Client maison, pile réseau de Chromium (proxy système respecté).
+    client: () => creerClientMaison((url, init) => net.fetch(url, init)),
     journal: (code, message) => {
       signalerCode(code, message)
     },

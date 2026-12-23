@@ -1,7 +1,6 @@
 /**
  * École Directe (jalon J6) : contrat figé par l'engineer, LECTURE SEULE pour les travailleurs.
- * Toute requête part du processus principal (src/main/ecoledirecte/, bibliothèque @blockshub/blocksdirecte enfermée
- * dans ce module). Identifiant, mot de passe, jeton et clés de double authentification ne reviennent JAMAIS au rendu.
+ * Toute requête part du processus principal (src/main/ecoledirecte/, client maison, client.ts). Identifiant, mot de passe, jeton et clés de double authentification ne reviennent JAMAIS au rendu.
  * Dates : chaînes ISO 8601 (« 2026-12-21T08:00:00 » en heure locale pour l'emploi du temps, « 2026-12-21 » pour un jour).
  */
 

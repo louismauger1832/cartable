@@ -1,21 +1,21 @@
 /**
- * École Directe (J6) : seul fichier qui touche à @blockshub/blocksdirecte (0.0.9-alpha). Il présente au service
- * (service.ts) une interface `ClientED` minimale, et traduit les erreurs de la bibliothèque en `ErreurClientED` typées.
+ * École Directe : client maison (remplace @blockshub/blocksdirecte, 23/12/2026). Il présente au service (service.ts)
+ * l'interface `ClientED` minimale et traduit chaque réponse en `ErreurClientED` typée.
  *
- * Précautions (relecture de la bibliothèque, 20/12/2026) :
- * - un seul `Client` pour toute l'appli (chaque client crée un `setInterval`) : créé à la première requête, gardé ensuite ;
- *   « Déconnecter » vide ses identifiants en mémoire sans en recréer un ;
- * - la bibliothèque écrit `console.log(message)` dans `refreshToken` : Cartable ne l'appelle pas (reconnexion par une
- *   nouvelle connexion avec les identifiants chiffrés), et chaque appel est de toute façon fait console muette ;
- * - pas de délai dans la bibliothèque : chaque appel est borné ici (`DELAI_MS`) ;
- * - elle utilise le `fetch` global de Node (pas `net.fetch`) : le proxy système n'est pas respecté (risque noté pour
- *   le réseau du lycée) ;
- * - les messages d'erreur HTTP de la bibliothèque recopient le corps de la réponse : jamais journalisés tels quels.
+ * Protocole (API mobile d'École Directe, celle qu'utilisait la bibliothèque et qui marche avec le compte de Louis) :
+ * - POST `https://api.ecoledirecte.com/v3/…?v=<version>`, corps `data=<JSON>` ;
+ * - réponse JSON `{ code, token, message, data }` ; 200 réussite, 250 question de sécurité exigée (jeton dans l'en-tête
+ *   `2fa-token`), 505 identifiants ou réponse refusés, 520 / 525 jeton invalide ou expiré ;
+ * - le jeton est renouvelé à chaque réponse (`token` ou en-tête `x-token`) : on garde toujours le dernier.
+ * Choix : `net.fetch` d'Electron (pile réseau de Chromium, proxy système du lycée respecté) ; chaque requête bornée à
+ * `DELAI_MS` ; aucun minuteur, aucune console ; jamais de corps de réponse ni de secret dans un message d'erreur.
  */
-import { Client, type Credential } from '@blockshub/blocksdirecte'
 import type { QuestionDoubleAuth } from '../../shared/ecoledirecte'
 
 export const DELAI_MS = 20_000
+export const BASE = 'https://api.ecoledirecte.com'
+export const VERSION_API = '8.0.0'
+const AGENT = `Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148 EDMOBILE v${VERSION_API}`
 
 export type TypeErreurClient =
   /** Double authentification exigée : `jeton` sert à lire la question puis à y répondre. */
@@ -68,131 +68,33 @@ export interface ClientED {
   notes(): Promise<unknown>
   edt(debut: Date, fin: Date): Promise<unknown>
   vieScolaire(): Promise<unknown>
-  /** Oublie jeton et comptes en mémoire. */
+  /** Oublie jeton et compte en mémoire. */
   oublier(): void
-}
-
-// ---------- Correctif de la bibliothèque ----------
-
-interface ModuleBrut {
-  moduleName?: string
-  credentials: { accounts: Array<{ modules?: Array<{ code?: unknown }> }>; selectedAccounts: number }
-  checkSelectedAccount(): void
-  getSelectedAccount(): unknown
-}
-
-/**
- * @blockshub/blocksdirecte 0.0.9-alpha : `getSelectedAccount` appelle `isModuleAvailableForSelectedAccount`, qui rappelle
- * `getSelectedAccount` : récursion sans fin (RangeError) avant toute requête, pour notes, emploi du temps et vie
- * scolaire. On remplace la méthode, sur nos trois modules seulement, par la même vérification sans boucle.
- */
-export function reparerModules<C extends object>(client: C): C {
-  const modules = client as unknown as Record<string, unknown>
-  for (const nom of ['marks', 'timetable', 'schoollife']) {
-    const m = modules[nom] as ModuleBrut | undefined
-    if (!m || typeof m.checkSelectedAccount !== 'function') continue
-    m.getSelectedAccount = function (this: ModuleBrut) {
-      this.checkSelectedAccount()
-      const compte = this.credentials.accounts[this.credentials.selectedAccounts]
-      const liste = compte?.modules
-      if (this.moduleName && Array.isArray(liste) && !liste.some((x) => x?.code === this.moduleName)) {
-        const e = new Error(`module ${this.moduleName} absent`)
-        e.name = 'UnsupportedModule'
-        throw e
-      }
-      return compte
-    }
-  }
-  return client
 }
 
 // ---------- Traduction des erreurs ----------
 
-/** Erreur de la bibliothèque (ou du réseau) → erreur typée, sans recopier son message (peut contenir la réponse). */
+/** Erreur quelconque → erreur typée, sans recopier son message (peut contenir la réponse). */
 export function classerErreur(e: unknown): ErreurClientED {
   if (e instanceof ErreurClientED) return e
-  const err = e as { name?: unknown; message?: unknown; token?: unknown; cause?: unknown } | null
+  const err = e as { name?: unknown; message?: unknown } | null
   const nom = typeof err?.name === 'string' ? err.name : ''
   const message = typeof err?.message === 'string' ? err.message : ''
-  switch (nom) {
-    case 'Require2FA':
-      return new ErreurClientED('double_auth', 'double authentification exigée', typeof err?.token === 'string' && err.token ? err.token : null)
-    case 'InvalidCredentials':
-      // Levée aussi par la bibliothèque quand aucun jeton n'est en mémoire (« No token found… »).
-      return /no token/i.test(message) ? new ErreurClientED('session', 'aucune session') : new ErreurClientED('identifiants', 'identifiants refusés')
-    case 'BadAnswer2FA':
-      return new ErreurClientED('reponse', 'réponse de sécurité refusée')
-    case 'Invalid2FAKey':
-      return new ErreurClientED('jeton2fa', 'jeton de double authentification invalide')
-    case 'InvalidAccountSelected':
-      return new ErreurClientED('session', 'aucun compte sélectionné')
-    case 'UnsupportedModule':
-      return new ErreurClientED('module', 'rubrique non ouverte')
-    case 'TimeoutError':
-    case 'AbortError':
-      return new ErreurClientED('delai', 'délai dépassé')
-  }
-  // fetch de Node : « TypeError: fetch failed » (cause : ECONNREFUSED, ENOTFOUND, certificat…).
-  if (nom === 'TypeError' && /fetch failed|network/i.test(message)) return new ErreurClientED('reseau', 'réseau injoignable')
-  const statut = /^(\d{3}):/.exec(message)
-  if (statut) {
-    const n = Number(statut[1])
-    // 403 / 407 : souvent un proxy ou un pare-feu (réseau du lycée) qui répond à la place d'École Directe.
-    return new ErreurClientED(n === 407 || n === 403 || n >= 500 ? 'reseau' : 'illisible', `réponse HTTP ${n}`)
-  }
-  // Seulement le type d'erreur (SyntaxError, TypeError…) : jamais le message, qui peut contenir la réponse.
+  if (nom === 'TimeoutError' || nom === 'AbortError') return new ErreurClientED('delai', 'délai dépassé')
+  if (nom === 'TypeError' && /fetch failed|network|ERR_/i.test(message)) return new ErreurClientED('reseau', 'réseau injoignable')
+  if (/net::ERR_|ECONN|ENOTFOUND|EAI_AGAIN|ETIMEDOUT/i.test(message)) return new ErreurClientED('reseau', 'réseau injoignable')
   return new ErreurClientED('illisible', `réponse inattendue (${nom || typeof e})`)
 }
 
-/**
- * Erreur levée pendant la connexion : un code de refus inconnu sans `data` (compte bloqué, maintenance…) fait lire
- * `data.accounts` sur undefined à la bibliothèque, d'où un TypeError qui n'est pas réseau → refus (CAR-618).
- */
-export function erreurConnexion(e: unknown): unknown {
-  if (e instanceof TypeError && !/fetch failed|network/i.test(e.message)) return new ErreurClientED('refus', 'connexion sans données')
-  return e
-}
-
-// ---------- Appel borné, console muette ----------
-
-let muettes = 0
-let consoleAvant: { log: typeof console.log; info: typeof console.info; debug: typeof console.debug } | null = null
-
-/** Exécute `f` console muette (log/info/debug), borné à `delaiMs` ; erreurs traduites en `ErreurClientED`. */
-export async function appelBorne<T>(f: () => Promise<T>, delaiMs = DELAI_MS): Promise<T> {
-  if (muettes++ === 0) {
-    consoleAvant = { log: console.log, info: console.info, debug: console.debug }
-    const rien = (): void => undefined
-    console.log = rien
-    console.info = rien
-    console.debug = rien
-  }
-  let minuteur: ReturnType<typeof setTimeout> | undefined
-  try {
-    const delai = new Promise<never>((_, refuser) => {
-      minuteur = setTimeout(() => refuser(new ErreurClientED('delai', 'délai dépassé')), delaiMs)
-    })
-    return await Promise.race([f(), delai])
-  } catch (e) {
-    throw classerErreur(e)
-  } finally {
-    clearTimeout(minuteur)
-    if (--muettes === 0 && consoleAvant) {
-      console.log = consoleAvant.log
-      console.info = consoleAvant.info
-      console.debug = consoleAvant.debug
-      consoleAvant = null
-    }
-  }
-}
-
-// ---------- Client réel ----------
+// ---------- Comptes ----------
 
 interface CompteBrut {
+  id?: unknown
   typeCompte?: unknown
   prenom?: unknown
   nom?: unknown
   nomEtablissement?: unknown
+  modules?: unknown
   profile?: { classe?: { libelle?: unknown }; nomEtablissement?: unknown }
 }
 
@@ -214,50 +116,141 @@ export function compteDe(brut: unknown): CompteConnecte {
   }
 }
 
-/** Client BlocksDirecte unique de l'appli (créé à la première requête). */
-export function creerClientBlocks(): ClientED {
-  const identifiants: Credential = { accounts: [], selectedAccounts: -1 }
-  let client: Client | null = null
-  const c = (): Client => (client ??= reparerModules(new Client(identifiants)))
+/** La rubrique est-elle ouverte pour ce compte ? Liste absente : on essaie (École Directe dira non s'il le faut). */
+export function moduleOuvert(compte: unknown, code: string): boolean {
+  const modules = (compte as CompteBrut | null)?.modules
+  if (!Array.isArray(modules)) return true
+  const m = modules.find((x) => (x as { code?: unknown } | null)?.code === code) as { enable?: unknown } | undefined
+  return Boolean(m) && m?.enable !== false
+}
+
+const deBase64 = (v: unknown): string | null => {
+  const s = texte(v)
+  if (!s) return null
+  if (s.length % 4 !== 0 || !/^[A-Za-z0-9+/]+={0,2}$/.test(s)) return s
+  const t = Buffer.from(s, 'base64').toString('utf8')
+  return t.includes('\uFFFD') ? s : t
+}
+
+/** « AAAA-MM-JJ » en heure locale. */
+export function jourApi(d: Date): string {
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+}
+
+// ---------- Client ----------
+
+export type Recuperateur = (url: string, init: RequestInit) => Promise<Response>
+
+interface Reponse {
+  code: number
+  token: string | null
+  data: unknown
+  entetes: Headers
+}
+
+/** Client École Directe unique de l'appli. `recuperer` : net.fetch en vrai, faux dans les tests. */
+export function creerClientMaison(recuperer: Recuperateur, delaiMs = DELAI_MS): ClientED {
+  let jeton: string | null = null
+  let compte: CompteBrut | null = null
+
+  async function poster(chemin: string, corps: Record<string, unknown>, entetes: Record<string, string> = {}): Promise<Reponse> {
+    const url = `${BASE}${chemin}${chemin.includes('?') ? '&' : '?'}v=${VERSION_API}`
+    const propre = Object.fromEntries(Object.entries(corps).filter(([, v]) => v !== undefined))
+    let r: Response
+    try {
+      r = await recuperer(url, {
+        method: 'POST',
+        body: `data=${encodeURIComponent(JSON.stringify(propre))}`,
+        headers: { 'Content-Type': 'application/x-www-form-urlencoded', 'User-Agent': AGENT, Accept: 'application/json', ...entetes },
+        redirect: 'manual',
+        signal: AbortSignal.timeout(delaiMs)
+      })
+    } catch (e) {
+      throw classerErreur(e)
+    }
+    if (!r.ok) {
+      // 403 / 407 / 5xx : souvent un proxy ou un pare-feu (réseau du lycée) qui répond à la place d'École Directe.
+      throw new ErreurClientED(r.status === 403 || r.status === 407 || r.status >= 500 ? 'reseau' : 'illisible', `réponse HTTP ${r.status}`)
+    }
+    let o: { code?: unknown; token?: unknown; data?: unknown }
+    try {
+      o = (await r.json()) as typeof o
+    } catch (e) {
+      throw e instanceof Error && e.name === 'TimeoutError' ? classerErreur(e) : new ErreurClientED('illisible', 'réponse non JSON')
+    }
+    const code = typeof o?.code === 'number' ? o.code : Number(o?.code)
+    const nouveau = texte(o?.token) ?? texte(r.headers.get('x-token'))
+    return { code, token: nouveau, data: o?.data, entetes: r.headers }
+  }
+
+  /** Lecture d'une rubrique, avec le jeton courant (renouvelé par la réponse). */
+  async function lire(module: string, chemin: (id: string) => string, corps: Record<string, unknown>): Promise<unknown> {
+    if (!jeton || !compte) throw new ErreurClientED('session', 'aucune session')
+    if (!moduleOuvert(compte, module)) throw new ErreurClientED('module', 'rubrique non ouverte')
+    const id = String(compte.id ?? '')
+    if (!/^\d+$/.test(id)) throw new ErreurClientED('session', 'compte sans identifiant')
+    const r = await poster(chemin(id), corps, { 'X-Token': jeton })
+    if (r.token) jeton = r.token
+    if (r.code === 520 || r.code === 525) {
+      jeton = null
+      throw new ErreurClientED('session', `jeton expiré (${r.code})`)
+    }
+    if (r.code !== 200) throw new ErreurClientED('illisible', `code École Directe ${Number.isFinite(r.code) ? r.code : '?'}`)
+    return r.data
+  }
 
   return {
     async connexion(identifiant, motDePasse, cles, uuid) {
-      const r = await appelBorne(() =>
-        c()
-          .auth.loginUsername(identifiant, motDePasse, cles?.cn, cles?.cv, true, uuid)
-          .catch((e: unknown) => {
-            throw erreurConnexion(e)
-          })
-      )
-      const comptes = (r as { accounts?: unknown } | null)?.accounts
-      if (!Array.isArray(comptes) || comptes.length === 0 || typeof (r as { token?: unknown }).token !== 'string' || !(r as { token: string }).token) {
-        identifiants.token = undefined
-        throw new ErreurClientED('refus', 'connexion sans session')
-      }
+      jeton = null
+      compte = null
+      const r = await poster('/v3/login.awp', {
+        isReLogin: false,
+        identifiant,
+        motdepasse: motDePasse,
+        cn: cles?.cn,
+        cv: cles?.cv,
+        sesouvenirdemoi: true,
+        uuid
+      })
+      if (r.code === 250) throw new ErreurClientED('double_auth', 'double authentification exigée', texte(r.entetes.get('2fa-token')) ?? r.token)
+      if (r.code === 505) throw new ErreurClientED('identifiants', 'identifiants refusés')
+      const comptes = (r.data as { accounts?: unknown } | null)?.accounts
+      if (r.code !== 200 || !r.token || !Array.isArray(comptes) || comptes.length === 0) throw new ErreurClientED('refus', `connexion sans session (code ${Number.isFinite(r.code) ? r.code : '?'})`)
       const i = indexCompteEleve(comptes)
       if (i < 0) throw new ErreurClientED('compte', 'aucun compte élève')
-      c().auth.setAccount(i)
-      return compteDe(comptes[i])
+      jeton = r.token
+      compte = comptes[i] as CompteBrut
+      return compteDe(compte)
     },
-    async question(jeton) {
-      const q = await appelBorne(() => c().auth.get2FAQuestion(jeton))
-      const question = texte(q?.question)
-      const propositions = Array.isArray(q?.propositions) ? q.propositions.filter((p): p is string => typeof p === 'string' && p.trim() !== '') : []
-      if (!question || propositions.length === 0) throw new ErreurClientED('illisible', 'question de sécurité illisible')
+
+    async question(jeton2fa) {
+      const r = await poster('/v3/connexion/doubleauth.awp?verbe=get', {}, { '2fa-token': jeton2fa })
+      if (r.code === 520 || r.code === 525) throw new ErreurClientED('jeton2fa', 'jeton de double authentification invalide')
+      const d = (r.data ?? {}) as { question?: unknown; propositions?: unknown }
+      const question = deBase64(d.question)
+      const propositions = Array.isArray(d.propositions) ? d.propositions.map(deBase64).filter((p): p is string => Boolean(p)) : []
+      if (r.code !== 200 || !question || propositions.length === 0) throw new ErreurClientED('illisible', 'question de sécurité illisible')
       return { question, propositions }
     },
-    async repondre(reponse, jeton) {
-      const r = await appelBorne(() => c().auth.send2FAQuestion(reponse, jeton))
-      if (typeof r?.cn !== 'string' || typeof r?.cv !== 'string' || !r.cn || !r.cv) throw new ErreurClientED('illisible', 'clés de double authentification absentes')
-      return { cn: r.cn, cv: r.cv }
+
+    async repondre(reponse, jeton2fa) {
+      const r = await poster('/v3/connexion/doubleauth.awp?verbe=post', { choix: Buffer.from(reponse, 'utf8').toString('base64') }, { '2fa-token': jeton2fa })
+      if (r.code === 505) throw new ErreurClientED('reponse', 'réponse de sécurité refusée')
+      if (r.code === 520 || r.code === 525) throw new ErreurClientED('jeton2fa', 'jeton de double authentification invalide')
+      const d = (r.data ?? {}) as { cn?: unknown; cv?: unknown }
+      const cn = texte(d.cn)
+      const cv = texte(d.cv)
+      if (r.code !== 200 || !cn || !cv) throw new ErreurClientED('illisible', 'clés de double authentification absentes')
+      return { cn, cv }
     },
-    notes: () => appelBorne(() => c().marks.getMark()),
-    edt: (debut, fin) => appelBorne(() => c().timetable.getTimetableBetweenDates(debut, fin)),
-    vieScolaire: () => appelBorne(() => c().schoollife.getSchoolLife()),
+
+    notes: () => lire('NOTES', (id) => `/v3/eleves/${id}/notes.awp?verbe=get`, { anneeScolaire: '' }),
+    edt: (debut, fin) => lire('EDT', (id) => `/v3/E/${id}/emploidutemps.awp?verbe=get`, { dateDebut: jourApi(debut), dateFin: jourApi(fin), avecTrous: false }),
+    vieScolaire: () => lire('VIE_SCOLAIRE', (id) => `/v3/eleves/${id}/viescolaire.awp?verbe=get`, {}),
+
     oublier() {
-      identifiants.token = undefined
-      identifiants.accounts = []
-      identifiants.selectedAccounts = -1
+      jeton = null
+      compte = null
     }
   }
 }
