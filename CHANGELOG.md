@@ -2,6 +2,30 @@
 
 Toutes les versions de Cartable, de la plus récente à la plus ancienne.
 
+## 1.1.0 · 23/12/2026
+
+### Claude, vrai professeur
+
+- **Un seul menu, trois façons d'aider** : « Explique sans résoudre », « Résous », « Crée des exercices similaires ».
+  Dans un PDF, trace une zone (bouton ✦) et choisis juste après.
+- **Sur le PDF entier** (bouton ✦) : fiche de révision, quiz cliquable et plan de révision, à enregistrer en PDF avec
+  « Exporter en PDF ».
+- **Visualiseur IA** : un onglet en haut du lecteur PDF montre toutes les zones dont Claude a parlé.
+- **Calculatrice** : menu « Claude » sous les fonctions et les suites.
+- Les réponses affichent mieux les sous-listes, et les corrigés cachés se déplient d'un clic.
+
+### Recherche globale
+
+- **Ctrl K** depuis n'importe quelle page : cours, Drive, Gmail, Cloud et conversations Claude dans un seul champ.
+
+### Entre tes PC
+
+- Les **surlignages** de tes PDF et tes **conversations Claude** te suivent d'un PC à l'autre par ton Nextcloud.
+
+### École Directe
+
+- Cartable parle maintenant directement à École Directe, sans bibliothèque extérieure, et respecte le proxy du lycée.
+
 ## 1.0.0 · 22/12/2026
 
 Cartable est complet : Cours (Classroom et lecteur PDF), Gmail, Drive, Agenda, Cloud (Nextcloud), calculatrice

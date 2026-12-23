@@ -26,6 +26,14 @@ function collections(): Collection[] {
  * Surlignages et conversations : un fichier brouillé par élément, daté comme l'élément (voir elements.ts). On ne lit
  * que ce qui est plus récent là-bas, on n'envoie que ce qui est plus récent ici.
  */
+/** Empreinte des dates locales : change dès qu'un surlignage ou une conversation est ajouté, modifié ou supprimé. */
+async function signatureElements(): Promise<string> {
+  const parts: string[] = []
+  for (const c of collections()) for (const e of await c.lister()) parts.push(`${c.nom}-${e.id}:${e.maj}`)
+  return parts.sort().join(' ')
+}
+let signatureSynchro = ''
+
 async function synchroniserElements(client: ClientNextcloud): Promise<void> {
   const compte = client.compte
   let distants: { nom: string; collection: string; id: string; maj: number }[] = []
@@ -167,7 +175,9 @@ async function cycle(): Promise<void> {
       await client.envoyer(FICHIER, octets, infos?.etag ? { type: 'remplacer', etag: infos.etag } : { type: 'nouveau' }, Math.floor(Date.now() / 1000))
       log.info(`Synchro : envoyé (${Object.keys(d.envoyer).join(', ')})`)
     }
+    const avant = await signatureElements()
     await synchroniserElements(client)
+    signatureSynchro = avant
     derniereErreur = ''
   } catch (e) {
     const texte = e instanceof Error ? `${e.name}: ${(e as { code?: string }).code ?? ''}` : 'inconnue'
@@ -193,6 +203,7 @@ export function demarrerSynchro(): void {
     const valeurs = Object.fromEntries(Object.entries(src).map(([n, s]) => [n, s.lire() ?? null]))
     const n = noterLocaux(l, valeurs, Date.now())
     if (Object.keys(n).some((k) => n[k].empreinte !== l[k]?.empreinte)) void cycle()
+    else void signatureElements().then((s) => (s !== signatureSynchro ? cycle() : undefined)).catch(() => undefined)
   }, VERIF_LOCALE_MS)
   nextcloudPourSynchro()?.surChangement((etat) => {
     if (etat.phase === 'connecte') void cycle()
