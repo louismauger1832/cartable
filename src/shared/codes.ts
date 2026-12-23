@@ -176,6 +176,7 @@ const FICHES = {
   'CAR-804': f('erreur', 'Claude n’a pas pu répondre', 'La commande claude s’est arrêtée sur une erreur.', 'Réessaie ; si ça continue, regarde le journal de Cartable.'),
   'CAR-805': f('info', 'Réponse arrêtée', 'Tu as arrêté la réponse de Claude.', 'Rien à faire.'),
   'CAR-806': f('erreur', 'Pièce jointe refusée', 'Une image ou un fichier joint est trop gros, introuvable ou illisible.', 'Joins un fichier de moins de 30 Mo, ou une zone plus petite.'),
+  'CAR-808': f('erreur', 'Export PDF impossible', 'Le PDF n’a pas pu être écrit dans Documents\\Cartable Claude\\exports.', 'Vérifie la place libre sur le disque, puis réessaie.'),
   'CAR-807': f('avertissement', 'Conversation non enregistrée', 'La conversation n’a pas pu être écrite sur ce PC.', 'Vérifie la place libre sur le disque.'),
   'CAR-700': f('erreur', 'PDF illisible', 'Ce fichier PDF n’a pas pu être ouvert.', 'Ouvre-le dans le navigateur, ou télécharge-le de nouveau.'),
   'CAR-701': f('info', 'PDF protégé', 'Ce PDF est protégé par un mot de passe : Cartable ne l’ouvre pas.', 'Ouvre-le dans un autre lecteur.'),

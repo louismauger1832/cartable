@@ -1,5 +1,6 @@
 import { memo, type ReactNode } from 'react'
 import katex from 'katex'
+import { Quiz } from './Quiz'
 
 /**
  * Markdown des réponses de Claude (J7), rendu en éléments React : aucun HTML de la réponse n'est injecté (elle peut
@@ -65,6 +66,10 @@ export function blocs(texte: string): ReactNode[] {
       i++
       while (i < lignes.length && !/^\s*```/.test(lignes[i])) contenu.push(lignes[i++])
       i++
+      if (barrieres[1] === 'quiz') {
+        sortie.push(<Quiz key={cle()} source={contenu.join('\n')} />)
+        continue
+      }
       sortie.push(
         <pre key={cle()} className="cl-code" data-langue={barrieres[1] || undefined}>
           <code>{contenu.join('\n')}</code>

@@ -24,9 +24,13 @@ import type { PdfOuvert, Surlignage, VueGoogle } from '../../../../shared/google
 import type { ModeLecteur } from './disposition'
 import { changerMode, changerPleinEcran, fermerPdf } from './magasin'
 import { MoteurPdf, type MemoireLecteur } from './moteur'
-import { chargerDocument } from './pdfjs'
 import { Miniatures } from './Miniatures'
 import { SelecteurZone } from './selectionZone'
+import { chargerDocument } from './pdfjs'
+import { ACTIONS_DOCUMENT, MODES_CLAUDE, type ActionDocument, type ModeClaude } from '../../../../shared/claude'
+import type { Rect } from './captureZone'
+import { VisualiseurIA } from './VisualiseurIA'
+import type { ZoneExpliquee } from '../../../../shared/claude'
 import { capturerZone } from './capture'
 import { CodeErreur } from '../CodeErreur'
 
@@ -94,7 +98,14 @@ export default function LecteurPdf({ vue, pdf, mode, replie, pleinEcran }: Props
   const [resultats, setResultats] = useState({ total: 0, actif: -1, enCours: false, requete: '' })
   const [selection, setSelection] = useState({ surligner: false, retirer: false })
   /** Capture de zone (P1) : outil actif (tracé), rendu en cours, message bref après un échec. */
-  const [capture, setCapture] = useState<'inactive' | 'trace' | 'rendu'>('inactive')
+  const [capture, setCapture] = useState<'inactive' | 'trace' | 'choix' | 'rendu'>('inactive')
+  /** Zone tracée pour Claude, en attente du choix du mode (menu affiché près du relâchement de la souris). */
+  const zoneAttente = useRef<{ page: number; zone: Rect; x: number; y: number } | null>(null)
+  const dernierPointeur = useRef({ x: 0, y: 0 })
+  const [menuClaude, setMenuClaude] = useState(false)
+  /** Onglet du haut : le document, ou le Visualiseur IA (zones dont Claude a parlé). */
+  const [ongletIA, setOngletIA] = useState(false)
+  const [zonesIA, setZonesIA] = useState<ZoneExpliquee[] | null>(null)
   const [messageCapture, setMessageCapture] = useState<string | null>(null)
   /** Où part la zone tracée : sa fenêtre flottante, ou Claude qui l'explique (J7). */
   const [cible, setCible] = useState<'fenetre' | 'claude'>('fenetre')
@@ -165,6 +176,11 @@ export default function LecteurPdf({ vue, pdf, mode, replie, pleinEcran }: Props
       moteur,
       surAnnuler: () => setCapture('inactive'),
       surZone: (page, zone) => {
+        if (cible === 'claude') {
+          zoneAttente.current = { page, zone, ...dernierPointeur.current }
+          setCapture('choix')
+          return
+        }
         setCapture('rendu')
         const c = conteneur.current
         const r = c?.getBoundingClientRect()
@@ -186,16 +202,84 @@ export default function LecteurPdf({ vue, pdf, mode, replie, pleinEcran }: Props
           })
       }
     })
+    // Position du relâchement (phase de capture : avant le sélecteur) pour placer le menu des modes.
+    const noter = (e: PointerEvent): void => {
+      dernierPointeur.current = { x: e.clientX, y: e.clientY }
+    }
+    window.addEventListener('pointerup', noter, true)
     selecteur.demarrer()
-    return () => selecteur.arreter()
+    return () => {
+      window.removeEventListener('pointerup', noter, true)
+      selecteur.arreter()
+    }
   }, [capture, moteur, pdf.nom, pdf.cle, cible])
 
   useEffect(() => () => window.clearTimeout(minuterieMessage.current), [])
+
+  // Zones du Visualiseur IA : lues à l'ouverture du PDF et à chaque fin de réponse de Claude (aucun minuteur).
+  useEffect(() => {
+    let annule = false
+    const lire = (): void => {
+      void window.cartable.claude.zones(pdf.cle).then((z) => {
+        if (!annule) setZonesIA(z ?? [])
+      })
+    }
+    setZonesIA(null)
+    setOngletIA(false)
+    lire()
+    const fin = window.cartable.claude.surEvenement((e) => {
+      if (e.type === 'fin' || e.type === 'debut') lire()
+    })
+    return () => {
+      annule = true
+      fin()
+    }
+  }, [pdf.cle])
 
   const montrerMessageCapture = (message: string): void => {
     setMessageCapture(message)
     window.clearTimeout(minuterieMessage.current)
     minuterieMessage.current = window.setTimeout(() => setMessageCapture(null), 5000)
+  }
+
+  /** Mode choisi après le tracé : la zone part vers Claude. */
+  const choisirMode = (mode: ModeClaude): void => {
+    const z = zoneAttente.current
+    zoneAttente.current = null
+    if (!z || !moteur) return setCapture('inactive')
+    setCapture('rendu')
+    const r = conteneur.current?.getBoundingClientRect()
+    capturerZone({
+      moteur,
+      page: z.page,
+      zone: z.zone,
+      nomPdf: pdf.nom,
+      google: !pdf.cle.startsWith('nextcloud:'),
+      lecteur: r ? { x: r.left, y: r.top, width: r.width, height: r.height } : { x: 0, y: 0, width: 0, height: 0 },
+      vers: 'claude',
+      mode,
+      cle: pdf.cle
+    })
+      .then((message) => {
+        if (message) montrerMessageCapture(message)
+      })
+      .finally(() => {
+        setCapture('inactive')
+        conteneur.current?.focus({ preventScroll: true })
+      })
+  }
+
+  /** PDF entier vers Claude : fiche, quiz ou plan de révision. */
+  const analyserPdf = async (action: ActionDocument): Promise<void> => {
+    setMenuClaude(false)
+    try {
+      const doc = await chargerDocument(pdf.id)
+      const octets = await doc.getData()
+      const r = await window.cartable.claude.analyserPdf(octets, { document: pdf.nom }, action)
+      if (!r.ok) montrerMessageCapture(r.erreur.titre)
+    } catch {
+      montrerMessageCapture('Envoi à Claude impossible : réessaie.')
+    }
   }
 
   const basculerCapture = (vers: 'fenetre' | 'claude' = 'fenetre'): void => {
@@ -265,8 +349,9 @@ export default function LecteurPdf({ vue, pdf, mode, replie, pleinEcran }: Props
     } else if (ctrl && e.shiftKey && e.key.toLowerCase() === 'e') {
       e.preventDefault()
       basculerCapture('claude')
-    } else if (capture === 'trace' && e.key === 'Escape') {
+    } else if ((capture === 'trace' || capture === 'choix') && e.key === 'Escape') {
       e.preventDefault()
+      zoneAttente.current = null
       setCapture('inactive')
     } else if (ctrl && e.key.toLowerCase() === 'f') {
       e.preventDefault()
@@ -300,6 +385,14 @@ export default function LecteurPdf({ vue, pdf, mode, replie, pleinEcran }: Props
 
   return (
     <div className="pdf-lecteur" onKeyDown={surTouche}>
+      <div className="pdf-onglets" role="tablist" aria-label="Vue du PDF">
+        <button type="button" role="tab" aria-selected={!ongletIA} className={!ongletIA ? 'actif' : ''} onClick={() => setOngletIA(false)}>
+          Document
+        </button>
+        <button type="button" role="tab" aria-selected={ongletIA} className={ongletIA ? 'actif' : ''} onClick={() => setOngletIA(true)}>
+          <Sparkles size={13} strokeWidth={1.8} /> Visualiseur IA{zonesIA && zonesIA.length > 0 ? ` (${zonesIA.length})` : ''}
+        </button>
+      </div>
       <div className="pdf-outils" role="toolbar" aria-label="Lecteur PDF">
         <BoutonOutil titre={miniatures ? 'Masquer les miniatures' : 'Miniatures'} actif={miniatures} onClick={basculerMiniatures} disabled={!pret}>
           <PanelLeft size={16} strokeWidth={1.7} />
@@ -352,14 +445,39 @@ export default function LecteurPdf({ vue, pdf, mode, replie, pleinEcran }: Props
         >
           <SquareDashedMousePointer size={16} strokeWidth={1.7} />
         </BoutonOutil>
-        <BoutonOutil
-          titre={capture === 'trace' && cible === 'claude' ? 'Annuler (Échap)' : 'Expliquer une zone avec Claude (Ctrl Maj E)'}
-          actif={capture !== 'inactive' && cible === 'claude'}
-          onClick={() => basculerCapture('claude')}
-          disabled={!pret || capture === 'rendu'}
-        >
-          <Sparkles size={16} strokeWidth={1.7} />
-        </BoutonOutil>
+        <span className="pdf-claude">
+          <BoutonOutil
+            titre={capture === 'trace' && cible === 'claude' ? 'Annuler (Échap)' : 'Claude : zone, fiche, quiz, plan de révision'}
+            actif={menuClaude || (capture !== 'inactive' && cible === 'claude')}
+            onClick={() => (capture === 'trace' && cible === 'claude' ? setCapture('inactive') : setMenuClaude((v) => !v))}
+            disabled={!pret || capture === 'rendu'}
+          >
+            <Sparkles size={16} strokeWidth={1.7} />
+          </BoutonOutil>
+          {menuClaude && (
+            <>
+              <div className="pdf-menu-fond" onClick={() => setMenuClaude(false)} />
+              <div className="pdf-menu" role="menu">
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={() => {
+                    setMenuClaude(false)
+                    basculerCapture('claude')
+                  }}
+                >
+                  Expliquer une zone… <kbd>Ctrl Maj E</kbd>
+                </button>
+                <div className="pdf-menu-titre">Tout le PDF</div>
+                {ACTIONS_DOCUMENT.map((a) => (
+                  <button key={a.id} type="button" role="menuitem" onClick={() => void analyserPdf(a.id)}>
+                    {a.libelle}
+                  </button>
+                ))}
+              </div>
+            </>
+          )}
+        </span>
         <BoutonOutil titre="Rechercher (Ctrl F)" actif={recherche} onClick={() => (recherche ? fermerRecherche() : ouvrirRecherche())} disabled={!pret}>
           <Search size={16} strokeWidth={1.7} />
         </BoutonOutil>
@@ -416,6 +534,16 @@ export default function LecteurPdf({ vue, pdf, mode, replie, pleinEcran }: Props
       )}
 
       <div className="pdf-corps">
+        {ongletIA && (
+          <VisualiseurIA
+            zones={zonesIA}
+            surAller={(z) => {
+              setOngletIA(false)
+              moteur?.allerPage(Math.max(0, z.page - 1))
+              conteneur.current?.focus({ preventScroll: true })
+            }}
+          />
+        )}
         {miniatures && moteur && <Miniatures moteur={moteur} abonnerPage={abonnerPage} />}
         <div
           className={`pdf-defilement${capture === 'trace' ? ' pdf-capture-active' : ''}`}
@@ -430,6 +558,29 @@ export default function LecteurPdf({ vue, pdf, mode, replie, pleinEcran }: Props
           <div className="pdf-capture-aide" role="status">
             {cible === 'claude' ? 'Trace un rectangle : Claude va te l’expliquer' : 'Trace un rectangle sur une page'} · <kbd>Échap</kbd> pour annuler
           </div>
+        )}
+        {capture === 'choix' && (
+          <>
+            <div
+              className="pdf-menu-fond"
+              onClick={() => {
+                zoneAttente.current = null
+                setCapture('inactive')
+              }}
+            />
+            <div
+              className="pdf-menu flottant"
+              role="menu"
+              style={{ left: Math.min(dernierPointeur.current.x, window.innerWidth - 250), top: Math.min(dernierPointeur.current.y + 8, window.innerHeight - 140) }}
+            >
+              <div className="pdf-menu-titre">Que doit faire Claude ?</div>
+              {MODES_CLAUDE.map((m) => (
+                <button key={m.id} type="button" role="menuitem" onClick={() => choisirMode(m.id)}>
+                  {m.libelle}
+                </button>
+              ))}
+            </div>
+          </>
         )}
         {capture === 'rendu' && (
           <div className="pdf-capture-aide" role="status">

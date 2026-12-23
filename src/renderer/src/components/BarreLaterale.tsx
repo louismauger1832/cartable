@@ -25,7 +25,7 @@ const ONGLETS: Array<{ id: PageId; libelle: string; icone: Icone }> = [
 const OUTILS_NAV: Array<{ id: OutilId; libelle: string; icone: Icone }> = [
   { id: 'calculatrice', libelle: 'Calculatrice', icone: Calculator },
   { id: 'ecole-directe', libelle: 'École Directe', icone: School },
-  { id: 'claude-code', libelle: 'Claude Code', icone: Sparkles }
+  { id: 'claude-code', libelle: 'Claude', icone: Sparkles }
 ]
 
 // Ressorts motion : calculés sur le temps réel écoulé, ils suivent la fréquence de l'écran (240 Hz visé).

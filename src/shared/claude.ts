@@ -15,9 +15,62 @@ export const CANAUX_CLAUDE = {
   supprimer: 'claude:supprimer',
   expliquerZone: 'claude:expliquer-zone',
   seConnecter: 'claude:se-connecter',
+  analyserPdf: 'claude:analyser-pdf',
+  demander: 'claude:demander',
+  exporterPdf: 'claude:exporter-pdf',
+  zones: 'claude:zones',
+  montrer: 'claude:montrer',
   evenement: 'claude:evenement',
   changement: 'claude:changement'
 } as const
+
+/** Les trois façons d'aider (menu déroulant, jamais un bouton par mode). */
+export type ModeClaude = 'expliquer' | 'resoudre' | 'exercices'
+export const MODES_CLAUDE: readonly { id: ModeClaude; libelle: string }[] = [
+  { id: 'expliquer', libelle: 'Explique sans résoudre' },
+  { id: 'resoudre', libelle: 'Résous' },
+  { id: 'exercices', libelle: 'Crée des exercices similaires' }
+]
+
+/** Travail sur un PDF entier (jamais sur une capture). */
+export type ActionDocument = 'fiche' | 'quiz' | 'plan'
+export const ACTIONS_DOCUMENT: readonly { id: ActionDocument; libelle: string }[] = [
+  { id: 'fiche', libelle: 'Fiche de révision' },
+  { id: 'quiz', libelle: 'Quiz' },
+  { id: 'plan', libelle: 'Plan de révision' }
+]
+
+/** Rectangle d'une zone, en points de la page (échelle 1, page non tournée comme à l'écran). */
+export interface RectZone {
+  x: number
+  y: number
+  largeur: number
+  hauteur: number
+}
+
+/** Une zone dont Claude a parlé (onglet « Visualiseur IA » du lecteur PDF). */
+export interface ZoneExpliquee {
+  conversation: string
+  /** Clé du PDF (celle des surlignages) : relie la zone à son document. */
+  cle: string
+  document: string
+  /** Page, à partir de 1. */
+  page: number
+  zone: RectZone | null
+  mode: ModeClaude
+  vignette: string
+  /** Début de la réponse de Claude (aperçu), vide tant qu'il n'a pas répondu. */
+  apercu: string
+  date: string
+}
+
+/** Contexte d'une zone envoyée depuis le lecteur. */
+export interface ContexteZone {
+  document: string
+  page: number
+  cle?: string
+  zone?: RectZone
+}
 
 /** Erreur affichable ; `code` : code stable `CAR-8xx` de src/shared/codes.ts. */
 export interface ErreurClaude {
@@ -37,6 +90,8 @@ export interface EtatClaude {
   enCours: string | null
   /** La session de `claude` a expiré : Louis doit se reconnecter (`claude auth login`, tapé par lui). */
   besoinConnexion: boolean
+  /** Conversation à ouvrir dans la fenêtre Claude (demandée depuis le Visualiseur IA), sinon null. */
+  aOuvrir: string | null
 }
 
 /** Ce que Louis joint à un message : une image (zone de PDF, PNG) ou un fichier glissé (copié dans le dossier). */
@@ -76,6 +131,8 @@ export interface ResumeConversation {
 
 export interface Conversation extends ResumeConversation {
   messages: MessageClaude[]
+  /** Conversation née d'une zone de PDF (Visualiseur IA). */
+  zone?: Omit<ZoneExpliquee, 'conversation' | 'apercu' | 'date'> | null
 }
 
 /**
@@ -88,6 +145,7 @@ export type EvenementClaude =
   | { type: 'outil'; conversation: string; message: string; outil: OutilUtilise }
   | { type: 'fin'; conversation: string; message: MessageClaude }
   | { type: 'erreur'; conversation: string; message: string; erreur: ErreurClaude }
+  | { type: 'ouvrir'; conversation: string }
 
 export type Resultat = { ok: true } | { ok: false; erreur: ErreurClaude }
 
@@ -98,14 +156,24 @@ export interface ApiClaude {
   ouvrir(id: string): Promise<Conversation | null>
   nouvelle(): Promise<Conversation>
   /** Envoie un message ; la réponse arrive par `surEvenement`. */
-  envoyer(conversation: string, texte: string, pieces: PieceJointe[]): Promise<Resultat>
+  envoyer(conversation: string, texte: string, pieces: PieceJointe[], mode?: ModeClaude): Promise<Resultat>
   arreter(conversation: string): Promise<void>
   supprimer(id: string): Promise<ResumeConversation[]>
   /**
    * Depuis le lecteur PDF : ouvre la fenêtre Claude, crée une conversation avec l'image de la zone et lance l'explication
    * (« Explique-moi ce qu'il y a dans cette zone… »). `document` et `page` servent de contexte.
    */
-  expliquerZone(png: Uint8Array, contexte: { document: string; page: number }): Promise<Resultat>
+  expliquerZone(png: Uint8Array, contexte: ContexteZone, mode?: ModeClaude): Promise<Resultat>
+  /** PDF entier (octets du lecteur) : fiche, quiz ou plan de révision dans une nouvelle conversation. */
+  analyserPdf(octets: Uint8Array, contexte: { document: string }, action: ActionDocument): Promise<Resultat>
+  /** Question toute faite (calculatrice : « explique ce calcul ») dans une nouvelle conversation. */
+  demander(texte: string, mode: ModeClaude, titre: string): Promise<Resultat>
+  /** Exporte en PDF le message affiché pour l'impression (Documents\Cartable Claude) ; renvoie le chemin. */
+  exporterPdf(titre: string): Promise<{ ok: true; chemin: string } | { ok: false; erreur: ErreurClaude }>
+  /** Zones dont Claude a parlé pour un PDF (clé du lecteur), de la plus récente à la plus ancienne. */
+  zones(cle: string): Promise<ZoneExpliquee[]>
+  /** Ouvre la fenêtre Claude sur cette conversation. */
+  montrer(conversation: string): Promise<void>
   /** Ouvre une fenêtre de terminal qui lance `claude auth login` (Louis s'y connecte lui-même). */
   seConnecter(): Promise<void>
   /** Chemin d'un fichier glissé dans la fenêtre (webUtils.getPathForFile, fait dans le preload). */

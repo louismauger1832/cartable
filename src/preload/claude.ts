@@ -8,10 +8,15 @@ export const apiClaude: ApiClaude = {
   lister: () => ipcRenderer.invoke(C.lister),
   ouvrir: (id) => ipcRenderer.invoke(C.ouvrir, id),
   nouvelle: () => ipcRenderer.invoke(C.nouvelle),
-  envoyer: (conversation, texte, pieces) => ipcRenderer.invoke(C.envoyer, conversation, texte, pieces),
+  envoyer: (conversation, texte, pieces, mode) => ipcRenderer.invoke(C.envoyer, conversation, texte, pieces, mode),
   arreter: (conversation) => ipcRenderer.invoke(C.arreter, conversation),
   supprimer: (id) => ipcRenderer.invoke(C.supprimer, id),
-  expliquerZone: (png, contexte) => ipcRenderer.invoke(C.expliquerZone, png, contexte),
+  expliquerZone: (png, contexte, mode) => ipcRenderer.invoke(C.expliquerZone, png, contexte, mode),
+  analyserPdf: (octets, contexte, action) => ipcRenderer.invoke(C.analyserPdf, octets, contexte, action),
+  demander: (texte, mode, titre) => ipcRenderer.invoke(C.demander, texte, mode, titre),
+  exporterPdf: (titre) => ipcRenderer.invoke(C.exporterPdf, titre),
+  zones: (cle) => ipcRenderer.invoke(C.zones, cle),
+  montrer: (conversation) => ipcRenderer.invoke(C.montrer, conversation),
   seConnecter: () => ipcRenderer.invoke(C.seConnecter),
   cheminFichier: (fichier) => {
     try {

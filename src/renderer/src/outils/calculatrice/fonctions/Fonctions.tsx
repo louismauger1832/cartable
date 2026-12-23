@@ -14,6 +14,7 @@ import { Graphe, type Aire, type Courbe, type MarquesEquation } from './Graphe'
 import { LISTE_DEPART, ajouter, changerTexte, couleurDe, exempleDe, rangEtudie, supprimable, supprimer, voisin, type FonctionSaisie } from './liste'
 import { lireNombre } from './vue'
 import { FournisseurWolfram } from './Wolfram'
+import { DemanderClaude } from '../../claude-code/DemanderClaude'
 import './fonctions.css'
 
 /** Teinte des solutions (bandes, points d'intersection) : sable, distincte des courbes et des couleurs d'état. */
@@ -219,10 +220,26 @@ export function Fonctions(): React.JSX.Element {
                 />
               ))}
             </div>
-            <button type="button" className="fx-ajouter" onClick={ajouterFonction}>
-              <Plus size={14} strokeWidth={2} />
-              Ajouter une fonction
-            </button>
+            <div className="fx-actions-saisie">
+              <button type="button" className="fx-ajouter" onClick={ajouterFonction}>
+                <Plus size={14} strokeWidth={2} />
+                Ajouter une fonction
+              </button>
+              <DemanderClaude
+                titre={`Fonctions · ${liste.map((d) => d.nom).join(', ')}`}
+                desactive={!liste.some((d) => d.texte.trim())}
+                texte={() =>
+                  [
+                    'Voici mes fonctions (calculatrice de Cartable) :',
+                    ...liste.filter((d) => d.texte.trim()).map((d) => `- ${d.nom}(x) = ${d.texte}`),
+                    reglage.active ? `Intégrale demandée de ${reglage.a} à ${reglage.b}.` : '',
+                    'Fais l’étude complète : domaine, dérivée, variations, limites, extremums, et ce qui est intéressant à remarquer.'
+                  ]
+                    .filter(Boolean)
+                    .join('\n')
+                }
+              />
+            </div>
             <SelecteurEquation selection={selection} surChange={setSelection} noms={proposees} couleurs={proposees.map(couleurDe)} />
           </section>
           <section className="carte fx-carte fx-graphe">

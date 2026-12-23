@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
-import { ArrowUp, FileText, LogIn, MessageSquarePlus, Paperclip, Sparkles, Square, Trash2, Wrench, X } from 'lucide-react'
-import type { Conversation, EtatClaude, EvenementClaude, MessageClaude, PieceJointe, ResumeConversation } from '../../../../shared/claude'
+import { ArrowUp, ChevronDown, FileDown, FileText, LogIn, MessageSquarePlus, Paperclip, Sparkles, Square, Trash2, Wrench, X } from 'lucide-react'
+import { MODES_CLAUDE, type Conversation, type EtatClaude, type EvenementClaude, type MessageClaude, type ModeClaude, type PieceJointe, type ResumeConversation } from '../../../../shared/claude'
 import { CodeErreur } from '../../components/CodeErreur'
 import { Markdown } from './Markdown'
 import 'katex/dist/katex.min.css'
@@ -24,7 +24,20 @@ function dateCourte(iso: string): string {
     : d.toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' })
 }
 
-function Message({ m }: { m: MessageClaude }): React.JSX.Element {
+/** Exporte une réponse en PDF : la feuille d'impression ne garde que le message marqué. */
+async function exporter(m: MessageClaude, titre: string): Promise<void> {
+  const el = document.querySelector(`[data-message="${CSS.escape(m.id)}"]`)
+  document.body.dataset.imprimer = m.id
+  el?.classList.add('impression')
+  try {
+    await window.cartable.claude.exporterPdf(titre)
+  } finally {
+    el?.classList.remove('impression')
+    delete document.body.dataset.imprimer
+  }
+}
+
+function Message({ m, titre }: { m: MessageClaude; titre: string }): React.JSX.Element {
   if (m.role === 'eleve') {
     return (
       <div className="cl-msg eleve">
@@ -47,7 +60,7 @@ function Message({ m }: { m: MessageClaude }): React.JSX.Element {
     )
   }
   return (
-    <div className={`cl-msg claude ${m.etat}`}>
+    <div className={`cl-msg claude ${m.etat}`} data-message={m.id}>
       <div className="cl-msg-avatar" aria-hidden>
         <Sparkles size={15} strokeWidth={1.8} />
       </div>
@@ -64,6 +77,13 @@ function Message({ m }: { m: MessageClaude }): React.JSX.Element {
         )}
         {m.texte ? <Markdown texte={m.texte} /> : m.etat === 'en_cours' ? <div className="cl-reflexion">Claude réfléchit…</div> : null}
         {m.etat === 'arrete' && <div className="cl-note">Réponse arrêtée.</div>}
+        {m.etat === 'fini' && m.texte && (
+          <div className="cl-actions">
+            <button type="button" className="cl-action" onClick={() => void exporter(m, titre)} title="Enregistrer cette réponse en PDF (Documents\\Cartable Claude\\exports)">
+              <FileDown size={13} strokeWidth={1.8} /> Exporter en PDF
+            </button>
+          </div>
+        )}
         {m.erreur && (
           <div className="cl-erreur">
             <span>{m.erreur.titre}</span>
@@ -89,6 +109,7 @@ export function ClaudeCode(): React.JSX.Element {
   const [pieces, setPieces] = useState<Attente[]>([])
   const [refus, setRefus] = useState<string | null>(null)
   const [survol, setSurvol] = useState(false)
+  const [mode, setMode] = useState<ModeClaude>('expliquer')
   const filRef = useRef<HTMLDivElement>(null)
   const champRef = useRef<HTMLTextAreaElement>(null)
   const convId = useRef<string | null>(null)
@@ -137,11 +158,16 @@ export function ClaudeCode(): React.JSX.Element {
         const l = await api().lister()
         setListe(l)
         // Une réponse en cours (explication d'une zone lancée depuis le PDF) : on l'ouvre.
-        if (e.enCours) await ouvrir(e.enCours)
+        if (e.aOuvrir) await ouvrir(e.aOuvrir)
+        else if (e.enCours) await ouvrir(e.enCours)
         else if (l[0]) await ouvrir(l[0].id)
       })
     const finEtat = api().surChangement(setEtat)
     const finEv = api().surEvenement((e) => {
+      if (e.type === 'ouvrir') {
+        void ouvrir(e.conversation)
+        return
+      }
       if (e.type === 'debut' && e.conversation !== convId.current) {
         // Conversation lancée ailleurs (zone de PDF) : on bascule dessus.
         void api().lister().then(setListe)
@@ -198,7 +224,7 @@ export function ClaudeCode(): React.JSX.Element {
     }
     setRefus(null)
     collerEnBas.current = true
-    const r = await api().envoyer(c.id, texte, pieces.map((p) => p.piece))
+    const r = await api().envoyer(c.id, texte, pieces.map((p) => p.piece), mode)
     if (r.ok) {
       setTexte('')
       setPieces([])
@@ -294,7 +320,7 @@ export function ClaudeCode(): React.JSX.Element {
               <p className="discret">Dans un PDF, le bouton ✦ « Expliquer une zone » te laisse tracer un rectangle : Claude l’explique aussitôt.</p>
             </div>
           ) : (
-            conv.messages.map((m) => <Message key={m.id} m={m} />)
+            conv.messages.map((m) => <Message key={m.id} m={m} titre={conv.titre} />)
           )}
         </div>
 
@@ -346,6 +372,16 @@ export function ClaudeCode(): React.JSX.Element {
                 }
               }}
             />
+            <label className="cl-mode" title="Comment Claude t’aide">
+              <select value={mode} onChange={(e) => setMode(e.target.value as ModeClaude)}>
+                {MODES_CLAUDE.map((x) => (
+                  <option key={x.id} value={x.id}>
+                    {x.libelle}
+                  </option>
+                ))}
+              </select>
+              <ChevronDown size={13} strokeWidth={2} />
+            </label>
             {repondCeConv ? (
               <button type="button" className="cl-envoyer arret" title="Arrêter la réponse" onClick={() => conv && void api().arreter(conv.id)}>
                 <Square size={14} strokeWidth={2.2} />

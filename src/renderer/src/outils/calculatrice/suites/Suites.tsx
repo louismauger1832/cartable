@@ -13,6 +13,7 @@ import { ChampsSuite } from './ChampsSuite'
 import { PanneauEtudeSuite, TableTermes } from './EtudeSuite'
 import { COULEUR_ESCALIER, COULEUR_POINTS_FIXES, COULEUR_SUITE, GrapheSuite, type ModeGraphe } from './GrapheSuite'
 import { echecsDe, limiteFinie, lireDefinition, lireNombreTermes, termesSecours, type Champ, type LectureVueSuite, type Mode, type Saisies } from './presentation'
+import { DemanderClaude } from '../../claude-code/DemanderClaude'
 import './suites.css'
 
 /** Exemples de départ : une saisie par mode, gardée quand on bascule de l'un à l'autre. */
@@ -129,6 +130,17 @@ export function Suites(): React.JSX.Element {
           <section className="carte fx-carte su-saisies">
             <EclatCarte />
             <ChampsSuite mode={mode} saisies={courantes} lecture={lecture} surMode={setMode} surSaisie={changerSaisie} />
+            <div className="fx-actions-saisie">
+              <DemanderClaude
+                titre="Suite"
+                desactive={!courantes.expression.trim()}
+                texte={() =>
+                  mode === 'explicite'
+                    ? `Voici ma suite (calculatrice de Cartable) : u(n) = ${courantes.expression}, pour n ≥ ${courantes.n0 || '0'}.\nÉtudie-la : premiers termes, sens de variation, limite, nature (arithmétique, géométrique ou autre).`
+                    : `Voici ma suite récurrente (calculatrice de Cartable) : u(n+1) = ${courantes.expression} (u est le terme précédent), avec u(${courantes.n0 || '0'}) = ${courantes.premier}.\nÉtudie-la : premiers termes, sens de variation, convergence, points fixes.`
+                }
+              />
+            </div>
           </section>
           <section className="carte fx-carte fx-graphe">
             <EclatCarte />

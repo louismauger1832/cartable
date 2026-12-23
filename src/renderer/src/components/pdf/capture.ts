@@ -3,6 +3,7 @@
  * au principal qui ouvre la fenêtre flottante. Rien n'est écrit sur le disque.
  */
 import type { RectEcran } from '../../../../shared/captures'
+import type { ModeClaude } from '../../../../shared/claude'
 import type { MoteurPdf } from './moteur'
 import { echelleCapture, tailleCssZone, type Rect } from './captureZone'
 
@@ -17,6 +18,10 @@ export interface DemandeZone {
   lecteur: RectEcran
   /** 'claude' : la zone part dans la fenêtre Claude pour être expliquée (J7) au lieu d'ouvrir sa fenêtre flottante. */
   vers?: 'fenetre' | 'claude'
+  /** Mode choisi dans le menu après le tracé (vers Claude). */
+  mode?: ModeClaude
+  /** Clé du PDF (celle des surlignages) : la zone apparaît ensuite dans le Visualiseur IA de ce PDF. */
+  cle?: string
 }
 
 function enPng(canvas: HTMLCanvasElement): Promise<Blob> {
@@ -33,7 +38,11 @@ export async function capturerZone(d: DemandeZone): Promise<string | null> {
     canvas = rendu.canvas
     const png = new Uint8Array(await (await enPng(canvas)).arrayBuffer())
     if (d.vers === 'claude') {
-      const r = await window.cartable.claude.expliquerZone(png, { document: d.nomPdf, page: d.page + 1 })
+      const r = await window.cartable.claude.expliquerZone(
+        png,
+        { document: d.nomPdf, page: d.page + 1, cle: d.cle, zone: { x: d.zone.x, y: d.zone.y, largeur: d.zone.width, hauteur: d.zone.height } },
+        d.mode ?? 'expliquer'
+      )
       return r.ok ? null : r.erreur.titre
     }
     const css = tailleCssZone(d.zone, zoom)

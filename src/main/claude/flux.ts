@@ -4,7 +4,7 @@
  * `assistant` (outils utilisés), `result` (fin, ou erreur).
  */
 import { basename } from 'node:path'
-import type { ErreurClaude, OutilUtilise } from '../../shared/claude'
+import type { ActionDocument, ErreurClaude, ModeClaude, OutilUtilise } from '../../shared/claude'
 
 export type Lu =
   | { type: 'session'; id: string }
@@ -98,6 +98,29 @@ export const CONSIGNE_PROFESSEUR = [
   'Réponds en français et tutoie l’élève. Explique pas à pas, avec des mots simples, puis donne un exemple concret ou un petit exercice quand c’est utile.',
   'Écris les formules en LaTeX entre $…$ (ou $$…$$ sur une ligne à part). Utilise du Markdown (titres courts, listes, gras) sans en abuser.',
   'Quand on te montre une image (zone d’un cours), commence par dire ce qu’elle contient, puis explique les notions importantes.',
-  'Pour un devoir noté, guide l’élève vers la solution au lieu de la donner d’emblée, sauf s’il la demande clairement.',
   'Tu peux lire les fichiers joints (outil Read) et chercher sur le web ; tu ne modifies jamais aucun fichier et tu ne lances aucune commande.'
 ].join('\n')
+
+/** Consigne du mode choisi dans le menu déroulant, placée en tête du message. */
+export const CONSIGNES_MODE: Record<ModeClaude, string> = {
+  expliquer:
+    '[Mode : explique sans résoudre] Explique la méthode, les notions et la démarche, donne des indices progressifs, mais ne donne PAS la solution finale ni les résultats numériques : laisse l’élève les trouver.',
+  resoudre: '[Mode : résous] Donne la résolution complète, étape par étape, jusqu’au résultat final, puis vérifie-le.',
+  exercices:
+    '[Mode : crée des exercices similaires] Propose 3 exercices du même type, de difficulté croissante. Mets tous les corrigés à la fin, sous un titre « Corrigés ».'
+}
+
+/** Demande pour un PDF entier (fiche, quiz, plan de révision). `aujourdhui` : date lisible, pour le plan. */
+export function demandeDocument(action: ActionDocument, document: string, aujourdhui: string): string {
+  const lire = `Lis tout le PDF joint (« ${document} »), page par page.`
+  if (action === 'fiche')
+    return `${lire} Fais une fiche de révision complète : notions clés, définitions, formules (en LaTeX), méthodes, pièges fréquents, et un mini-exemple par notion. Titres courts, pas de blabla.`
+  if (action === 'quiz')
+    return [
+      `${lire} Fais un quiz de 10 questions qui couvre tout le cours, de difficulté croissante.`,
+      'Écris une phrase d’introduction, puis UN SEUL bloc de code dont la langue est « quiz », contenant un tableau JSON :',
+      '[{"question": "…", "choix": ["…", "…", "…", "…"], "bonne": 0, "explication": "…"}]',
+      '« bonne » est l’indice (à partir de 0) de la bonne réponse. Formules en LaTeX entre $…$ (antislashs doublés dans le JSON). Rien après le bloc.'
+    ].join('\n')
+  return `${lire} Propose un plan de révision de ce cours : des séances de 30 à 45 minutes sur les prochains jours (aujourd’hui : ${aujourdhui}), avec pour chaque séance les notions à revoir, un exercice et un moyen de vérifier que c’est su. Termine par une check-list.`
+}

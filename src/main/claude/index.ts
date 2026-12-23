@@ -1,6 +1,6 @@
-import { app, BrowserWindow, ipcMain, nativeImage } from 'electron'
+import { app, BrowserWindow, ipcMain, nativeImage, shell } from 'electron'
 import { execFile, spawn } from 'node:child_process'
-import { existsSync } from 'node:fs'
+import { existsSync, mkdirSync, writeFileSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
 import { createInterface } from 'node:readline'
@@ -123,9 +123,43 @@ export function demarrerClaude(principale: BrowserWindow): void {
   ipcMain.handle(C.arreter, (e, conv: unknown) => (expediteurValide(e) ? s.arreter(conv) : null))
   ipcMain.handle(C.supprimer, (e, id: unknown) => (expediteurValide(e) ? s.supprimer(id) : null))
   ipcMain.handle(C.seConnecter, (e) => (expediteurValide(e) ? s.seConnecter() : null))
-  ipcMain.handle(C.expliquerZone, (e, png: unknown, contexte: unknown) => {
+  ipcMain.handle(C.expliquerZone, (e, png: unknown, contexte: unknown, mode: unknown) => {
     if (!expediteurValide(e)) return null
     ouvrirOutil('claude-code')
-    return s.expliquerZone(png, contexte)
+    return s.expliquerZone(png, contexte, mode)
+  })
+  ipcMain.handle(C.analyserPdf, (e, octets: unknown, contexte: unknown, action: unknown) => {
+    if (!expediteurValide(e)) return null
+    ouvrirOutil('claude-code')
+    return s.analyserPdf(octets, contexte, action)
+  })
+  ipcMain.handle(C.demander, (e, texte: unknown, mode: unknown, titre: unknown) => {
+    if (!expediteurValide(e)) return null
+    ouvrirOutil('claude-code')
+    return s.demander(texte, mode, titre)
+  })
+  ipcMain.handle(C.zones, (e, cle: unknown) => (expediteurValide(e) ? s.zones(cle) : null))
+  ipcMain.handle(C.montrer, (e, id: unknown) => {
+    if (!expediteurValide(e)) return null
+    ouvrirOutil('claude-code')
+    s.montrer(id)
+    return null
+  })
+  // Export : la fenêtre qui demande s'imprime elle-même (sa feuille d'impression ne garde que le message choisi).
+  ipcMain.handle(C.exporterPdf, async (e, titre: unknown) => {
+    if (!expediteurValide(e)) return null
+    try {
+      const octets = await e.sender.printToPDF({ printBackground: true, pageSize: 'A4', margins: { top: 0.6, bottom: 0.6, left: 0.6, right: 0.6 } })
+      const dossier = join(app.getPath('documents'), 'Cartable Claude', 'exports')
+      mkdirSync(dossier, { recursive: true })
+      const base = (typeof titre === 'string' && titre.trim() ? titre.trim() : 'Claude').replace(/[\\/:*?"<>|]/g, '_').slice(0, 80)
+      const jour = new Date().toISOString().slice(0, 16).replace('T', ' ').replace(':', 'h')
+      const chemin = join(dossier, `${base} (${jour}).pdf`)
+      writeFileSync(chemin, octets)
+      void shell.openPath(chemin)
+      return { ok: true, chemin }
+    } catch {
+      return { ok: false, erreur: { code: 'CAR-808', titre: 'Export PDF impossible', detail: 'Vérifie la place libre dans Documents.' } }
+    }
   })
 }

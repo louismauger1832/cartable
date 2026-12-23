@@ -6,8 +6,25 @@
 import { randomUUID } from 'node:crypto'
 import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { basename, extname, isAbsolute, join } from 'node:path'
-import type { Conversation, ErreurClaude, EtatClaude, EvenementClaude, MessageClaude, PieceJointe, Resultat, ResumeConversation } from '../../shared/claude'
-import { CONSIGNE_PROFESSEUR, classerErreur, lireLigne } from './flux'
+import { ACTIONS_DOCUMENT, MODES_CLAUDE, type ActionDocument, type Conversation, type ErreurClaude, type EtatClaude, type EvenementClaude, type MessageClaude, type ModeClaude, type PieceJointe, type RectZone, type Resultat, type ResumeConversation, type ZoneExpliquee } from '../../shared/claude'
+import { CONSIGNE_PROFESSEUR, CONSIGNES_MODE, classerErreur, demandeDocument, lireLigne } from './flux'
+
+const modeValide = (m: unknown): ModeClaude => (MODES_CLAUDE.some((x) => x.id === m) ? (m as ModeClaude) : 'expliquer')
+const nombre = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v)
+function rectValide(v: unknown): RectZone | null {
+  const r = v as Partial<RectZone> | null
+  return r && nombre(r.x) && nombre(r.y) && nombre(r.largeur) && nombre(r.hauteur) && r.largeur > 0 && r.hauteur > 0 ? { x: r.x, y: r.y, largeur: r.largeur, hauteur: r.hauteur } : null
+}
+/** Début d'une réponse, sans Markdown, pour l'aperçu du Visualiseur IA. */
+function apercuDe(texte: string): string {
+  return texte
+    .replace(/```[\s\S]*?```/g, ' ')
+    .replace(/\$\$[\s\S]*?\$\$/g, ' ')
+    .replace(/[#*_>`|]/g, '')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, 180)
+}
 
 export const MAX_TEXTE = 20_000
 export const MAX_PIECES = 6
@@ -60,6 +77,7 @@ export class ServiceClaude {
   private commande: { chemin: string; version: string } | null | undefined
   private erreur: ErreurClaude | null = null
   private besoinConnexion = false
+  private aOuvrir: string | null = null
   private enCours: { conversation: string; processus: Processus; message: MessageClaude; arrete: boolean } | null = null
 
   constructor(d: DependancesClaude) {
@@ -92,7 +110,8 @@ export class ServiceClaude {
       dossier: this.d.dossierTravail,
       erreur: c ? this.erreur : ERREURS.introuvable,
       enCours: this.enCours?.conversation ?? null,
-      besoinConnexion: this.besoinConnexion
+      besoinConnexion: this.besoinConnexion,
+      aOuvrir: this.aOuvrir
     }
   }
 
@@ -162,6 +181,7 @@ export class ServiceClaude {
 
   ouvrir(id: unknown): Conversation | null {
     if (!idValide(id)) return null
+    this.ouverte(id)
     const c = this.charger().get(id)
     return c ? this.publique(c) : null
   }
@@ -201,6 +221,11 @@ export class ServiceClaude {
       } else if (p?.type === 'fichier' && typeof p.chemin === 'string' && isAbsolute(p.chemin) && existsSync(p.chemin)) {
         const s = statSync(p.chemin)
         if (!s.isFile() || s.size > MAX_FICHIER) return null
+        if (p.chemin.startsWith(dossier)) {
+          chemins.push(p.chemin)
+          fichiers.push(basename(p.chemin))
+          continue
+        }
         const nom = `${basename(p.chemin, extname(p.chemin)).slice(0, 80)}-${Date.now()}${extname(p.chemin)}`
         const chemin = join(dossier, nom)
         copyFileSync(p.chemin, chemin)
@@ -213,7 +238,7 @@ export class ServiceClaude {
 
   // ---------- Envoi ----------
 
-  async envoyer(conversation: unknown, texte: unknown, pieces: unknown): Promise<Resultat> {
+  async envoyer(conversation: unknown, texte: unknown, pieces: unknown, mode?: unknown): Promise<Resultat> {
     if (!idValide(conversation)) return { ok: false, erreur: ERREURS.conversation }
     const c = this.charger().get(conversation)
     if (!c) return { ok: false, erreur: ERREURS.conversation }
@@ -241,6 +266,7 @@ export class ServiceClaude {
     this.enregistrer(c)
 
     const invite = [
+      ...(mode === null ? [] : [CONSIGNES_MODE[modeValide(mode)], '']),
       question || 'Explique-moi ce que contient la pièce jointe.',
       ...(jointes.chemins.length ? ['', 'Pièces jointes (lis-les avec l’outil Read) :', ...jointes.chemins.map((p) => `- ${p}`)] : [])
     ].join('\n')
@@ -341,16 +367,75 @@ export class ServiceClaude {
     e.processus.tuer()
   }
 
-  /** Zone d'un PDF : nouvelle conversation, image jointe, explication lancée tout de suite. */
-  async expliquerZone(png: unknown, contexte: unknown): Promise<Resultat & { conversation?: string }> {
-    if (!(png instanceof Uint8Array)) return { ok: false, erreur: ERREURS.piece }
-    const o = (contexte ?? {}) as { document?: unknown; page?: unknown }
+  /** Zone d'un PDF : nouvelle conversation, image jointe, réponse lancée tout de suite dans le mode choisi. */
+  async expliquerZone(png: unknown, contexte: unknown, mode?: unknown): Promise<Resultat & { conversation?: string }> {
+    if (!(png instanceof Uint8Array) || png.length > MAX_IMAGE) return { ok: false, erreur: ERREURS.piece }
+    const o = (contexte ?? {}) as { document?: unknown; page?: unknown; cle?: unknown; zone?: unknown }
     const doc = typeof o.document === 'string' ? o.document.slice(0, 120) : 'mon cours'
-    const page = typeof o.page === 'number' && Number.isFinite(o.page) ? Math.round(o.page) : null
-    const c = this.nouvelle(`Zone · ${doc}${page ? ` p. ${page}` : ''}`)
-    const texte = `Explique-moi ce qu’il y a dans cette zone de mon cours « ${doc} »${page ? `, page ${page}` : ''} : de quoi il s’agit, les notions importantes, et un petit exemple si c’est utile.`
-    const r = await this.envoyer(c.id, texte, [{ type: 'image', png, nom: 'zone.png' }])
+    const page = nombre(o.page) ? Math.max(1, Math.round(o.page)) : 1
+    const m = modeValide(mode)
+    const verbe = m === 'resoudre' ? 'Résous ce qu’il y a dans' : m === 'exercices' ? 'Crée des exercices similaires à' : 'Explique-moi ce qu’il y a dans'
+    const c = this.nouvelle(`Zone · ${doc} p. ${page}`)
+    const stockee = this.charger().get(c.id) as Stockee
+    if (typeof o.cle === 'string' && o.cle.length <= 300) {
+      stockee.zone = { cle: o.cle, document: doc, page, zone: rectValide(o.zone), mode: m, vignette: this.d.vignette(png) }
+      this.enregistrer(stockee)
+    }
+    const texte = `${verbe} cette zone de mon cours « ${doc} », page ${page}.`
+    const r = await this.envoyer(c.id, texte, [{ type: 'image', png, nom: 'zone.png' }], m)
     return r.ok ? { ok: true, conversation: c.id } : r
+  }
+
+  /** PDF entier (fiche, quiz, plan de révision) : le PDF est joint, Claude le lit en entier. */
+  async analyserPdf(octets: unknown, contexte: unknown, action: unknown): Promise<Resultat & { conversation?: string }> {
+    if (!(octets instanceof Uint8Array) || octets.length === 0 || octets.length > MAX_FICHIER) return { ok: false, erreur: ERREURS.piece }
+    const a = ACTIONS_DOCUMENT.find((x) => x.id === action)
+    if (!a) return { ok: false, erreur: ERREURS.vide }
+    const brut = (contexte as { document?: unknown } | null)?.document
+    const doc = typeof brut === 'string' && brut.trim() ? brut.trim().slice(0, 120) : 'cours.pdf'
+    const nom = doc.toLowerCase().endsWith('.pdf') ? doc : `${doc}.pdf`
+    const dossier = join(this.d.dossierTravail, 'pieces')
+    mkdirSync(dossier, { recursive: true })
+    const chemin = join(dossier, `${nom.replace(/[\\/:*?"<>|]/g, '_').slice(0, 90)}`)
+    writeFileSync(chemin, octets)
+    const c = this.nouvelle(`${a.libelle} · ${doc}`)
+    const aujourdhui = this.maintenant().toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })
+    const r = await this.envoyer(c.id, demandeDocument(a.id as ActionDocument, doc, aujourdhui), [{ type: 'fichier', chemin }], null)
+    return r.ok ? { ok: true, conversation: c.id } : r
+  }
+
+  /** Question toute faite (calculatrice) dans une nouvelle conversation. */
+  async demander(texte: unknown, mode: unknown, titre: unknown): Promise<Resultat & { conversation?: string }> {
+    if (typeof texte !== 'string' || !texte.trim()) return { ok: false, erreur: ERREURS.vide }
+    const c = this.nouvelle(typeof titre === 'string' && titre.trim() ? titre.trim().slice(0, 60) : 'Calcul')
+    const r = await this.envoyer(c.id, texte.slice(0, MAX_TEXTE), [], modeValide(mode))
+    return r.ok ? { ok: true, conversation: c.id } : r
+  }
+
+  /** Demande d'ouverture d'une conversation (fenêtre Claude qui s'ouvre, ou déjà ouverte). */
+  montrer(id: unknown): void {
+    if (!idValide(id) || !this.charger().has(id)) return
+    this.aOuvrir = id
+    this.d.surEvenement({ type: 'ouvrir', conversation: id })
+    this.emettre()
+  }
+
+  /** La fenêtre Claude a ouvert la conversation demandée. */
+  ouverte(id: string): void {
+    if (this.aOuvrir === id) this.aOuvrir = null
+  }
+
+  /** Zones dont Claude a parlé pour un PDF, de la plus récente à la plus ancienne. */
+  zones(cle: unknown): ZoneExpliquee[] {
+    if (typeof cle !== 'string') return []
+    return [...this.charger().values()]
+      .filter((c) => c.zone?.cle === cle)
+      .map((c) => {
+        const z = c.zone as NonNullable<Stockee['zone']>
+        const rep = c.messages.find((m) => m.role === 'claude')
+        return { conversation: c.id, cle: z.cle, document: z.document, page: z.page, zone: z.zone, mode: z.mode, vignette: z.vignette, apercu: rep ? apercuDe(rep.texte) : '', date: c.messages[0]?.date ?? c.maj }
+      })
+      .sort((a, b) => b.date.localeCompare(a.date))
   }
 
   /** À la fermeture de Cartable : la réponse en cours est arrêtée (aucun processus orphelin). */

@@ -835,3 +835,47 @@
 .fx-note > .code-erreur {
   flex: none;
 }
+
+/* Ligne sous les saisies : ajouter + Claude (un seul menu déroulant) */
+.fx-actions-saisie {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.cl-demander {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding-left: 9px;
+  border-radius: 8px;
+  border: 1px solid var(--bordure);
+  color: var(--rub-cours-clair);
+  background: rgba(var(--rub-cours-rgb), 0.1);
+}
+.cl-demander select {
+  appearance: none;
+  height: 28px;
+  padding: 0 24px 0 0;
+  border: none;
+  background: none;
+  color: var(--texte);
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+.cl-demander select:disabled {
+  cursor: default;
+  opacity: 0.6;
+}
+.cl-demander > svg:last-child {
+  position: absolute;
+  right: 7px;
+  pointer-events: none;
+  color: var(--texte-3);
+}
+.cl-demander option {
+  background: var(--carte-haute);
+}

@@ -474,3 +474,191 @@
     display: none;
   }
 }
+
+/* Menu des modes */
+.cl-mode {
+  position: relative;
+  display: flex;
+  align-items: center;
+  align-self: center;
+  color: var(--texte-2);
+}
+.cl-mode select {
+  appearance: none;
+  height: 28px;
+  padding: 0 24px 0 10px;
+  border-radius: 8px;
+  border: 1px solid var(--bordure);
+  background: var(--carte);
+  color: var(--texte);
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+.cl-mode svg {
+  position: absolute;
+  right: 7px;
+  pointer-events: none;
+}
+.cl-actions {
+  display: flex;
+  gap: 6px;
+  margin-top: 8px;
+}
+.cl-action {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 8px;
+  border-radius: 7px;
+  font-size: 11.5px;
+  color: var(--texte-3);
+  border: 1px solid transparent;
+}
+.cl-action:hover {
+  color: var(--texte);
+  border-color: var(--bordure);
+}
+
+/* Quiz */
+.cl-quiz {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin: 4px 0 10px;
+}
+.cl-quiz-attente {
+  color: var(--texte-3);
+  font-size: 13px;
+}
+.cl-quiz-question {
+  padding: 10px 12px;
+  border-radius: var(--rayon-petit);
+  border: 1px solid var(--bordure);
+  background: var(--carte-haute);
+}
+.cl-quiz-enonce {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 8px;
+  font-weight: 500;
+}
+.cl-quiz-numero {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  display: grid;
+  place-items: center;
+  border-radius: 6px;
+  font-size: 11px;
+  background: rgba(var(--rubrique-rgb), 0.2);
+  color: var(--rubrique-clair);
+}
+.cl-quiz-choix {
+  display: grid;
+  gap: 5px;
+}
+.cl-quiz-reponse {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 10px;
+  border-radius: 8px;
+  border: 1px solid var(--bordure);
+  text-align: left;
+  color: var(--texte);
+  background: var(--carte);
+}
+.cl-quiz-reponse:not(:disabled):hover {
+  border-color: rgba(var(--rubrique-rgb), 0.6);
+}
+.cl-quiz-reponse.bonne {
+  border-color: rgba(63, 185, 80, 0.7);
+  background: rgba(63, 185, 80, 0.12);
+}
+.cl-quiz-reponse.fausse {
+  border-color: rgba(248, 81, 73, 0.7);
+  background: rgba(248, 81, 73, 0.1);
+}
+.cl-quiz-lettre {
+  flex: none;
+  font-weight: 600;
+  color: var(--texte-3);
+}
+.cl-quiz-signe {
+  margin-left: auto;
+  flex: none;
+}
+.cl-quiz-explication {
+  display: none;
+  margin-top: 8px;
+  font-size: 12.5px;
+  color: var(--texte-2);
+}
+.cl-quiz-question.repondu .cl-quiz-explication {
+  display: block;
+}
+.cl-quiz-score {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-weight: 600;
+  color: var(--rubrique-clair);
+}
+.cl-quiz-recommencer {
+  font-size: 12px;
+  font-weight: 400;
+  color: var(--texte-3);
+  text-decoration: underline;
+}
+
+/* Export PDF : seul le message marqué (body[data-imprimer]) est imprimé, en clair sur blanc. */
+@media print {
+  body[data-imprimer] * {
+    visibility: hidden;
+  }
+  body[data-imprimer] .cl-msg[data-message].impression,
+  body[data-imprimer] .cl-msg[data-message].impression * {
+    visibility: visible;
+  }
+  body[data-imprimer] .cl-msg.impression {
+    position: absolute;
+    inset: 0 auto auto 0;
+    width: 100%;
+    max-width: none;
+    display: block;
+    color: #111;
+  }
+  body[data-imprimer] .cl-msg.impression .cl-msg-avatar,
+  body[data-imprimer] .cl-msg.impression .cl-actions,
+  body[data-imprimer] .cl-msg.impression .cl-outils,
+  body[data-imprimer] .cl-quiz-score {
+    display: none;
+  }
+  body[data-imprimer] .cl-md,
+  body[data-imprimer] .cl-md h3,
+  body[data-imprimer] .cl-md h4,
+  body[data-imprimer] .cl-md blockquote {
+    color: #111;
+  }
+  body[data-imprimer] .cl-md code,
+  body[data-imprimer] .cl-md .cl-code,
+  body[data-imprimer] .cl-tableau th,
+  body[data-imprimer] .cl-quiz-question,
+  body[data-imprimer] .cl-quiz-reponse {
+    background: #fff;
+    color: #111;
+    border-color: #bbb;
+  }
+  body[data-imprimer] .cl-quiz-reponse.est-bonne {
+    border-color: #2e8b3d;
+    font-weight: 600;
+  }
+  body[data-imprimer] .cl-quiz-explication {
+    display: block;
+    color: #333;
+  }
+  body[data-imprimer] .cl-quiz-question {
+    break-inside: avoid;
+  }
+}

@@ -121,4 +121,50 @@ describe('Claude professeur', () => {
     expect(await s.envoyer('../../etc', 'x', [])).toMatchObject({ ok: false })
     expect(s.ouvrir('pas-un-id')).toBeNull()
   })
+
+  it('mode : consigne en tête du message (expliquer par défaut, résoudre, exercices)', async () => {
+    const { s, lances } = service()
+    const c = s.nouvelle()
+    await s.envoyer(c.id, 'Dérive x²', [])
+    expect(lances[0].entree).toMatch(/^\[Mode : explique sans résoudre\]/)
+    lances[0].ligne(L({ type: 'result', subtype: 'success', is_error: false, result: 'ok' }))
+    await s.envoyer(c.id, 'Dérive x³', [], 'resoudre')
+    expect(lances[1].entree).toMatch(/^\[Mode : résous\]/)
+  })
+
+  it('zone : gardée pour le Visualiseur IA de son PDF, avec le mode et un aperçu de la réponse', async () => {
+    const { s, lances } = service()
+    await s.expliquerZone(new Uint8Array([1, 2, 3]), { document: 'Cours.pdf', page: 2, cle: 'drive:abc', zone: { x: 10, y: 20, largeur: 100, hauteur: 50 } }, 'exercices')
+    expect(lances[0].entree).toContain('Crée des exercices similaires à cette zone')
+    lances[0].ligne(L({ type: 'stream_event', event: { type: 'content_block_delta', delta: { type: 'text_delta', text: '## Exercices\n1. Calcule **f(2)**' } } }))
+    lances[0].ligne(L({ type: 'result', subtype: 'success', is_error: false, result: '' }))
+    const z = s.zones('drive:abc')
+    expect(z).toHaveLength(1)
+    expect(z[0]).toMatchObject({ page: 2, mode: 'exercices', zone: { x: 10, y: 20, largeur: 100, hauteur: 50 }, document: 'Cours.pdf' })
+    expect(z[0].apercu).toBe('Exercices 1. Calcule f(2)')
+    expect(s.zones('drive:autre')).toEqual([])
+  })
+
+  it('PDF entier : PDF joint, demande de quiz au format cliquable, sans consigne de mode', async () => {
+    const { s, lances } = service()
+    const r = await s.analyserPdf(new Uint8Array([37, 80, 68, 70]), { document: 'Réseaux' }, 'quiz')
+    expect(r.ok).toBe(true)
+    expect(lances[0].entree).toContain('UN SEUL bloc de code dont la langue est « quiz »')
+    expect(lances[0].entree).toMatch(/pieces[\\/]Réseaux\.pdf/)
+    expect(lances[0].entree).not.toContain('[Mode')
+    expect(s.lister()[0].titre).toBe('Quiz · Réseaux')
+    expect((await s.analyserPdf(new Uint8Array(), { document: 'x' }, 'quiz')).ok).toBe(false)
+  })
+
+  it('calculatrice et ouverture demandée depuis le Visualiseur IA', async () => {
+    const { s, evenements } = service()
+    await s.demander('f(x) = x^3 - 3x', 'resoudre', 'Fonctions · f')
+    const id = s.lister()[0].id
+    expect(s.lister()[0].titre).toBe('Fonctions · f')
+    s.montrer(id)
+    expect((await s.etat()).aOuvrir).toBe(id)
+    expect(evenements.some((e) => e.type === 'ouvrir' && e.conversation === id)).toBe(true)
+    s.ouvrir(id)
+    expect((await s.etat()).aOuvrir).toBeNull()
+  })
 })

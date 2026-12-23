@@ -46,7 +46,7 @@ export function Connecteurs(): React.JSX.Element {
       <CarteEcoleDirecte />
       <CarteBientot
         icone={<SquareTerminal size={17} />}
-        titre="Claude Code"
+        titre="Claude"
         sousTitre="Assistant de code intégré"
         jalon="J7"
       />
