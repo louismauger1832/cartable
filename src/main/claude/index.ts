@@ -18,6 +18,12 @@ import { ServiceClaude, type Processus } from './service'
 
 let service: ServiceClaude | null = null
 
+/** Pour la synchronisation entre PC (conversations). */
+export function sourceConversations(): { lister(): { id: string; maj: number; contenu: unknown | null }[]; appliquer(id: string, contenu: unknown | null, maj: number): void } | null {
+  const s = service
+  return s ? { lister: () => s.elementsSynchro(), appliquer: (id, contenu, maj) => s.appliquerSynchro(id, contenu, maj) } : null
+}
+
 function diffuser(canal: string, valeur: unknown): void {
   for (const f of BrowserWindow.getAllWindows()) {
     if (!f.isDestroyed()) f.webContents.send(canal, valeur)

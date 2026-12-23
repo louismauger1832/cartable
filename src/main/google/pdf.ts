@@ -1,7 +1,7 @@
 import { app, shell, type DownloadItem, type Session } from 'electron'
 import { createHash, randomUUID } from 'node:crypto'
 import { mkdirSync, rmSync } from 'node:fs'
-import { mkdir, readFile, rm, stat, writeFile } from 'node:fs/promises'
+import { mkdir, readdir, readFile, rm, stat, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { CANAUX_GOOGLE, estVueGoogle, type PdfOuvert, type Surlignage, type TelechargementPdf, type VueGoogle } from '../../shared/google'
 import {
@@ -209,6 +209,37 @@ export async function lireSurlignages(cle: string): Promise<Surlignage[]> {
   } catch {
     return []
   }
+}
+
+/** Synchronisation entre PC : tous les surlignages de ce PC (id = empreinte de la clé, date = dernière modification). */
+export async function listerSurlignages(): Promise<{ id: string; maj: number; contenu: unknown }[]> {
+  let noms: string[]
+  try {
+    noms = await readdir(dossierSurlignages())
+  } catch {
+    return []
+  }
+  const sortie: { id: string; maj: number; contenu: unknown }[] = []
+  for (const nom of noms) {
+    if (!nom.endsWith(EXT)) continue
+    try {
+      const o = JSON.parse(ouvrir(await readFile(join(dossierSurlignages(), nom)))) as { cle?: unknown; modifie?: unknown; surlignages?: unknown }
+      const maj = typeof o.modifie === 'string' ? Date.parse(o.modifie) : NaN
+      if (cleValide(o.cle) && Number.isFinite(maj)) sortie.push({ id: nom.slice(0, -EXT.length), maj, contenu: { cle: o.cle, surlignages: surlignagesValides(o.surlignages) } })
+    } catch {
+      /* fichier illisible (autre profil Windows) : ignoré */
+    }
+  }
+  return sortie
+}
+
+/** Surlignages reçus de l'autre PC : écrits avec LEUR date (sinon ils repartiraient aussitôt dans l'autre sens). */
+export async function ecrireSurlignagesRecus(contenu: unknown, maj: number): Promise<void> {
+  const o = contenu as { cle?: unknown; surlignages?: unknown } | null
+  if (!o || !cleValide(o.cle) || !Number.isFinite(maj)) return
+  await mkdir(dossierSurlignages(), { recursive: true })
+  const propre = { version: 1, cle: o.cle, modifie: new Date(maj).toISOString(), surlignages: surlignagesValides(o.surlignages) }
+  await writeFile(fichierSurlignages(o.cle), sceller(JSON.stringify(propre)))
 }
 
 export async function ecrireSurlignages(cle: string, liste: unknown): Promise<boolean> {

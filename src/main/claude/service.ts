@@ -197,8 +197,72 @@ export class ServiceClaude {
     if (idValide(id) && this.enCours?.conversation !== id) {
       this.charger().delete(id)
       rmSync(join(this.dossierConv, `${id}.json`), { force: true })
+      // Trace datée : l'autre PC supprimera aussi cette conversation (synchronisation par Nextcloud).
+      const traces = this.lireTraces()
+      traces[id] = this.maintenant().getTime()
+      this.ecrireTraces(traces)
     }
     return this.lister()
+  }
+
+  // ---------- Synchronisation entre PC ----------
+
+  private get fichierTraces(): string {
+    return join(this.d.dossierDonnees, 'supprimees.json')
+  }
+
+  private lireTraces(): Record<string, number> {
+    try {
+      const o = JSON.parse(readFileSync(this.fichierTraces, 'utf8')) as Record<string, unknown>
+      return Object.fromEntries(Object.entries(o).filter((e): e is [string, number] => idValide(e[0]) && typeof e[1] === 'number'))
+    } catch {
+      return {}
+    }
+  }
+
+  private ecrireTraces(t: Record<string, number>): void {
+    try {
+      mkdirSync(this.d.dossierDonnees, { recursive: true })
+      writeFileSync(this.fichierTraces, JSON.stringify(t), 'utf8')
+    } catch {
+      /* au pire, la conversation revient de l'autre PC */
+    }
+  }
+
+  /** Conversations (et traces de suppression) pour la synchronisation ; la réponse en cours attend la fin. */
+  elementsSynchro(): { id: string; maj: number; contenu: unknown | null }[] {
+    const sortie: { id: string; maj: number; contenu: unknown | null }[] = []
+    for (const c of this.charger().values()) {
+      if (this.enCours?.conversation === c.id) continue
+      sortie.push({ id: c.id, maj: Date.parse(c.maj) || 0, contenu: c })
+    }
+    for (const [id, maj] of Object.entries(this.lireTraces())) if (!this.charger().has(id)) sortie.push({ id, maj, contenu: null })
+    return sortie
+  }
+
+  /** Conversation reçue de l'autre PC (null : supprimée là-bas). Jamais celle dont la réponse est en cours ici. */
+  appliquerSynchro(id: string, contenu: unknown | null, maj: number): void {
+    if (!idValide(id) || this.enCours?.conversation === id) return
+    if (contenu === null) {
+      this.charger().delete(id)
+      rmSync(join(this.dossierConv, `${id}.json`), { force: true })
+      const traces = this.lireTraces()
+      traces[id] = maj
+      this.ecrireTraces(traces)
+    } else {
+      const c = contenu as Stockee
+      if (c?.id !== id || !Array.isArray(c.messages) || typeof c.titre !== 'string') return
+      c.maj = new Date(maj).toISOString()
+      for (const m of c.messages) if (m.etat === 'en_cours') m.etat = 'arrete'
+      this.charger().set(id, c)
+      this.enregistrer(c)
+      const traces = this.lireTraces()
+      if (id in traces) {
+        delete traces[id]
+        this.ecrireTraces(traces)
+      }
+    }
+    this.d.surEvenement({ type: 'fin', conversation: id, message: (contenu as Stockee | null)?.messages?.at(-1) ?? ({} as MessageClaude) })
   }
 
   // ---------- Pièces jointes ----------

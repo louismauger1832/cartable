@@ -9,6 +9,69 @@ import type { ClientNextcloud } from '../nextcloud/client'
 import { sourceServeur } from '../serveur'
 import { sourceWolfram } from '../wolfram'
 import { brouiller, debrouiller, decider, noterAppliques, noterLocaux, type Distant, type Local } from './fusion'
+import { comparer, lireNomFichier, nomFichier, type Collection } from './elements'
+import { ecrireSurlignagesRecus, listerSurlignages } from '../google/pdf'
+import { sourceConversations } from '../claude'
+
+const DOSSIER_ELEMENTS = [...['.cartable-synchro'], 'elements']
+
+function collections(): Collection[] {
+  const liste: Collection[] = [{ nom: 'surlignages', lister: () => listerSurlignages(), appliquer: (_id, contenu, maj) => ecrireSurlignagesRecus(contenu, maj) }]
+  const conv = sourceConversations()
+  if (conv) liste.push({ nom: 'conversations', lister: () => conv.lister(), appliquer: (id, contenu, maj) => conv.appliquer(id, contenu, maj) })
+  return liste
+}
+
+/**
+ * Surlignages et conversations : un fichier brouillé par élément, daté comme l'élément (voir elements.ts). On ne lit
+ * que ce qui est plus récent là-bas, on n'envoie que ce qui est plus récent ici.
+ */
+async function synchroniserElements(client: ClientNextcloud): Promise<void> {
+  const compte = client.compte
+  let distants: { nom: string; collection: string; id: string; maj: number }[] = []
+  const dossier = await client.infosOuNull(DOSSIER_ELEMENTS)
+  if (dossier) {
+    const { enfants } = await client.lister(DOSSIER_ELEMENTS)
+    distants = enfants.flatMap((i) => {
+      const n = lireNomFichier(i.nom)
+      const maj = i.modifie ? Date.parse(i.modifie) : NaN
+      return n && Number.isFinite(maj) ? [{ nom: i.nom, ...n, maj }] : []
+    })
+  }
+  let dossierPret = Boolean(dossier)
+  for (const col of collections()) {
+    const locaux = await col.lister()
+    const d = comparer(locaux, distants.filter((x) => x.collection === col.nom))
+    for (const id of d.recevoir) {
+      try {
+        const morceaux: Uint8Array[] = []
+        for await (const m of client.telecharger([...DOSSIER_ELEMENTS, nomFichier(col.nom, id)])) morceaux.push(m)
+        const o = debrouiller(new Uint8Array(Buffer.concat(morceaux)), compte)?.element
+        if (o) await col.appliquer(id, o.valeur ?? null, o.maj)
+      } catch {
+        /* élément illisible : nouvel essai au prochain cycle */
+      }
+    }
+    for (const id of d.envoyer) {
+      const e = locaux.find((x) => x.id === id)
+      if (!e) continue
+      if (!dossierPret) {
+        if (!(await client.infosOuNull(DOSSIER))) await client.creerDossier(DOSSIER)
+        await client.creerDossier(DOSSIER_ELEMENTS)
+        dossierPret = true
+      }
+      const existant = distants.find((x) => x.collection === col.nom && x.id === id)
+      const info = existant ? await client.infosOuNull([...DOSSIER_ELEMENTS, existant.nom]) : null
+      await client.envoyer(
+        [...DOSSIER_ELEMENTS, nomFichier(col.nom, id)],
+        brouiller({ element: { valeur: e.contenu, maj: e.maj } }, compte),
+        info?.etag ? { type: 'remplacer', etag: info.etag } : { type: 'nouveau' },
+        Math.floor(e.maj / 1000)
+      )
+    }
+    if (d.recevoir.length || d.envoyer.length) log.info(`Synchro : ${col.nom} (${d.recevoir.length} reçus, ${d.envoyer.length} envoyés)`)
+  }
+}
 
 /**
  * Synchronisation des connecteurs entre les PC de Louis (0.6.5) par son Nextcloud : clé Wolfram, identifiants
@@ -104,6 +167,7 @@ async function cycle(): Promise<void> {
       await client.envoyer(FICHIER, octets, infos?.etag ? { type: 'remplacer', etag: infos.etag } : { type: 'nouveau' }, Math.floor(Date.now() / 1000))
       log.info(`Synchro : envoyé (${Object.keys(d.envoyer).join(', ')})`)
     }
+    await synchroniserElements(client)
     derniereErreur = ''
   } catch (e) {
     const texte = e instanceof Error ? `${e.name}: ${(e as { code?: string }).code ?? ''}` : 'inconnue'
