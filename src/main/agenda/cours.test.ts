@@ -44,7 +44,8 @@ describe('devoirs lus dans le cache du module Cours', () => {
         { id: 'f' } // mal formé
       ]),
       'louis@lycee.fr',
-      MAINTENANT
+      MAINTENANT,
+      new Set(['a', 'b', 'c', 'd', 'e', 'f'].map((id) => `m1/${id}`))
     )
     expect(l).toEqual([
       { id: 'a', titre: 'Devoir a', matiere: 'Maths', echeance: '2026-12-15', lien: 'https://classroom.google.com/c/x/a/a' },
@@ -52,11 +53,17 @@ describe('devoirs lus dans le cache du module Cours', () => {
     ])
   })
 
+  it('seulement les devoirs choisis par Louis', () => {
+    const c = cache([devoir('a', Date.UTC(2026, 11, 15)), devoir('b', Date.UTC(2026, 11, 16))])
+    expect(devoirsDepuisCacheCours(c, null, MAINTENANT, new Set(['m1/b', 'm2/a']))?.map((d) => d.id)).toEqual(['b'])
+    expect(devoirsDepuisCacheCours(c, null, MAINTENANT, new Set())).toEqual([])
+  })
+
   it('cache absent, d’une autre version ou d’un autre compte : null', () => {
-    expect(devoirsDepuisCacheCours(null, 'louis@lycee.fr', MAINTENANT)).toBeNull()
-    expect(devoirsDepuisCacheCours({ ...cache([]), version: VERSION_CACHE_COURS + 1 }, 'louis@lycee.fr', MAINTENANT)).toBeNull()
-    expect(devoirsDepuisCacheCours(cache([], 'autre@lycee.fr'), 'louis@lycee.fr', MAINTENANT)).toBeNull()
-    expect(devoirsDepuisCacheCours({ version: VERSION_CACHE_COURS, donnees: {} }, null, MAINTENANT)).toBeNull()
-    expect(devoirsDepuisCacheCours(cache([]), 'louis@lycee.fr', MAINTENANT)).toEqual([])
+    expect(devoirsDepuisCacheCours(null, 'louis@lycee.fr', MAINTENANT, new Set())).toBeNull()
+    expect(devoirsDepuisCacheCours({ ...cache([]), version: VERSION_CACHE_COURS + 1 }, 'louis@lycee.fr', MAINTENANT, new Set())).toBeNull()
+    expect(devoirsDepuisCacheCours(cache([], 'autre@lycee.fr'), 'louis@lycee.fr', MAINTENANT, new Set())).toBeNull()
+    expect(devoirsDepuisCacheCours({ version: VERSION_CACHE_COURS, donnees: {} }, null, MAINTENANT, new Set())).toBeNull()
+    expect(devoirsDepuisCacheCours(cache([]), 'louis@lycee.fr', MAINTENANT, new Set())).toEqual([])
   })
 })

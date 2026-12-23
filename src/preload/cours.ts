@@ -13,5 +13,8 @@ export const apiCours: ApiCours = {
   ouvrirDriveNavigateur: (driveId) => ipcRenderer.invoke(C.ouvrirDriveNavigateur, driveId),
   allerConnecteurs: () => ipcRenderer.send(C.allerConnecteurs),
   surEtat: (rappel) => ecouter<EtatCours>(C.changementEtat, rappel),
-  surDonnees: (rappel) => ecouter<DonneesCours | null>(C.changementDonnees, rappel)
+  surDonnees: (rappel) => ecouter<DonneesCours | null>(C.changementDonnees, rappel),
+  choix: () => ipcRenderer.invoke(C.choix),
+  choisir: (matiereId, id, oui) => ipcRenderer.invoke(C.choisir, matiereId, id, oui === true),
+  surChoix: (rappel) => ecouter<string[]>(C.changementChoix, rappel)
 }

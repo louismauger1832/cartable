@@ -2,6 +2,17 @@
 
 Toutes les versions de Cartable, de la plus récente à la plus ancienne.
 
+## 1.2.0 · 23/12/2026
+
+### Devoirs : c'est toi qui choisis
+
+- Une publication Classroom avec une partie à rendre n'est plus comptée comme un devoir : rien n'est à rendre tant que
+  tu n'as pas cliqué sur **« À rendre »** à côté. Un deuxième clic la retire.
+- **Cours → Tous les devoirs** : tes devoirs choisis en haut, puis toutes les publications de tes profs, avec un menu
+  pour n'afficher qu'une classe. Le bouton est aussi dans la page de chaque matière et dans la recherche de Cours.
+- Les compteurs de Cours et « À suivre » sur l'Accueil ne montrent plus que tes devoirs choisis.
+- Ta sélection te suit d'un PC à l'autre par ton Nextcloud.
+
 ## 1.1.0 · 23/12/2026
 
 ### Claude, vrai professeur

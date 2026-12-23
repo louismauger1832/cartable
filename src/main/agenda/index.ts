@@ -9,6 +9,7 @@ import { expediteurValide } from '../ipc'
 import { fenetresCachees } from '../mode'
 import log from '../journal'
 import { creerStockageCache } from './cache'
+import { choixDevoirs } from '../cours/choix'
 import { lireDevoirsCours } from './cours'
 import { periodeValide, ServiceAgenda } from './service'
 
@@ -30,7 +31,7 @@ export function demarrerAgenda(principale: BrowserWindow): void {
     requete: requeteGoogle,
     etatGoogle,
     cache: creerStockageCache(join(dossier, 'agenda-cache.chiffre'), (m) => log.warn(m)),
-    lireDevoirs: () => lireDevoirsCours(dossier, etatGoogle().compte, new Date()),
+    lireDevoirs: () => lireDevoirsCours(dossier, etatGoogle().compte, new Date(), choixDevoirs.lire()),
     journal: { info: (m) => log.info(m), warn: (m) => log.warn(m) }
   })
   const valide = (e: IpcMainInvokeEvent): boolean =>
@@ -86,6 +87,9 @@ export function demarrerAgenda(principale: BrowserWindow): void {
   watchFile(join(dossier, FICHIER_CACHE_COURS), { interval: INTERVALLE_COURS_MS, persistent: false }, (courant, precedent) => {
     if (courant.mtimeMs !== precedent.mtimeMs) service.signaler()
   })
+
+  // Devoir choisi ou retiré (page Cours, ou autre PC) : l'Accueil suit aussitôt.
+  choixDevoirs.surChangement(() => service.signaler())
 
   // Modes capture / headless : aucun appel réseau automatique (l'IPC répond quand même, depuis le cache).
   if (!fenetresCachees()) {

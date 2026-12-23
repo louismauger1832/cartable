@@ -15,7 +15,9 @@ import {
   MessageCircleQuestionMark,
   NotebookPen,
   Paperclip,
-  type LucideIcon
+  type LucideIcon,
+  Check,
+  Plus
 } from 'lucide-react'
 import {
   decouperLiens,
@@ -27,6 +29,7 @@ import {
   type Support
 } from '../../../../shared/cours'
 import { DossierDrive } from './DossierDrive'
+import { choisirDevoir, useEstChoisi } from './useChoix'
 import { classeEtat, dateCourte, echeanceProche, estPdf, libelleEcheance, ouvrableDansLecteur, segmentsSurlignes } from './logique'
 
 const api = (): typeof window.cartable.cours => window.cartable.cours
@@ -220,13 +223,16 @@ interface PropsLigne {
 export const LigneDevoir = memo(function LigneDevoir({ devoir: d, matiere, avecMatiere, termes, maintenant }: PropsLigne & { devoir: Devoir }): React.JSX.Element {
   const [ouvert, setOuvert] = useState(false)
   const etat = etatDuRendu(d, maintenant)
-  const proche = echeanceProche(d, maintenant)
+  const choisi = useEstChoisi(d)
+  const nonRendu = etat === 'a_faire' || etat === 'en_retard'
+  const proche = choisi && echeanceProche(d, maintenant)
   const nbPieces = d.piecesJointes.length
   const { icone: Icone, libelle: genre } = GENRES[d.genre]
   const style = { '--couleur-matiere': matiere?.couleur ?? 'var(--texte-3)' } as React.CSSProperties
 
   return (
     <div className={`cours-ligne${ouvert ? ' ouverte' : ''}`} style={style}>
+      <div className="cours-ligne-rang">
       <button className="cours-ligne-tete" onClick={() => setOuvert((o) => !o)} aria-expanded={ouvert}>
         <span className="cours-ligne-icone">
           <Icone size={16} strokeWidth={1.7} />
@@ -238,7 +244,7 @@ export const LigneDevoir = memo(function LigneDevoir({ devoir: d, matiere, avecM
           <span className="cours-ligne-meta">
             {avecMatiere && matiere && <span className="cours-ligne-matiere">{matiere.nom}</span>}
             {genre && <span>{genre}</span>}
-            <span className={proche ? 'cours-proche' : undefined}>{libelleEcheance(d, etat, maintenant)}</span>
+            <span className={proche ? 'cours-proche' : undefined}>{libelleEcheance(d, etat, maintenant, choisi)}</span>
             {nbPieces > 0 && (
               <span className="cours-ligne-pj">
                 <Paperclip size={12} strokeWidth={1.8} /> {nbPieces}
@@ -246,9 +252,21 @@ export const LigneDevoir = memo(function LigneDevoir({ devoir: d, matiere, avecM
             )}
           </span>
         </span>
-        <span className={`cours-etat ${classeEtat(etat)}`}>{libelleEtat(etat, d)}</span>
+        {(!nonRendu || (choisi && etat === 'en_retard')) && <span className={`cours-etat ${classeEtat(etat)}`}>{libelleEtat(etat, d)}</span>}
         <ChevronDown size={16} strokeWidth={1.7} className="cours-chevron" />
       </button>
+      {nonRendu && (
+        <button
+          type="button"
+          className={`cours-choix${choisi ? ' choisi' : ''}`}
+          aria-pressed={choisi}
+          title={choisi ? 'Retirer de mes devoirs à rendre' : 'Ajouter à mes devoirs à rendre'}
+          onClick={() => choisirDevoir(d, !choisi)}
+        >
+          {choisi ? <Check size={13} strokeWidth={2.2} /> : <Plus size={13} strokeWidth={2} />} À rendre
+        </button>
+      )}
+      </div>
       {ouvert && (
         <Detail>
           <Description texte={d.description} termes={termes} />

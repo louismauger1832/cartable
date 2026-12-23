@@ -6,6 +6,7 @@ import { fenetresCachees } from '../mode'
 import { sourceEcoleDirecte } from '../ecoledirecte'
 import { nextcloudPourSynchro } from '../nextcloud'
 import type { ClientNextcloud } from '../nextcloud/client'
+import { choixDevoirs } from '../cours/choix'
 import { sourceServeur } from '../serveur'
 import { sourceWolfram } from '../wolfram'
 import { brouiller, debrouiller, decider, noterAppliques, noterLocaux, type Distant, type Local } from './fusion'
@@ -101,7 +102,11 @@ interface Source {
 }
 
 function sources(): Record<string, Source> {
-  const s: Record<string, Source> = { serveur: sourceServeur() }
+  const s: Record<string, Source> = {
+    serveur: sourceServeur(),
+    // Devoirs choisis comme « à rendre » : liste vide = rien de choisi (null), pour que l'autre PC la remplisse.
+    devoirs: { lire: () => (choixDevoirs.lire().length ? choixDevoirs.lire() : null), appliquer: (v) => void choixDevoirs.remplacer(v) }
+  }
   const w = sourceWolfram()
   if (w) s.wolfram = w
   const ed = sourceEcoleDirecte()

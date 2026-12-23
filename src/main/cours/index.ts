@@ -11,6 +11,7 @@ import { etatGoogle, requeteGoogleJson, surChangementGoogle } from '../connecteu
 import { ErreurGoogle, versErreurGoogle } from '../connecteurs/google/erreurs'
 import { OuvertureRemplacee, PdfTropGros, messageEchecPdf, ouvrirFichierDrive } from '../google/pdf'
 import { ecrireCache, lireCache } from './cache'
+import { choixDevoirs } from './choix'
 import { AccesDossiers, ERREUR_DOSSIER_INCONNU, dossierDe, listerContenuDossier } from './dossiers'
 import { recupererCours } from './recuperation'
 import { idDriveValide, urlSure } from './analyse'
@@ -104,6 +105,9 @@ export function demarrerCours(principale: BrowserWindow): void {
     dernieresDonneesEnvoyees = d
     return d
   })
+  ipcMain.handle(C.choix, (e) => (valide(e) ? choixDevoirs.lire() : null))
+  ipcMain.handle(C.choisir, (e, matiereId: unknown, id: unknown, oui: unknown) => (valide(e) ? choixDevoirs.choisir(matiereId, id, oui) : null))
+  choixDevoirs.surChangement((choix) => envoyer(C.changementChoix, choix))
   ipcMain.handle(C.actualiser, async (e, force: unknown) => {
     if (!valide(e)) return null
     await magasin.actualiser(force === true)

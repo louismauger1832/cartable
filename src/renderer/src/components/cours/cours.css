@@ -441,6 +441,51 @@
 .cours-ligne-tete:hover::before {
   opacity: 1;
 }
+/* Ligne d'un devoir : la tête (ouvre le détail) et, à côté, le choix « À rendre » */
+.cours-ligne-rang {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.cours-ligne-rang .cours-ligne-tete {
+  flex: 1;
+  min-width: 0;
+}
+.cours-choix {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  margin-right: 8px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  border: 1px solid var(--bordure);
+  font-size: 11.5px;
+  color: var(--texte-2);
+  white-space: nowrap;
+}
+.cours-choix:hover {
+  color: var(--texte);
+  border-color: var(--bordure-forte);
+}
+.cours-choix.choisi {
+  color: var(--rubrique-clair);
+  border-color: rgba(var(--rubrique-rgb), 0.5);
+  background: rgba(var(--rubrique-rgb), 0.16);
+}
+.cours-filtre {
+  margin-left: auto;
+  max-width: 230px;
+  height: 28px;
+  padding: 0 8px;
+  border-radius: 8px;
+  border: 1px solid var(--bordure);
+  background: var(--carte-haute);
+  color: var(--texte);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 400;
+}
 .cours-ligne-icone {
   flex: none;
   width: var(--tuile);

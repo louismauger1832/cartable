@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { cleDevoir } from '../../../../shared/cours'
 import type { Devoir, DonneesCours, Matiere, Support, Theme } from '../../../../shared/cours'
 import {
   compterAFaire,
@@ -125,14 +126,20 @@ describe('sections des devoirs', () => {
   const tous = [sansDateAncien, rendu, plusTard, enRetardAncien, note, bientot, sansDateRecent, enRetardRecent]
 
   it('trie chaque section par échéance, la plus proche de maintenant d’abord', () => {
-    const s = sectionsDevoirs(tous, MAINTENANT)
+    const s = sectionsDevoirs(tous, MAINTENANT, new Set(tous.map(cleDevoir)))
     expect(s.enRetard.map((d) => d.id)).toEqual(['r2', 'r1'])
     expect(s.aFaire.map((d) => d.id)).toEqual(['f1', 'f2', 'f4', 'f3'])
     expect(s.termines.map((d) => d.id)).toEqual(['t2', 't1'])
   })
 
   it('compte à faire et en retard par matière', () => {
-    expect(compterAFaire([...tous, devoir({ matiereId: 'i', echeance: MAINTENANT + JOUR })], MAINTENANT)).toEqual(
+    const avec = [...tous, devoir({ matiereId: 'i', echeance: MAINTENANT + JOUR })]
+    expect(compterAFaire(avec, MAINTENANT, new Set()).size).toBe(0)
+    const rien = sectionsDevoirs(tous, MAINTENANT, new Set())
+    expect([rien.enRetard.length, rien.aFaire.length]).toEqual([0, 0])
+    expect(rien.autres).toHaveLength(6)
+    expect(rien.termines).toHaveLength(2)
+    expect(compterAFaire(avec, MAINTENANT, new Set(avec.map(cleDevoir)))).toEqual(
       new Map([
         ['m', { aFaire: 4, enRetard: 2 }],
         ['i', { aFaire: 1, enRetard: 0 }]

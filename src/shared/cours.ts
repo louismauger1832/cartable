@@ -19,7 +19,10 @@ export const CANAUX_COURS = {
   ouvrirDriveNavigateur: 'cours:ouvrir-drive-navigateur',
   allerConnecteurs: 'cours:aller-connecteurs',
   changementEtat: 'cours:changement-etat',
-  changementDonnees: 'cours:changement-donnees'
+  changementDonnees: 'cours:changement-donnees',
+  choix: 'cours:choix',
+  choisir: 'cours:choisir',
+  changementChoix: 'cours:changement-choix'
 } as const
 
 /** Fichier de cache dans userData (une seule copie, celle du dernier compte connecté). */
@@ -168,9 +171,16 @@ export interface ApiCours {
   allerConnecteurs(): void
   surEtat(rappel: (etat: EtatCours) => void): () => void
   surDonnees(rappel: (donnees: DonneesCours | null) => void): () => void
+  /** Devoirs choisis par Louis comme « à rendre » (clés `cleDevoir`). Les autres ne comptent nulle part. */
+  choix(): Promise<string[] | null>
+  choisir(matiereId: string, id: string, oui: boolean): Promise<string[] | null>
+  surChoix(rappel: (choix: string[]) => void): () => void
 }
 
 // ---------- Fonctions pures partagées ----------
+
+/** Clé d'un devoir dans la sélection de Louis (les identifiants de devoir ne sont uniques que par matière). */
+export const cleDevoir = (d: Pick<Devoir, 'matiereId' | 'id'>): string => `${d.matiereId}/${d.id}`
 
 export type EtatRendu = 'a_faire' | 'en_retard' | 'rendu' | 'note'
 

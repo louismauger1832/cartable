@@ -2,7 +2,7 @@ import { readFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { ouvrir } from '../chiffrement'
 import { partiesParis, type DevoirASuivre } from '../../shared/agenda'
-import { etatDuRendu, FICHIER_CACHE_COURS, VERSION_CACHE_COURS, type Devoir, type Matiere } from '../../shared/cours'
+import { cleDevoir, etatDuRendu, FICHIER_CACHE_COURS, VERSION_CACHE_COURS, type Devoir, type Matiere } from '../../shared/cours'
 
 /**
  * Devoirs Classroom pour le cadre « À suivre » de l'Accueil : lus en LECTURE SEULE dans le cache du module Cours
@@ -13,8 +13,8 @@ import { etatDuRendu, FICHIER_CACHE_COURS, VERSION_CACHE_COURS, type Devoir, typ
 
 const tableau = (v: unknown): v is unknown[] => Array.isArray(v)
 
-/** Devoirs « à faire » avec une échéance, mis en forme (logique pure, testée). */
-export function devoirsDepuisCacheCours(brut: unknown, compte: string | null, maintenant: Date): DevoirASuivre[] | null {
+/** Devoirs choisis par Louis, « à faire » avec une échéance, mis en forme (logique pure, testée). */
+export function devoirsDepuisCacheCours(brut: unknown, compte: string | null, maintenant: Date, choix: ReadonlySet<string>): DevoirASuivre[] | null {
   if (!brut || typeof brut !== 'object') return null
   const c = brut as { version?: unknown; compte?: unknown; donnees?: { matieres?: unknown; devoirs?: unknown } }
   if (c.version !== VERSION_CACHE_COURS || !c.donnees) return null
@@ -29,6 +29,7 @@ export function devoirsDepuisCacheCours(brut: unknown, compte: string | null, ma
   const resultat: DevoirASuivre[] = []
   for (const d of devoirs as Partial<Devoir>[]) {
     if (!d || typeof d.id !== 'string' || typeof d.titre !== 'string') continue
+    if (typeof d.matiereId !== 'string' || !choix.has(cleDevoir({ matiereId: d.matiereId, id: d.id }))) continue
     if (typeof d.echeance !== 'number' || !Number.isFinite(d.echeance)) continue
     const rendu = d.rendu && typeof d.rendu === 'object' ? d.rendu : null
     if (etatDuRendu({ echeance: d.echeance, rendu }, maintenant.getTime()) !== 'a_faire') continue
@@ -36,7 +37,7 @@ export function devoirsDepuisCacheCours(brut: unknown, compte: string | null, ma
     resultat.push({
       id: d.id,
       titre: d.titre.trim() || '(sans titre)',
-      matiere: (typeof d.matiereId === 'string' && noms.get(d.matiereId)) || '',
+      matiere: noms.get(d.matiereId) ?? '',
       echeance: p.date,
       ...(d.echeanceHeure === true ? { heure: p.heure } : {}),
       ...(typeof d.lien === 'string' && d.lien ? { lien: d.lien } : {})
@@ -45,10 +46,10 @@ export function devoirsDepuisCacheCours(brut: unknown, compte: string | null, ma
   return resultat
 }
 
-export async function lireDevoirsCours(dossierUtilisateur: string, compte: string | null, maintenant: Date): Promise<DevoirASuivre[] | null> {
+export async function lireDevoirsCours(dossierUtilisateur: string, compte: string | null, maintenant: Date, choix: readonly string[]): Promise<DevoirASuivre[] | null> {
   try {
     const texte = ouvrir(await readFile(join(dossierUtilisateur, FICHIER_CACHE_COURS)))
-    return devoirsDepuisCacheCours(JSON.parse(texte), compte, maintenant)
+    return devoirsDepuisCacheCours(JSON.parse(texte), compte, maintenant, new Set(choix))
   } catch {
     return null
   }

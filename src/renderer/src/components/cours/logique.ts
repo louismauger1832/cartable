@@ -1,5 +1,6 @@
 import { empreinteChemin } from '../gmail/format'
 import {
+  cleDevoir,
   etatDuRendu,
   type Devoir,
   type DonneesCours,
@@ -156,22 +157,26 @@ export function segmentsSurlignes(texte: string, termes: readonly string[]): Seg
 export interface SectionsDevoirs {
   enRetard: Devoir[]
   aFaire: Devoir[]
+  /** Pas rendus et pas choisis par Louis : simples publications, du plus récent au plus ancien. */
+  autres: Devoir[]
   termines: Devoir[]
 }
 
 /**
- * Trois sections, chacune triée par échéance, la plus proche de maintenant d'abord :
+ * « En retard » et « à faire » ne contiennent que les devoirs choisis par Louis (`choix`, clés `cleDevoir`).
+ * Sections triées par échéance, la plus proche de maintenant d'abord :
  * - en retard : du plus récemment dépassé au plus ancien ;
  * - à faire : de l'échéance la plus proche à la plus lointaine, puis les « sans date » (plus récents d'abord) ;
  * - rendus et notés : du plus récent au plus ancien.
  */
-export function sectionsDevoirs(devoirs: readonly Devoir[], maintenant: number): SectionsDevoirs {
-  const s: SectionsDevoirs = { enRetard: [], aFaire: [], termines: [] }
+export function sectionsDevoirs(devoirs: readonly Devoir[], maintenant: number, choix: ReadonlySet<string>): SectionsDevoirs {
+  const s: SectionsDevoirs = { enRetard: [], aFaire: [], autres: [], termines: [] }
   for (const d of devoirs) {
     const e = etatDuRendu(d, maintenant)
-    if (e === 'en_retard') s.enRetard.push(d)
-    else if (e === 'a_faire') s.aFaire.push(d)
-    else s.termines.push(d)
+    if (e !== 'en_retard' && e !== 'a_faire') s.termines.push(d)
+    else if (!choix.has(cleDevoir(d))) s.autres.push(d)
+    else if (e === 'en_retard') s.enRetard.push(d)
+    else s.aFaire.push(d)
   }
   const date = (d: Devoir): number => d.echeance ?? d.creation
   s.enRetard.sort((a, b) => date(b) - date(a))
@@ -182,15 +187,16 @@ export function sectionsDevoirs(devoirs: readonly Devoir[], maintenant: number):
     return a.echeance - b.echeance
   })
   s.termines.sort((a, b) => date(b) - date(a))
+  s.autres.sort((a, b) => b.creation - a.creation)
   return s
 }
 
-/** Nombre de devoirs à faire et en retard d'une matière (pastilles de la colonne). */
-export function compterAFaire(devoirs: readonly Devoir[], maintenant: number): Map<string, { aFaire: number; enRetard: number }> {
+/** Nombre de devoirs choisis, à faire et en retard, d'une matière (pastilles de la colonne). */
+export function compterAFaire(devoirs: readonly Devoir[], maintenant: number, choix: ReadonlySet<string>): Map<string, { aFaire: number; enRetard: number }> {
   const c = new Map<string, { aFaire: number; enRetard: number }>()
   for (const d of devoirs) {
     const e = etatDuRendu(d, maintenant)
-    if (e !== 'a_faire' && e !== 'en_retard') continue
+    if ((e !== 'a_faire' && e !== 'en_retard') || !choix.has(cleDevoir(d))) continue
     const x = c.get(d.matiereId) ?? { aFaire: 0, enRetard: 0 }
     if (e === 'a_faire') x.aFaire++
     else x.enRetard++
@@ -371,9 +377,11 @@ export function formaterEcheance(ms: number, avecHeure: boolean, maintenant: num
 }
 
 /** « À rendre demain, 23:59 », « Était à rendre hier », « Sans date limite ». */
-export function libelleEcheance(d: Devoir, etat: EtatRendu, maintenant: number): string {
+export function libelleEcheance(d: Devoir, etat: EtatRendu, maintenant: number, choisi = true): string {
   if (d.echeance === null) return 'Sans date limite'
   const quand = formaterEcheance(d.echeance, d.echeanceHeure, maintenant)
+  // Publication que Louis n'a pas choisie : la date du professeur, sans dire que c'est à rendre.
+  if (!choisi && (etat === 'a_faire' || etat === 'en_retard')) return `Échéance : ${quand.charAt(0).toLowerCase()}${quand.slice(1)}`
   if (etat === 'en_retard') return `Était à rendre : ${quand.charAt(0).toLowerCase()}${quand.slice(1)}`
   return `À rendre : ${quand.charAt(0).toLowerCase()}${quand.slice(1)}`
 }

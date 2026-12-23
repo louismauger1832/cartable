@@ -41,6 +41,7 @@ import {
   type Rubrique
 } from './logique'
 import { useCours, useMaintenant } from './useCours'
+import { useChoix } from './useChoix'
 import { oublierReplies, useReplies } from './useReplies'
 import './cours.css'
 
@@ -58,6 +59,8 @@ const memoireVue: { selection: Selection; cloud: boolean } = { selection: 'tous'
 
 /** Rendus et notés : les plus récents d'abord, le reste sur demande. */
 const TERMINES_VISIBLES = 15
+/** Publications non choisies montrées d'emblée. */
+const AUTRES_VISIBLES = 12
 const SANS_TERMES: readonly string[] = []
 
 const apiCours = (): typeof window.cartable.cours => window.cartable.cours
@@ -253,8 +256,9 @@ function Cours({
   const matiere = selection === 'tous' ? undefined : matieres.get(selection)
   const vue: Selection = matiere ? selection : 'tous'
 
+  const choix = useChoix()
   const rubriques = useMemo(() => (matiere ? rubriquesDe(donnees, matiere.id) : []), [donnees, matiere])
-  const compteurs = useMemo(() => compterAFaire(donnees.devoirs, maintenant), [donnees, maintenant])
+  const compteurs = useMemo(() => compterAFaire(donnees.devoirs, maintenant, choix), [donnees, maintenant, choix])
   const index = useMemo(() => indexerRecherche(donnees), [donnees])
   const termes = useMemo(() => (requeteDiferee.trim() ? termesDe(requeteDiferee) : SANS_TERMES), [requeteDiferee])
   const resultats = useMemo((): Trouvailles | null => {
@@ -561,7 +565,7 @@ function Entete({
           <div className="cours-entete-textes">
             <h1 className="cours-titre">Tous les devoirs</h1>
             <p className="cours-sous-titre-page">
-              {totalAFaire === 0 ? 'Rien à rendre pour l’instant' : `${pluriel(totalAFaire, 'devoir')} à rendre`} · toutes matières, triés par échéance
+              {totalAFaire === 0 ? 'Rien à rendre pour l’instant' : `${pluriel(totalAFaire, 'devoir')} à rendre`} · seulement ceux que tu as choisis
             </p>
           </div>
         </div>
@@ -583,7 +587,7 @@ function Entete({
                 {libelleProfesseurs(matiere.professeurs)}
               </span>
             )}
-            {[matiere.section, aRendre ? `${pluriel(aRendre, 'devoir')} à rendre` : 'Rien à rendre'].filter(Boolean).join(' · ')}
+            {[matiere.section, aRendre ? `${pluriel(aRendre, 'devoir')} à rendre` : null].filter(Boolean).join(' · ')}
           </p>
         </div>
         {matiere.lien && (
@@ -648,13 +652,14 @@ function BarreRubriques({
 
 // ---------- Contenus ----------
 
-function Section({ titre, nombre, accent, children }: { titre: string; nombre: number; accent?: 'retard'; children: React.ReactNode }): React.JSX.Element {
+function Section({ titre, nombre, accent, outil, children }: { titre: string; nombre: number; accent?: 'retard'; outil?: React.ReactNode; children: React.ReactNode }): React.JSX.Element {
   return (
     <section className={`carte cours-section${accent ? ` ${accent}` : ''}`}>
       <EclatCarte />
       <h2 className="cours-section-titre">
         {titre}
         <span className="cours-section-nombre">{nombre}</span>
+        {outil}
       </h2>
       <div className="cours-lignes">{children}</div>
     </section>
@@ -670,7 +675,15 @@ function VueTravaux({
   matieres: Map<string, Matiere>
   maintenant: number
 }): React.JSX.Element {
-  const s = useMemo(() => sectionsDevoirs(devoirs, maintenant), [devoirs, maintenant])
+  const choix = useChoix()
+  const s = useMemo(() => sectionsDevoirs(devoirs, maintenant, choix), [devoirs, maintenant, choix])
+  // Classe dont on montre les publications ('' : toutes).
+  const [classe, setClasse] = useState('')
+  const [toutesAutres, setToutesAutres] = useState(false)
+  const classes = [...matieres.values()].filter((m) => s.autres.some((d) => d.matiereId === m.id))
+  const filtre = classes.some((m) => m.id === classe) ? classe : ''
+  const autres = filtre ? s.autres.filter((d) => d.matiereId === filtre) : s.autres
+  const autresVisibles = toutesAutres ? autres : autres.slice(0, AUTRES_VISIBLES)
   const [tousTermines, setTousTermines] = useState(false)
   if (devoirs.length === 0) return <ContenuVide texte="Aucun travail pour l’instant." />
   const termines = tousTermines ? s.termines : s.termines.slice(0, TERMINES_VISIBLES)
@@ -691,9 +704,40 @@ function VueTravaux({
           {s.enRetard.map(ligne)}
         </Section>
       )}
-      <Section titre="À faire" nombre={s.aFaire.length}>
-        {s.aFaire.length ? s.aFaire.map(ligne) : <p className="cours-vide-texte">Tout est rendu. Bien joué.</p>}
+      <Section titre="À rendre" nombre={s.aFaire.length}>
+        {s.aFaire.length ? (
+          s.aFaire.map(ligne)
+        ) : (
+          <p className="cours-vide-texte">
+            {s.autres.length ? 'Rien pour l’instant. Clique sur « À rendre » à côté d’une publication pour l’ajouter ici.' : 'Tout est rendu. Bien joué.'}
+          </p>
+        )}
       </Section>
+      {s.autres.length > 0 && (
+        <Section
+          titre="Publiés par tes profs"
+          nombre={autres.length}
+          outil={
+            classes.length > 1 && (
+              <select className="cours-filtre" value={filtre} aria-label="Choisir une classe" onChange={(e) => setClasse(e.target.value)}>
+                <option value="">Toutes les classes</option>
+                {classes.map((m) => (
+                  <option key={m.id} value={m.id}>
+                    {m.nom}
+                  </option>
+                ))}
+              </select>
+            )
+          }
+        >
+          {autresVisibles.map(ligne)}
+          {autres.length > autresVisibles.length && (
+            <button className="cours-plus" onClick={() => setToutesAutres(true)}>
+              Afficher les {autres.length - autresVisibles.length} autres
+            </button>
+          )}
+        </Section>
+      )}
       {s.termines.length > 0 && (
         <Section titre="Rendus et notés" nombre={s.termines.length}>
           {termines.map(ligne)}
