@@ -22,6 +22,11 @@ export function nextcloudPourSynchro(): ServiceNextcloud['connexion'] | null {
   return serviceCourant ? serviceCourant.connexion : null
 }
 
+/** Recherche globale (Ctrl K) dans le Nextcloud connecté. */
+export function nextcloudRecherche(texte: string): ReturnType<ServiceNextcloud['rechercher']> {
+  return serviceCourant ? serviceCourant.rechercher(texte) : Promise.resolve([])
+}
+
 export function demarrerNextcloud(principale: BrowserWindow): void {
   const versRendu = (canal: string, valeur: unknown): void => {
     if (!principale.isDestroyed()) principale.webContents.send(canal, valeur)

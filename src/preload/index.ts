@@ -13,6 +13,7 @@ import { apiWolfram } from './wolfram'
 import { apiEcoleDirecte } from './ecoledirecte'
 import { apiActualites } from './actualites'
 import { apiClaude } from './claude'
+import { apiRecherche } from './recherche'
 import { CANAUX } from '../shared/ipc'
 import type { CartableApi, EtatMaj, OutilId, PageId, Reglages } from '../shared/types'
 
@@ -56,7 +57,8 @@ const api: CartableApi = {
   wolfram: apiWolfram,
   ecoleDirecte: apiEcoleDirecte,
   actualites: apiActualites,
-  claude: apiClaude
+  claude: apiClaude,
+  recherche: apiRecherche
 }
 
 // Les fenêtres de capture (P1) ont leur propre preload (capture.ts) : celui-ci n'y est jamais chargé.

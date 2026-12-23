@@ -412,6 +412,26 @@ export class ServiceClaude {
     return r.ok ? { ok: true, conversation: c.id } : r
   }
 
+  /** Recherche globale : titre ou texte des messages (sans accents ni casse), 10 conversations au plus. */
+  rechercher(texte: unknown): { id: string; titre: string; extrait: string; maj: string }[] {
+    if (typeof texte !== 'string' || !texte.trim()) return []
+    const plat = (s: string): string => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
+    const q = plat(texte.trim().slice(0, 200))
+    const sortie: { id: string; titre: string; extrait: string; maj: string }[] = []
+    for (const c of [...this.charger().values()].sort((a, b) => b.maj.localeCompare(a.maj))) {
+      const msg = c.messages.find((m) => plat(m.texte).includes(q))
+      if (!plat(c.titre).includes(q) && !msg) continue
+      let extrait = ''
+      if (msg) {
+        const i = plat(msg.texte).indexOf(q)
+        extrait = apercuDe(msg.texte.slice(Math.max(0, i - 60), i + 120))
+      }
+      sortie.push({ id: c.id, titre: c.titre, extrait, maj: c.maj })
+      if (sortie.length >= 10) break
+    }
+    return sortie
+  }
+
   /** Demande d'ouverture d'une conversation (fenêtre Claude qui s'ouvre, ou déjà ouverte). */
   montrer(id: unknown): void {
     if (!idValide(id) || !this.charger().has(id)) return

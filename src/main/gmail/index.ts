@@ -482,6 +482,27 @@ function memoriser(filId: string, sources: Map<string, SourceMessage>): void {
   }
 }
 
+/** Recherche globale (Ctrl K) : 8 fils au plus, résumés comme dans la liste. Liste vide si Gmail n'est pas prêt. */
+export async function rechercherFils(texte: string): Promise<ResumeFil[]> {
+  const q = texte.trim().slice(0, 200)
+  if (!q) return []
+  const gen = generation
+  const r = await api<{ threads?: Array<{ id?: string }> }>(gen, `/threads?${new URLSearchParams({ q, maxResults: '8' })}`)
+  const moi = etatGoogle().compte
+  const champs =
+    'format=metadata&metadataHeaders=From&metadataHeaders=Subject&metadataHeaders=Date&metadataHeaders=Content-Type' +
+    '&fields=id,historyId,snippet,messages(id,labelIds,snippet,internalDate,payload(mimeType,headers))'
+  const ids = (r.threads ?? []).map((t) => t.id).filter((id): id is string => idValide(id))
+  const resumes = await parallele(ids, async (id) => {
+    try {
+      return resumerFil(await api<FilBrut>(gen, `/threads/${id}?${champs}`), moi)
+    } catch {
+      return null
+    }
+  })
+  return resumes.filter((x): x is ResumeFil => x !== null)
+}
+
 async function lireFil(filId: string): Promise<ResultatLecture> {
   const gen = generation
   try {

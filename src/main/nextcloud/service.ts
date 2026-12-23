@@ -27,7 +27,7 @@ import {
 import { createHash } from 'node:crypto'
 import { EXT } from '../chiffrement'
 import { TAILLE_MAX_PDF } from '../google/flux'
-import { memeChemin, nomLibre, validerNom } from './chemins'
+import { memeChemin, nomLibre, segmentValide, validerNom } from './chemins'
 import { cleCompte, type ClientNextcloud, type Infos } from './client'
 import { ConnexionNextcloud, type DependancesConnexion, type Journal } from './connexion'
 import { CopiesHorsLigne, type DependancesCopies } from './copies'
@@ -240,6 +240,22 @@ export class ServiceNextcloud {
   private cleSurlignage(fileId: string | null, compte: { base: string; uid: string } | null): string | undefined {
     if (!fileId || !compte) return undefined
     return `nextcloud:${createHash('sha256').update(`${compte.base}\n${compte.uid}`).digest('hex').slice(0, 12)}:${fileId}`
+  }
+
+  /** Recherche globale (Ctrl K) : fichiers du Nextcloud dont le nom correspond, avec un id ouvrable comme dans la liste. */
+  async rechercher(terme: string): Promise<{ id: string; nom: string; dossier: boolean; pdf: boolean; chemin: string }[]> {
+    if (!this.connexion.compte() || !terme.trim()) return []
+    const client = this.connexion.client()
+    const chemins = await client.chercher(terme.trim().slice(0, 100))
+    const sortie: { id: string; nom: string; dossier: boolean; pdf: boolean; chemin: string }[] = []
+    for (const brut of chemins) {
+      const chemin = brut.split('/').filter(Boolean)
+      if (!chemin.every(segmentValide)) continue
+      const i = await client.infosOuNull(chemin).catch(() => null)
+      if (!i) continue
+      sortie.push({ id: this.registre.noter(i), nom: i.nom, dossier: i.dossier, pdf: typeFichier(i) === 'pdf', chemin: brut })
+    }
+    return sortie
   }
 
   ouvrir(id: unknown): Promise<Reponse<null>> {

@@ -20,6 +20,7 @@ export const CANAUX_CLAUDE = {
   exporterPdf: 'claude:exporter-pdf',
   zones: 'claude:zones',
   montrer: 'claude:montrer',
+  rechercher: 'claude:rechercher',
   evenement: 'claude:evenement',
   changement: 'claude:changement'
 } as const
@@ -174,6 +175,8 @@ export interface ApiClaude {
   zones(cle: string): Promise<ZoneExpliquee[]>
   /** Ouvre la fenêtre Claude sur cette conversation. */
   montrer(conversation: string): Promise<void>
+  /** Recherche globale : conversations dont le titre ou un message contient le texte (10 au plus). */
+  rechercher(texte: string): Promise<{ id: string; titre: string; extrait: string; maj: string }[]>
   /** Ouvre une fenêtre de terminal qui lance `claude auth login` (Louis s'y connecte lui-même). */
   seConnecter(): Promise<void>
   /** Chemin d'un fichier glissé dans la fenêtre (webUtils.getPathForFile, fait dans le preload). */

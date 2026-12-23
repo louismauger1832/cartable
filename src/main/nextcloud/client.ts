@@ -359,6 +359,22 @@ export class ClientNextcloud {
     return donnees as Record<string, unknown>
   }
 
+  /** Recherche unifiée de Nextcloud (fournisseur « files ») : chemins des fichiers trouvés (8 au plus). */
+  async chercher(terme: string, signal?: AbortSignal): Promise<string[]> {
+    const json = await this.enFile(signal, async () => {
+      const r = await this.appel({
+        methode: 'GET',
+        url: `${this.compte.base}/ocs/v2.php/search/providers/files/search?${new URLSearchParams({ term: terme, limit: '8', format: 'json' })}`,
+        attendus: [200],
+        entetes: { 'OCS-APIRequest': 'true', Accept: 'application/json' },
+        signal
+      })
+      return lireJson(r, signal)
+    })
+    const entrees = ((json as { ocs?: { data?: { entries?: unknown } } } | null)?.ocs?.data?.entries ?? []) as Array<{ attributes?: { path?: unknown } }>
+    return (Array.isArray(entrees) ? entrees : []).map((e) => e?.attributes?.path).filter((p): p is string => typeof p === 'string' && p.startsWith('/')).slice(0, 8)
+  }
+
   /** Version du Nextcloud, corbeille (`files.undelete`) et versions (`files.versioning`) : faux dans le doute. */
   async capacites(signal?: AbortSignal): Promise<{ version: string | null } & Filets> {
     const d = await this.ocs('cloud/capabilities', signal)

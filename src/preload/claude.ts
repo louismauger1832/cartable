@@ -17,6 +17,7 @@ export const apiClaude: ApiClaude = {
   exporterPdf: (titre) => ipcRenderer.invoke(C.exporterPdf, titre),
   zones: (cle) => ipcRenderer.invoke(C.zones, cle),
   montrer: (conversation) => ipcRenderer.invoke(C.montrer, conversation),
+  rechercher: (texte) => ipcRenderer.invoke(C.rechercher, texte),
   seConnecter: () => ipcRenderer.invoke(C.seConnecter),
   cheminFichier: (fichier) => {
     try {

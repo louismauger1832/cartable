@@ -167,4 +167,13 @@ describe('Claude professeur', () => {
     s.ouvrir(id)
     expect((await s.etat()).aOuvrir).toBeNull()
   })
+
+  it('recherche globale : titre ou texte des messages, sans accents ni casse', async () => {
+    const { s, lances } = service()
+    await s.demander('Explique le théorème de Pythagore', 'expliquer', 'Géométrie')
+    lances[0].ligne(L({ type: 'result', subtype: 'success', is_error: false, result: '' }))
+    expect(s.rechercher('THEOREME').map((r) => r.titre)).toEqual(['Géométrie'])
+    expect(s.rechercher('geometrie')).toHaveLength(1)
+    expect(s.rechercher('trigonométrie')).toEqual([])
+  })
 })

@@ -26,6 +26,7 @@ import { demarrerEcoleDirecte } from './ecoledirecte'
 import { demarrerActualites } from './actualites'
 import { demarrerClaude } from './claude'
 import { demarrerSynchro } from './synchro'
+import { demarrerRecherche } from './recherche'
 
 // Rendu sur la carte graphique (demande de Louis du 11/12/2026 : latence et fluidité à 240 Hz).
 // Carte graphique « haute performance » même sur un PC à deux GPU, liste noire GPU de Chromium ignorée, tramage et
@@ -129,6 +130,7 @@ function demarrer(): void {
     demarrerEcoleDirecte(principale)
     // Après Nextcloud, Wolfram, serveur et École Directe : la synchronisation lit et remplit leurs réglages.
     demarrerSynchro()
+    demarrerRecherche()
     demarrerClaude(principale)
 
     initialiserMaj({

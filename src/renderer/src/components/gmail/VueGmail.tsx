@@ -9,6 +9,7 @@ import { LectureFil } from './LectureFil'
 import { ListeFils } from './ListeFils'
 import { ilYA, trouverDossier } from './format'
 import { useArbreGmail, useEtatGmail, useFils } from './useGmail'
+import { prendreMailDemande, surOuvrirMail } from '../agenda/aller'
 import './gmail.css'
 
 /** « mis à jour il y a … », recalculé toutes les 30 s (seul ce texte se re-rend). */
@@ -57,7 +58,9 @@ export function VueGmail(): React.JSX.Element | null {
 function Boite({ etat }: { etat: EtatGmail }): React.JSX.Element {
   const arbre = useArbreGmail()
   const [dossierId, setDossierId] = useState(BOITE_RECEPTION)
-  const [filId, setFilId] = useState<string | null>(null)
+  const [filId, setFilId] = useState<string | null>(() => prendreMailDemande())
+  // Fil demandé par la recherche globale pendant que la page est ouverte.
+  useEffect(() => surOuvrirMail(setFilId), [])
   const liste = useFils(dossierId)
 
   const choisirDossier = (id: string): void => {

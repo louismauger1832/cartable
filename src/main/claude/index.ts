@@ -139,6 +139,7 @@ export function demarrerClaude(principale: BrowserWindow): void {
     return s.demander(texte, mode, titre)
   })
   ipcMain.handle(C.zones, (e, cle: unknown) => (expediteurValide(e) ? s.zones(cle) : null))
+  ipcMain.handle(C.rechercher, (e, texte: unknown) => (expediteurValide(e) ? s.rechercher(texte) : null))
   ipcMain.handle(C.montrer, (e, id: unknown) => {
     if (!expediteurValide(e)) return null
     ouvrirOutil('claude-code')

@@ -15,6 +15,7 @@ import { useReglages } from './hooks/useReglages'
 import { useMouvementReduit } from './hooks/useMouvementReduit'
 import { useCompteurFps } from './hooks/useCompteurFps'
 import { CompteurFps } from './components/CompteurFps'
+import { RechercheGlobale } from './components/recherche/RechercheGlobale'
 
 const TITRES: Record<PageId, string> = {
   accueil: 'Accueil',
@@ -72,6 +73,7 @@ export function App(): React.JSX.Element {
           </AnimatePresence>
         </main>
       </div>
+      <RechercheGlobale />
       <Curseur actif={curseurActif(reglages, mouvementReduit)} />
       {compteurFps && <CompteurFps />}
     </div>
